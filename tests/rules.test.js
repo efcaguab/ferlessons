@@ -1,0 +1,91 @@
+// The rules without a browser: checking, when a question comes back, and the format.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { choicesFor, dayOf, dueOn, grade, lessonNow, mixed, stateOf, unanswered } from '../rules.js';
+import { problemsIn, problemsInCourse, readAnswers, together, writeAnswers } from '../format.js';
+
+const at = (day, hour = 12) => new Date(2027, 0, day, hour).getTime();
+const after = (...answers) => { const s = stateOf(answers.map(([day, r, hour]) => ({ t: at(day, hour), r }))); return s.due - dayOf(at(answers.at(-1)[0])); };
+
+test('capitals, punctuation and spaces make no difference, accents do', () => {
+  assert.equal(grade(['petr  pije limonádu'], ['Petr pije limonádu.']), 'right');
+  assert.equal(grade(['cernou kavu'], ['černou kávu']), 'accents');
+  assert.equal(grade(['černá káva'], ['černou kávu']), 'wrong');
+  assert.equal(grade(['piji'], [['piju', 'piji']]), 'right');
+  assert.equal(grade(['To', 'dobre'], ['To', 'dobré']), 'accents');
+  assert.equal(grade(['Ta', 'dobre'], ['To', 'dobré']), 'wrong');
+  assert.equal(grade([''], ['je']), 'wrong');
+  assert.equal(grade(['c\u030Cerny\u0301'], ['černý']), 'right', 'some keyboards write an accent as a separate sign');
+});
+
+test('a question comes back later each time you know it, and soon after a miss', () => {
+  assert.equal(after([1, 'right']), 7);
+  assert.equal(after([1, 'right'], [8, 'right']), 21);
+  assert.equal(after([1, 'right'], [8, 'right'], [29, 'right']), 60);
+  assert.equal(after([1, 'accents']), 1);
+  assert.equal(after([1, 'wrong', 9], [1, 'right', 10]), 1, 'put right the same day');
+  assert.equal(after([1, 'wrong', 9], [1, 'right', 10], [2, 'right']), 3);
+  assert.equal(after([1, 'right'], [8, 'wrong', 9], [8, 'right', 10]), 1);
+});
+
+test('a miss that was never put right is due at once', () => assert.equal(after([1, 'wrong']), 0));
+test('practising too early changes nothing, unless you miss', () => {
+  assert.equal(after([1, 'right'], [3, 'right']), 5);
+  assert.equal(after([1, 'right'], [3, 'accents']), 1);
+});
+
+test('new questions keep the order of the book, and the longest overdue come first', () => {
+  const questions = ['a', 'b', 'c'].map(key => ({ key })), states = new Map([['a', { due: 9 }], ['c', { due: 3 }]]);
+  assert.deepEqual(unanswered(questions, states).map(q => q.key), ['b']);
+  assert.deepEqual(dueOn(questions, states, 9).map(q => q.key), ['c', 'a']);
+  assert.deepEqual(dueOn(questions, states, 8).map(q => q.key), ['c']);
+});
+
+test('you stay in the lesson of your last answer, also when others are added around it', () => {
+  const [one, three, four] = ['1', '3', '4'].map(id => ({ id, questions: ['a', 'b'].map(q => ({ key: id + q })) }));
+  const all = [one, three, four], now = (...answered) => lessonNow(all, new Map(answered.map((key, t) => [key, { first: t + 1 }])))?.id;
+  assert.equal(now(), '1');
+  assert.equal(now('3a'), '3');
+  assert.equal(now('1a', '3a'), '3');
+  assert.equal(now('3a', '1a'), '1', 'you opened the earlier one');
+  assert.equal(now('3a', '3b'), '4', 'done, so the next');
+  assert.equal(now('3a', '4a', '4b'), '1', 'after the last, from the start');
+  assert.equal(now('1a', '1b', '3a', '3b', '4a', '4b'), undefined);
+  assert.equal(lessonNow([], new Map()), undefined);
+});
+
+test('a mix has every question once, and starts with one of each look', () => {
+  const some = (kind, n, more = {}) => Array.from({ length: n }, (_, i) => ({ key: `${kind}${JSON.stringify(more)}${i}`, a: ['x'], exercise: { kind }, ...more }));
+  const all = [...some('pick', 30), ...some('pick', 5, { image: 'i' }), ...some('type', 9), ...some('order', 1), ...some('self', 4)];
+  const mix = mixed(all);
+  assert.deepEqual(mix.map(q => q.key).sort(), all.map(q => q.key).sort());
+  assert.equal(new Set(mix.slice(0, 5).map(q => q.exercise.kind + q.image)).size, 5);
+});
+
+test('a long list of choices is cut, and always has the right one', () => {
+  const options = [...'abcdefghijkl'];
+  for (let i = 0; i < 50; i++) { const c = choicesFor({ options, a: ['k'] }); assert.equal(c.length, 6); assert(c.includes('k')); assert.deepEqual(c, [...c].sort()); }
+  assert.equal(choicesFor({ options, a: ['k', 'a'] }).length, 12);
+});
+
+test('answers survive a file, and two devices go together', () => {
+  const one = [{ q: 'x', t: 1, r: 'right' }], two = [{ q: 'x', t: 1, r: 'wrong' }, { q: 'y', t: 0, r: 'wrong', a: '“č”' }];
+  assert.deepEqual(readAnswers(writeAnswers('d', two)), two);
+  assert.deepEqual(readAnswers(writeAnswers('d', [])), []);
+  assert.deepEqual(together(one, two), [two[1], one[0]]);
+});
+
+test('mistakes in a lesson are found', () => {
+  const lesson = items => ({ format: 1, id: 'l', title: 'L', sections: [{ title: 's', exercises: [{ id: 'e', source: 's', task: 't', kind: 'pick', options: ['a', 'b'], items }] }] });
+  assert.deepEqual(problemsIn(lesson([{ id: '1', q: 'x {}', a: ['a'] }])), []);
+  for (const item of [{ id: '1', q: 'x {}', a: ['c'] }, { id: '1', q: '{} {}', a: ['a'] }, { q: 'x', a: ['a'] }, { id: '1', q: 'x' }]) assert.equal(problemsIn(lesson([item])).length, 1);
+  for (const item of [{ id: '1', q: 'x', a: [3] }, { id: '1', q: 'x', a: ['a'], options: ['a'] }, { id: '1', q: 'x', a: ['a'], image: 'a.bmp' }]) assert(problemsIn(lesson([item])).length, JSON.stringify(item));
+  const self = a => problemsIn({ ...lesson([]), sections: [{ title: 's', exercises: [{ id: 'e', source: 's', task: 't', kind: 'self', items: [{ id: '1', q: 'x', a }] }] }] });
+  assert.deepEqual([self(['text']), self(undefined)], [[], []]);
+  assert.equal(self('text').length, 1);
+  assert.equal(problemsIn({ format: 1, id: 'l', title: 'L' }).length, 1);
+  assert.equal(problemsIn(lesson([{ id: '1', q: 'x', a: ['a'], image: 'no.jpg' }]), () => false).length, 1);
+  const course = { format: 1, id: 'c', title: 'C', language: 'cs', lessons: [{ id: 'l', file: 'l/lesson.json' }] };
+  assert.deepEqual(problemsInCourse(course), []);
+  for (const wrong of [null, {}, { ...course, id: undefined }, { ...course, lessons: undefined }, { ...course, lessons: [null] }, { ...course, format: 2 }]) assert(problemsInCourse(wrong).length);
+});

@@ -1,0 +1,25 @@
+# Runs all tests on GitHub, for every pull request and every change to main.
+name: Tests
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          package-manager-cache: false
+      # A fixed version, so that a new browser can't make the tests fail out of the blue.
+      - run: npm install --no-save playwright@1.63.0
+      # GitHub’s computers already have what a browser needs. Installing that again (--with-deps) can take minutes.
+      - run: npx playwright install --only-shell chromium
+      - run: node --test

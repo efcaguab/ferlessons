@@ -1,0 +1,12 @@
+{
+  "format": 1,
+  "id": "sample",
+  "title": "Sample course",
+  "language": "cs",
+  "lessons": [
+    {
+      "id": "l01",
+      "file": "l01/lesson.json"
+    }
+  ]
+}

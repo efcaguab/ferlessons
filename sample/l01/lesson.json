@@ -1,0 +1,55 @@
+{
+  "format": 1,
+  "id": "l01",
+  "title": "Try it out",
+  "sections": [
+    {
+      "title": "One of each kind",
+      "exercises": [
+        {
+          "id": "colours",
+          "source": "Sample, ex. 1",
+          "kind": "pick",
+          "task": "What does it mean?",
+          "options": ["black", "white", "red", "green"],
+          "items": [
+            { "id": "1", "q": "červený", "a": ["red"] },
+            { "id": "2", "q": "zelený", "a": ["green"] }
+          ]
+        },
+        {
+          "id": "to-be",
+          "source": "Sample, ex. 2",
+          "kind": "type",
+          "task": "Write the verb být in the right form.",
+          "note": "být: jsem, jsi, je, jsme, jste, jsou",
+          "example": "Já jsem doma.",
+          "items": [
+            { "id": "1", "q": "My {} doma.", "a": ["jsme"] },
+            { "id": "2", "q": "Vlak {} tady, ale autobusy {} tam.", "a": ["je", "jsou"] },
+            { "id": "3", "q": "How do you say “good day”?", "a": [["Dobrý den", "Dobré dopoledne"]] }
+          ]
+        },
+        {
+          "id": "morning",
+          "source": "Sample, ex. 3",
+          "kind": "order",
+          "task": "Put the dialogue in order.",
+          "items": [
+            { "id": "1", "q": "", "a": ["– Ahoj, jak se máš?", "– Dobře, a ty?", "– Taky dobře, díky."] }
+          ]
+        },
+        {
+          "id": "about-you",
+          "source": "Sample, ex. 4",
+          "kind": "self",
+          "task": "Say it aloud.",
+          "unkeyed": true,
+          "items": [
+            { "id": "1", "q": "Where do you live?", "a": ["Bydlím v Praze."] }
+          ]
+        }
+      ]
+    }
+  ]
+}

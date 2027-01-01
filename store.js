@@ -1,0 +1,158 @@
+// Keeps everything on the device, in the browser's database (IndexedDB): the answers given here, and a copy of the files
+// in the private repository (lessons, pictures, sound, and the answers from other devices).
+import { KINDS, problemsIn, problemsInCourse, questionsIn, readAnswers, together } from './format.js';
+
+const DEVICE = 'ferlessons-device';
+export const device = localStorage.getItem(DEVICE) ?? crypto.getRandomValues(new Uint32Array(1))[0].toString(16).padStart(8, '0');
+localStorage.setItem(DEVICE, device);
+
+// The database opens at the first use. A phone can close it behind the app's back, so after a failure it is opened again.
+let opening = null;
+const open = () => opening ??= new Promise((done, failed) => {
+  const request = indexedDB.open('ferlessons', 1);
+  request.onupgradeneeded = () => {
+    request.result.createObjectStore('answers', { keyPath: ['t', 'q'] });
+    request.result.createObjectStore('files');  // path → blob
+    request.result.createObjectStore('shas');   // path → sha, apart from the files, so that a look at the list loads no sound
+  };
+  request.onsuccess = () => done(request.result);
+  request.onerror = () => failed(request.error);
+});
+async function run(names, mode, action, again = true) {
+  const mine = open();
+  try {
+    const db = await mine;
+    return await new Promise((done, failed) => {
+      const t = db.transaction(names, mode), request = action(...[names].flat().map(n => t.objectStore(n)));
+      t.oncomplete = () => done(request?.result);
+      t.onerror = t.onabort = e => failed(t.error ?? e.target.error ?? new Error('The database stopped.'));
+    });
+  } catch (e) {
+    if (opening === mine) { opening = null; mine.then(db => db.close(), () => {}); }
+    if (again) return run(names, mode, action, false);
+    throw e;
+  }
+}
+
+// ---- Answers
+const idOf = a => `${a.t} ${a.q}`;
+// Answers that the database didn't take yet. They go along with the next one, and with the next sync. Until then they are
+// also in localStorage, so that closing the app doesn't lose them.
+const UNSAVED = 'ferlessons-unsaved';
+const unsaved = new Map(JSON.parse(localStorage.getItem(UNSAVED) ?? '[]').map(a => [idOf(a), a]));
+let aside = unsaved.size > 0;  // whether localStorage has any
+export const allSaved = () => !unsaved.size;
+export const myAnswers = async () => together([...unsaved.values()], await run('answers', 'readonly', s => s.getAll()));
+export async function saveAnswers(list) {
+  for (const a of list) unsaved.set(idOf(a), a);
+  const now = [...unsaved.values()];
+  try {
+    await run('answers', 'readwrite', s => { for (const a of now) s.put(a); });
+    for (const a of now) if (unsaved.get(idOf(a)) === a) unsaved.delete(idOf(a));
+  } catch (e) { aside = true; throw e; } finally {
+    if (aside) localStorage.setItem(UNSAVED, JSON.stringify([...unsaved.values()]));
+    aside = unsaved.size > 0 && aside;
+  }
+}
+// Adds only the answers that aren't here yet, and leaves the others as they are.
+export const addAnswers = list => run('answers', 'readwrite', s => {
+  for (const a of list) s.getKey([a.t, a.q]).onsuccess = e => { if (e.target.result === undefined) s.put(a); };
+});
+
+// Answers from all devices. A file that can't be read, for example from a newer app, is left out and named in `problems`.
+export async function allAnswers(problems = []) {
+  const lists = [await myAnswers()];
+  for (const { path } of await files()) if (path.startsWith('progress/')) {
+    const text = !parsed.has(path) && await textOf(path);
+    try {
+      if (!parsed.has(path)) parsed.set(path, readAnswers(text));
+      lists.push(parsed.get(path));
+    } catch { problems.push(`Can’t read the answers in ${path}.`); }
+  }
+  return together(...lists);
+}
+
+// How many answers are only on this device. `path` is the file with this device's answers, as it is in the repository.
+export async function unsent(path) {
+  let sent = [];
+  try { sent = readAnswers(await textOf(path)); } catch { /* nothing was sent yet */ }
+  const there = new Set(sent.map(a => `${idOf(a)} ${a.r}`));
+  return forRepository(await myAnswers()).filter(a => !there.has(`${idOf(a)} ${a.r}`)).length;
+}
+export const forRepository = answers => answers.filter(a => !a.q.startsWith('sample/'));
+
+// ---- Files
+let known = null;  // path → sha, so that not every look needs the database
+// With `again` it looks in the database, because another tab can have changed the files.
+export async function files(again) {
+  if (!known || again) {
+    let keys;
+    const shas = await run('shas', 'readonly', s => { keys = s.getAllKeys(); return s.getAll(); }), paths = keys.result;
+    const before = known ?? new Map();
+    known = new Map(paths.map((path, i) => [path, shas[i]]));
+    for (const [path, sha] of before) if (known.get(path) !== sha) forget(path);
+  }
+  return [...known].map(([path, sha]) => ({ path, sha }));
+}
+export async function saveFile(path, sha, blob) {
+  await files();
+  await run(['files', 'shas'], 'readwrite', (f, s) => { f.put(blob, path); s.put(sha, path); });
+  known.set(path, sha);
+  forget(path);
+}
+export async function removeFile(path) {
+  await files();
+  await run(['files', 'shas'], 'readwrite', (f, s) => { f.delete(path); s.delete(path); });
+  known.delete(path);
+  forget(path);
+}
+const blobOf = path => run('files', 'readonly', s => s.get(path));
+export const textOf = async path => (await blobOf(path))?.text();
+
+const parsed = new Map();  // path → the lesson or the answers in it, until the file changes
+
+// Addresses for pictures and sound. Resolves to undefined when the file isn't on the device yet.
+const urls = new Map();
+const forget = path => { URL.revokeObjectURL(urls.get(path)); urls.delete(path); parsed.delete(path); };
+export async function urlOf(path) {
+  if (path.startsWith('sample/')) return path;
+  if (!urls.has(path)) { const blob = await blobOf(path); if (blob) urls.set(path, URL.createObjectURL(blob)); }
+  return urls.get(path);
+}
+
+// ---- Courses
+const OWN = 'own/lesson.json';
+
+// The courses on the device: [{ id, title, language, lessons: [{ id, title, folder, sections, questions }] }], with the
+// lessons in the order of course.json. Without any, the sample that comes with the app.
+// A lesson that isn't here yet is left out. One that can't be read is left out too, and named in `problems`.
+export async function courses(problems = []) {
+  const found = (await files()).map(f => f.path).filter(p => /^courses\/[^/]+\/course\.json$/.test(p)).sort();
+  if (!found.length) return [await load('sample/course.json', async path => (await fetch(path)).text(), [], problems)].filter(Boolean);
+  // Your own questions are a lesson like the others. Their file isn't in the list, so that new lessons never touch it.
+  return (await Promise.all(found.map(path => load(path, textOf, [{ file: OWN }], problems)))).filter(Boolean);
+}
+
+async function load(path, read, more, problems) {
+  let course = await read(path);
+  try {
+    course = JSON.parse(course);
+    if (problemsInCourse(course).length) throw new Error();
+  } catch { problems.push(`Can’t read ${path}. It has a mistake, or needs a newer version of the app.`); return; }
+  const folder = path.replace(/[^/]+$/, ''), lessons = [];
+  for (const { file } of [...course.lessons, ...more]) {
+    const text = !parsed.has(folder + file) && await read(folder + file);
+    try {
+      if (!parsed.has(folder + file)) {
+        if (!text) continue;
+        const lesson = { ...JSON.parse(text), language: course.language, folder: (folder + file).replace(/[^/]+$/, '') };
+        // Exercises of a kind from a newer version are left out, and don't count as a mistake.
+        const known = { ...lesson, sections: lesson.sections.map(s => ({ ...s, exercises: s.exercises.filter(e => KINDS.includes(e.kind)) })) };
+        if (problemsIn(known).length) throw new Error();
+        parsed.set(folder + file, { ...lesson, questions: questionsIn(course, lesson) });
+      }
+      lessons.push(parsed.get(folder + file));
+    } catch { problems.push(`Can’t read ${folder + file}. It has a mistake, or needs a newer version of the app.`); }
+  }
+  return { ...course, lessons };
+}

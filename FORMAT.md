@@ -1,0 +1,84 @@
+# The format
+
+## The private repository
+
+```
+courses/<course>/course.json            the list of lessons
+courses/<course>/<lesson>/lesson.json   one lesson
+courses/<course>/<lesson>/images/…      its pictures
+courses/<course>/<lesson>/audio/…       its sound
+courses/<course>/own/lesson.json        your own questions (optional)
+progress/<device>.json                  the answers from one device, written by the app
+```
+
+`course.json` has `format` (1), `id`, `title`, `language` (such as `cs`) and `lessons`, a list of `{ "id", "file" }`. All of these are needed: without one, the app leaves the course out and says so.
+
+## A lesson
+
+A lesson has `format` (1), `id`, `title`, an optional `number`, and `sections`. A section has a `title` and `exercises`. Exercises follow the order of the book.
+
+```json
+{
+  "id": "wb-15",
+  "source": "Workbook p. 30, ex. 15",
+  "kind": "type",
+  "task": "Write the verb in the right form.",
+  "example": "Já jsem doma.",
+  "note": "být: jsem, jsi, je, jsme, jste, jsou",
+  "items": [
+    { "id": "1", "q": "My {} doma.", "a": ["jsme"] },
+    { "id": "2", "q": "{} tady, nebo {} tam?", "a": ["Je", ["není", "nejsou"]] }
+  ]
+}
+```
+
+| Field of an exercise | |
+| --- | --- |
+| `id`, `source`, `kind`, `task`, `items` | Always there |
+| `options` | The choices, for `pick`. A question can have its own `options` instead |
+| `example`, `note`, `text` | Optional: an example, a grammar rule, a text or dialogue to read |
+| `added` | `true` when this is not an exercise in the book, such as one made from a word list. The app says so |
+| `audio` | Optional: a file, from the folder of the lesson |
+| `unkeyed` | `true` when the book has no key, so the answers were not checked against one. The app says so |
+
+| Field of a question | |
+| --- | --- |
+| `id` | Unique in the exercise |
+| `q` | The text. Each `{}` is a gap. Without one, the answer goes below the text |
+| `a` | A list with one answer for each gap. An answer can be a list of texts that are all right, and the first one is shown |
+| `image` | Optional: a file, from the folder of the lesson. Pictures can be jpg, png, webp, gif or svg, and sound mp3, m4a or wav |
+
+| Kind | What you do | `a` |
+| --- | --- | --- |
+| `pick` | Tap the right choice for each gap. Also for matching and sorting | Each one is in `options` |
+| `type` | Write | |
+| `order` | Put lines in order | The lines in the right order |
+| `self` | Speak or write, compare, and say how it went | A list with one text to compare with, or leave it out |
+
+**Don't change an `id` after you have answered questions.** Saved answers point to course/lesson/exercise/question. Everything else can change: fixing a typo keeps your progress.
+
+Check a lesson with `node tools/check.js <folder of the private repository>`.
+
+## Adding a lesson
+
+A new lesson is content only, and needs no change in the app:
+
+1. Put its files in a new folder, such as `courses/<course>/l04/`.
+2. Add it to `lessons` in `course.json`, in its place in the book. The app shows the lessons in this order.
+3. Run the check, and push.
+
+Lessons can come in any order, also an earlier one later on. The app stays in the lesson of the last question that was new to you, and goes to another one when you open it or when the first one is done. Another book or language is another folder in `courses/`, with its own `course.json`. A lesson with a mistake that the check would find is left out, and the first screen says so, while the others go on working.
+
+Correcting a lesson keeps its answers, as long as the ids stay. New questions in it show up as new, and answers to questions that are gone are ignored.
+
+## Your own questions
+
+For a topic that needs more practice, put questions in `own/lesson.json` in the folder of the course. It is a lesson like the others, with the `id` `own` and one section for each topic. The app finds it by itself, so it is not in `course.json`, and adding or changing a lesson of the book never touches it. The answers and “Review” work as for all other questions.
+
+## Saved answers
+
+```json
+{ "q": "czech/l03/wb-15/2", "t": 1798778400000, "r": "accents", "a": "cernou kavu" }
+```
+
+`q` is the question, `t` the time in milliseconds, `r` the result (`right`, `accents` or `wrong`), and `a` what you answered when it wasn't right. Nothing else is saved. Levels and dates are worked out from these, see `rules.js`.
