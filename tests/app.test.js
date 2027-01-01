@@ -393,8 +393,9 @@ test('a token that stops working shows on the first screen, with what is not sav
   assert.equal(answersIn(hub).length, 0);
   hub.fail = () => 0;
   await turnTo(it.page, 'visible');
+  // The notice also goes away while a sync is busy, so wait for the answer itself.
+  await until('the answer on GitHub', () => answersIn(hub).length === 1);
   await it.page.locator('.notice').waitFor({ state: 'detached' });
-  assert.equal(answersIn(hub).length, 1);
 });
 
 test('answers go to GitHub when you stop and when you leave the app, and only then is the list of files read again', async t => {
