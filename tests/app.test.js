@@ -86,7 +86,7 @@ test('all kinds: choose, miss, type with accents, put in order, and check yourse
   await press('Next');
   for (const line of ['– Ahoj, jak se máš?', '– Dobře, a ty?', '– Taky dobře, díky.']) await press(line);
   await press('Check'); assert.equal(await verdict(), 'Right');
-  await press('Next'); await sees(page, '.hint', /Say your answer/); await press('Show an example answer'); await sees(page, '#question', /no key/); await press('Got it');
+  await press('Next'); await sees(page, '.hint', /Say your answer/); await press('Show an example answer'); assert.equal(await page.getByText(/no key/).count(), 0); await press('Got it');
   await sees(page, '#context h1', '4 of 6');
   await press('Done');
   await sees(page, '.start', /All done for today/);
@@ -172,7 +172,7 @@ test('a speaking exercise: write, compare, and see it again later instead of ove
   await it.press(/Mluvte/);
   await sees(it.page, '.hint', 'Name some food.');
   await it.page.getByLabel('jídlo').fill('guláš'); await it.press('Show an example answer');
-  await sees(it.page, '.model', /knedlíky.*From the manual/);
+  await sees(it.page, '.model', 'knedlíky');
   assert.equal(await it.page.getByLabel('jídlo').inputValue(), 'guláš', 'yours stays, to compare');
   assert.equal(await it.page.getByLabel('pití').count(), 0);
   await it.press('Ask me again');
