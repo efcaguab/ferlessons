@@ -201,7 +201,32 @@ test('a test that you stop half way goes on later, and its misses wait until the
   await sees(page, '.start', 'The test'); assert.equal(await page.getByRole('button', { name: /^Review/ }).count(), 0);
   await press(/^Continue/); await sees(page, '.sentence', 'Dva'); await press('ano'); await press('Next'); await press('ne'); await press('Next');
   await sees(page, '#context h1', '2 of 3'); await sees(page, '.missed', /Jedna → ano.*You chose: ne/); await press('Stop');
-  await press(/^Review/); await sees(page, '.sentence', 'Jedna'); await press('ano'); await sees(page, '#verdict', 'Right');
+  await press(/^Review/); await sees(page, '.sentence', 'Jedna'); await press('ano'); await sees(page, '#verdict', 'Right'); await press('Next'); await press('Done');
+  // Taking it again leaves no trace until its end.
+  await sees(page, '.lesson', /First/); await press(/^Task t/);
+  await press('ne'); await press('Next'); await sees(page, '.sentence', 'Dva'); await press('Stop');
+  await sees(page, '.lesson', /First/); assert.equal(await page.getByRole('button', { name: /^Review/ }).count(), 0);
+  await press(/^Task t/); await press('ne'); await press('Next'); await press('ano'); await press('Next'); await press('ne'); await press('Next');
+  await sees(page, '#context h1', '2 of 3'); await press('Count as right'); await sees(page, '#context h1', '3 of 3');
+});
+
+test('a test with all kinds: answers can be changed, and speaking can be last', async t => {
+  const many = Array.from({ length: 14 }, (_, i) => `slovo ${i}`), exercise = (id, kind, items, more) => ({ id, source: 'p. 1', kind, task: `Task ${id}`, items, ...more });
+  const hub = github(new Map([...repository(), ['courses/c/l1/lesson.json', JSON.stringify({ format: 1, id: 'l1', title: 'First', sections: [{ title: 'The test', test: true, exercises: [
+    exercise('p', 'pick', [{ id: '1', q: 'Jedna', a: ['slovo 3'] }], { options: many }), exercise('w', 'type', [{ id: '1', q: '{} a {}', a: ['káva', 'čaj'] }]),
+    exercise('o', 'order', [{ id: '1', q: '', a: ['– A', '– B'] }]), exercise('s', 'self', [{ id: '1', q: 'Mluvte' }])] }] })]]));
+  const it = await phone(t, hub), { page, press } = it, choices = () => page.locator('.choices button').allTextContents();
+  await connect(it); await press(/^Start/);
+  await sees(page, '.sentence', 'Jedna');
+  const shown = await choices(); await press('slovo 3'); await press('Change my answer'); assert.deepEqual(await choices(), shown, 'the same choices');
+  await press('slovo 3'); await press('Next');
+  await page.getByLabel('Gap 1').fill('kava'); await page.getByLabel('Gap 2').fill('caj'); await press('Check'); await press('Change my answer');
+  assert.equal(await page.getByLabel('Gap 1').inputValue(), 'kava'); await page.getByLabel('Gap 2').fill('čaj'); await press('Check'); await press('Next');
+  await press('– B'); await press('– A'); await press('Check'); await press('Change my answer'); assert.deepEqual(await page.locator('.placed button').allTextContents(), ['– B', '– A']);
+  await press('Check'); await press('Next'); await sees(page, '.sentence', 'Mluvte'); await press('Stop');
+  await press(/^Continue/); await press('Got it');  // only the speaking question was left
+  await sees(page, '#context h1', '1 of 3'); await sees(page, '.missed', /káva.*Check the accents/); await press('Practise the misses');
+  await press('– A'); await press('– B'); await press('Check'); await press('Next'); await sees(page, '#context h1', 'All done'); await press('Done');
 });
 
 test('only a right answer makes a sound, and not through a recording or in a speaking exercise', async t => {

@@ -85,6 +85,11 @@ test('answers survive a file, and two devices go together', () => {
   assert.deepEqual(together(one, two), [two[1], one[0]]);
 });
 
+test('an answer that was counted as right on another device is right here too', () => {
+  const miss = { q: 'a', t: 1, r: 'wrong' }, right = { q: 'a', t: 1, r: 'right' };
+  for (const lists of [[[miss], [right]], [[right], [miss]]]) assert.deepEqual(together(...lists), [right]);
+});
+
 test('mistakes in a lesson are found', () => {
   const lesson = items => ({ format: 1, id: 'l', title: 'L', sections: [{ title: 's', exercises: [{ id: 'e', source: 's', task: 't', kind: 'pick', options: ['a', 'b'], items }] }] });
   assert.deepEqual(problemsIn(lesson([{ id: '1', q: 'x {}', a: ['a'] }])), []);

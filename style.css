@@ -97,8 +97,9 @@ textarea:read-only { border-color: var(--line) }
 #verdict.right { --mark: var(--right) }
 #verdict.wrong { --mark: var(--wrong) }
 #verdict:is(.right, .wrong) { border-color: var(--mark); background: color-mix(in srgb, var(--mark) 12%, var(--bg)) }
-#verdict:is(.right, .wrong) p:first-child { color: var(--mark) }
-#verdict p:first-child { display: flex; gap: 8px; align-items: center; font-size: 20px }
+#verdict:is(.right, .wrong) #said > p:first-child { color: var(--mark) }
+#said > p:first-child { display: flex; gap: 8px; align-items: center; font-size: 20px }
+#said { display: grid; gap: 8px }
 #verdict b { font-weight: 600 }
 #verdict .link { justify-self: start; margin: -4px 0 -8px -4px }
 .solution { font-size: 19px; white-space: pre-line }

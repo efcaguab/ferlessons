@@ -71,9 +71,10 @@ export function readAnswers(text) {
   return answers;
 }
 
-// Puts lists of answers together. The same question at the same time is the same answer, and the first list wins.
+// Puts lists of answers together. The same question at the same time is the same answer. Then the first list wins, but
+// “right” always does: “Count as right” may have been tapped on another device.
 export function together(...lists) {
   const all = new Map();
-  for (const a of lists.flat()) { const id = `${a.t} ${a.q}`; if (!all.has(id)) all.set(id, a); }
+  for (const a of lists.flat()) { const id = `${a.t} ${a.q}`; if (!all.has(id) || (a.r === 'right' && all.get(id).r !== 'right')) all.set(id, a); }
   return [...all.values()].sort((a, b) => a.t - b.t);
 }
