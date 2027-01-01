@@ -123,8 +123,8 @@ export function startPractice(screen, state, go, questions, { review = false } =
 
   // A miss comes back after a few others, but never in the middle of a test: then just before it.
   function comesBack(question) {
-    const test = queue.findIndex(held);
-    queue.splice(test < 0 ? COMES_BACK : Math.min(COMES_BACK, test), 0, question);
+    const at = queue.findIndex(held);
+    queue.splice(at < 0 ? COMES_BACK : Math.min(COMES_BACK, at), 0, question);
   }
 
   // An answer in a test: nothing about right or wrong, and you can still change it. It is saved when you go on.
