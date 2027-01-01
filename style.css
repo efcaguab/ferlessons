@@ -32,6 +32,7 @@ button { min-height: 48px; padding: 8px 16px; border: 1.5px solid var(--ink); bo
 button:disabled { opacity: .35; cursor: default }
 .main { background: var(--ink); color: var(--bg) }
 .link { min-height: 44px; border: 0; padding: 0 4px; text-decoration: underline; text-underline-offset: 4px }
+.hear { display: inline-flex; align-items: center; gap: 8px; justify-self: start; margin-left: -8px }
 input, textarea { min-height: 48px; padding: 8px 12px; background: var(--bg); border: 1.5px solid var(--soft); border-radius: 10px }
 :focus-visible { outline: 3px solid var(--ink); outline-offset: 2px }
 input:focus-visible, textarea:focus-visible { outline-width: 2px; outline-offset: -1px }
@@ -108,6 +109,9 @@ textarea:read-only { border-color: var(--line) }
 #said { display: grid; gap: 8px }
 #verdict b { font-weight: 600 }
 #verdict .link { justify-self: start; margin: -4px 0 -8px -4px }
+/* Beside the verdict, away from “Count as right” */
+#verdict { position: relative }
+#verdict .hear { position: absolute; top: 6px; right: 12px; margin: 0 }
 /* A long solution scrolls on its own, and fades out at the bottom while there is more */
 .solution { font-size: 19px; white-space: pre-line; max-height: 24vh; overflow-y: auto }
 :is(.solution, .rule p).more { -webkit-mask-image: linear-gradient(#000 60%, transparent); mask-image: linear-gradient(#000 60%, transparent) }

@@ -274,6 +274,81 @@ test('only a right answer makes a sound, and not through a recording or in a spe
   await sees(it.page, '#context h1', '3 of 5');
 });
 
+test('the voice says the answer after you answer, but not in a test or through a recording', async t => {
+  const exercise = (id, kind, items, more) => ({ id, source: 'p. 1', kind, task: `Task ${id}`, items: items.map((voice, i) => ({ id: `${i}`, q: 'Nebe je {}.', a: ['modré'], voice })), ...(kind === 'pick' && { options: ['modré', 'bílé'] }), ...more });
+  const talk = JSON.stringify({ format: 1, id: 'l1', title: 'First', sections: [{ title: 'S', exercises: [
+    exercise('a', 'pick', ['one.mp3', 'two.mp3', 'gone.mp3', undefined]), exercise('b', 'self', ['three.mp3']), exercise('c', 'pick', ['four.mp3'], { audio: 'a.mp3' })] }, { title: 'T', test: true, exercises: [exercise('d', 'pick', ['five.mp3'])] }] });
+  const files = new Map([...repository(), ['courses/c/l1/lesson.json', talk]]);
+  for (const name of ['one', 'two', 'three', 'four', 'five']) files.set(`courses/c/l1/${name}.mp3`, name);
+  const it = await phone(t, github(files)), { page, press } = it;
+  // Nothing really plays. `heard` has the note of the marimba and what each recording says, with the time.
+  await page.evaluate(() => {
+    window.heard = [];
+    const start = OscillatorNode.prototype.start;
+    OscillatorNode.prototype.start = function (at) { window.heard.push(['note', performance.now()]); return start.call(this, at); };
+    const blobs = new Map(), create = URL.createObjectURL;
+    URL.createObjectURL = blob => { const url = create(blob); blobs.set(url, blob); return url; };
+    HTMLMediaElement.prototype.play = async function () { const at = performance.now(); window.heard.push([await blobs.get(this.src).text(), at]); };
+    HTMLMediaElement.prototype.pause = function () { if (this.isConnected) window.paused = true; };
+  });
+  const heard = () => page.evaluate(() => window.heard.map(([what]) => what).filter((what, i, all) => what !== all[i - 1])), quiet = () => page.waitForTimeout(600);
+  const hear = page.getByRole('button', { name: 'Hear it' });
+  await connect(it); await sees(page, '.lesson h3', 'First'); await page.waitForFunction(() => !/left|Getting/.test(document.body.innerText));
+  await press(/^Start/); await quiet(); assert.deepEqual(await heard(), []);
+  await press('modré'); await page.waitForFunction(() => window.heard.at(-1)[0] === 'one');
+  assert(await page.evaluate(() => window.heard.at(-1)[1] - window.heard[0][1]) >= 440, 'after the two notes');
+  await hear.click(); await page.waitForFunction(() => window.heard.filter(([what]) => what === 'one').length === 2);
+  await press('Next'); await press('bílé'); await quiet(); assert.deepEqual(await heard(), ['note', 'one', 'two'], 'also after a miss');
+  await press('Next'); await press('modré'); assert.equal(await it.verdict(), 'Right'); assert.equal(await hear.count(), 0, 'not on the device');
+  await press('Next'); await press('modré'); assert.equal(await hear.count(), 0, 'without a voice');
+  await press('Next'); await press('Show an example answer'); await hear.waitFor(); await quiet();
+  assert.deepEqual(await heard(), ['note', 'one', 'two', 'note', 'three']); await press('Got it');
+  await sees(page, '#context h2', 'Task c');
+  await page.locator('audio').evaluate(e => Object.defineProperty(e, 'paused', { configurable: true, value: false }));
+  await press('modré'); await quiet(); assert.equal((await heard()).at(-1), 'three', 'not through the recording');
+  await page.evaluate(() => { window.paused = false; }); await hear.click(); await page.waitForFunction(() => window.heard.at(-1)[0] === 'four'); assert(await page.evaluate(() => window.paused));
+  await press('Next'); await press('modré'); await press('Next');  // the missed one
+  await sees(page, '#context h2', 'Task d'); await press('modré'); await quiet(); assert.equal(await hear.count(), 0); assert(!(await heard()).includes('five'));
+});
+
+test('going on at once leaves the voice behind', async t => {
+  const talk = JSON.stringify({ format: 1, id: 'l1', title: 'First', sections: [{ title: 'S', exercises: [{ id: 'a', source: 'p. 1', kind: 'pick', task: 'A', options: ['ano', 'ne'], items: ['1', '2'].map(id => ({ id, q: `Otázka ${id}`, a: ['ano'], voice: 'v.mp3' })) }] }] });
+  const it = await phone(t, github(new Map([...repository(), ['courses/c/l1/lesson.json', talk], ['courses/c/l1/v.mp3', 'v']])));
+  await it.page.evaluate(() => { window.played = 0; HTMLMediaElement.prototype.play = async () => { window.played++; }; });
+  await connect(it); await it.press(/^Start/); await sees(it.page, '.sentence', 'Otázka 1');
+  await it.page.evaluate(() => [...document.querySelectorAll('.choices button')].find(b => b.textContent === 'ano').click());
+  await it.page.evaluate(() => document.querySelector('#practice footer .main').click()); await sees(it.page, '.sentence', 'Otázka 2');
+  await it.page.waitForTimeout(600); assert.equal(await it.page.evaluate(() => window.played), 0);
+});
+
+test('the voice stops when you stop, play the recording or leave the app, and a speaking question in a test has none', async t => {
+  const item = { id: '1', q: 'Nebe?', a: ['ano'], voice: 'v.mp3' }, e = { source: 'p. 1', kind: 'pick', options: ['ano', 'ne'] };
+  const talk = JSON.stringify({ format: 1, id: 'l1', title: 'First', sections: [{ title: 'S', exercises: [{ ...e, id: 'a', task: 'Alone', items: [item] }, { ...e, id: 'b', task: 'Sound', audio: 'a.mp3', items: [item] }] }, { title: 'T', test: true, exercises: [{ id: 's', source: 'p. 1', kind: 'self', task: 'Speak', items: [item] }] }] });
+  const it = await phone(t, github(new Map([...repository(), ['courses/c/l1/lesson.json', talk], ['courses/c/l1/v.mp3', 'v']]))), { page, press } = it;
+  await page.evaluate(() => {
+    window.played = 0; window.stopped = 0;
+    HTMLMediaElement.prototype.play = async function () { window.played++; };
+    HTMLMediaElement.prototype.pause = function () { if (!this.isConnected) window.stopped++; };
+  });
+  const played = () => page.evaluate(() => window.played), wait = () => page.waitForTimeout(600), tap = name => page.evaluate(name => [...document.querySelectorAll('#practice button')].find(b => (b.getAttribute('aria-label') ?? b.textContent) === name).click(), name);
+  await connect(it); await press(/Alone/); await wait();
+  await tap('ano'); await tap('Stop'); await wait(); assert.equal(await played(), 0, 'stopped while it waits');
+  await press(/Alone/); await wait(); await tap('ne'); assert.equal(await played(), 1, 'at once after a miss');
+  const stops = await page.evaluate(() => window.stopped);
+  await page.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, value: true }); document.dispatchEvent(new Event('visibilitychange')); delete document.hidden; });
+  assert(await page.evaluate(() => window.stopped) > stops, 'another app'); await tap('Hear it'); assert.equal(await played(), 2, 'works after that');
+  await tap('Stop'); await press(/Sound/); await wait(); await tap('ano'); await page.locator('audio').dispatchEvent('play'); await wait(); assert.equal(await played(), 2, 'the recording starts while it waits');
+  await tap('Stop'); await press(/Speak/); await wait(); await tap('Show an example answer'); await wait(); assert.equal(await played(), 2, 'in a test');
+});
+
+test('lessons come in before the sound, also when the sound is smaller', async t => {
+  const files = new Map([...repository(), ['courses/c/l1/v.mp3', 'v']]), hub = github(files), it = await phone(t, hub);
+  await connect(it); await sees(it.page, '.lesson h3', 'First');
+  const id = name => hub.log.indexOf(`GET git/blobs/${createHash('sha1').update(files.get(name)).digest('hex')}`);
+  for (let i = 0; i < 50 && id('courses/c/l1/v.mp3') < 0; i++) await it.page.waitForTimeout(50);
+  assert(id('courses/c/l1/lesson.json') < id('courses/c/l1/v.mp3'));
+});
+
 test('the sound waits for a slow start as in Safari, and works again after another app', async t => {
   const it = await phone(t, undefined, { colorScheme: 'dark' });
   // Safari says “suspended” for a moment after a new one is made. `heard` has the ones that got notes, `gone` the closed ones.

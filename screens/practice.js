@@ -4,15 +4,24 @@ import { choicesFor, COMES_BACK, grade, MOST_CHOICES, shuffled } from '../rules.
 import { playRight } from '../sound.js';
 import * as store from '../store.js';
 import { soon } from '../sync.js';
+import * as voice from '../voice.js';
 import { el, icon } from './dom.js';
 
 const NO_KEY = 'The book has no key for this one. Claude wrote this answer.';
+const MARIMBA = 450;  // the voice waits this long after a right answer, in milliseconds, so that the two don't mix
 const VERDICTS = { right: 'Right', accents: 'Check the accents', wrong: 'Not yet' };
 
 let round = 0;  // another number for each start, so that a slow picture can't end up in a later question
-let player;
+let player;  // the recording of the exercise
 
-export function leavePractice() { round++; player?.pause(); player = null; }
+export function leavePractice() { round++; player?.pause(); player = null; voice.prepare(); }
+
+// Says the answer, and gives a button to hear it again. Nothing when the question has no recording of its own.
+function sayIt(wait) {
+  if (!voice.canSay()) return false;
+  if (!player || player.paused) voice.say(wait);  // never through the recording of the exercise
+  return el('button', { class: 'link hear', onclick: () => { player?.pause(); voice.say(); } }, icon('hear'), 'Hear it');
+}
 
 // `questions` is what to practise, in this order. In a review, questions from a test are like all others.
 export function startPractice(screen, state, go, questions, { review = false } = {}) {
@@ -32,6 +41,7 @@ export function startPractice(screen, state, go, questions, { review = false } =
 
   function next() {
     foot.replaceChildren();
+    voice.prepare();
     if (test && queue[0]?.section !== test) return showResults();
     if (!queue.length) return finish();
     const question = queue[0];
@@ -52,7 +62,7 @@ export function startPractice(screen, state, go, questions, { review = false } =
       ...(held(queue[0]) ? [el('p', { class: 'hint' }, 'This is a test. You see the results at the end.')] : []),
       ...[e.example && el('p', { class: 'example' }, e.example), fold('Grammar from the book', e.note), fold('From the teacher’s guide', e.tip), fold('Read the text', e.text)].filter(Boolean));
     if (!e.audio) return;
-    const audio = player = el('audio', { controls: true, preload: 'metadata' });
+    const audio = player = el('audio', { controls: true, preload: 'metadata', onplay: voice.hush });
     context.append(audio);
     store.urlOf(lesson.folder + e.audio).catch(() => {}).then(url => { if (url) audio.src = url; else audio.replaceWith(el('p', { class: 'soft' }, 'The sound isn’t on this device yet. It comes with the next sync.')); });
   }
@@ -70,6 +80,7 @@ export function startPractice(screen, state, go, questions, { review = false } =
     const { exercise: { kind, unkeyed }, lesson } = question;
     const picture = question.image && el('img', { alt: 'The picture for this question' });
     if (picture) store.urlOf(lesson.folder + question.image).catch(() => {}).then(url => { if (url) picture.src = url; else picture.replaceWith(el('p', { class: 'soft' }, 'The picture isn’t on this device yet. It comes with the next sync.')); });
+    voice.prepare(question.voice && !held(question) ? store.urlOf(lesson.folder + question.voice) : undefined);  // silent in a test
     let answeredNow = false;
     const options = before?.options ?? (kind === 'pick' ? choicesFor(question) : []);
     const parts = { pick, type, order, self }[kind](question, answer, before?.given, options);
@@ -112,6 +123,8 @@ export function startPractice(screen, state, go, questions, { review = false } =
         if (first) missed.delete(question);
         next();
       } }, 'Count as right'));
+      const hear = sayIt(result === 'right' ? MARIMBA : 0);
+      if (hear) verdict.append(hear);
       // After a miss, the rule is there without a tap.
       if (result === 'wrong' && question.exercise.note) verdict.append(el('div', { class: 'rule' }, el('small', {}, 'Grammar from the book'), scrolling({}, question.exercise.note)));
       foot.replaceChildren(verdict, on);  // together at the bottom, so that it shows however long the page is
@@ -290,7 +303,7 @@ function self({ q, a, exercise, lesson }, answer) {
   const show = el('button', { class: 'main', onclick: () => {
     document.activeElement?.blur();  // puts the keyboard away
     for (const { box } of boxes) if (box.value.trim()) box.readOnly = true; else (box.closest('label') ?? box).remove();
-    show.replaceWith(el('div', { class: 'model' }, el('small', {}, 'Example answer'), el('p', { lang: lesson.language }, a[0]), exercise.unkeyed && el('small', {}, exercise.from ?? NO_KEY)), buttons);
+    show.replaceWith(el('div', { class: 'model' }, el('small', {}, 'Example answer'), el('p', { lang: lesson.language }, a[0]), sayIt(), exercise.unkeyed && el('small', {}, exercise.from ?? NO_KEY)), buttons);
     buttons.scrollIntoView({ block: 'nearest' });
   } }, 'Show an example answer');
   return [q && el('p', { class: 'sentence' }, q), ...boxes.map(({ name, box }) => name ? el('label', {}, name, box) : box), a ? show : buttons];

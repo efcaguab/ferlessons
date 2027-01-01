@@ -13,6 +13,7 @@ Plain JavaScript, no framework, no build step.
 | `store.js` | Keeps the answers and a copy of the lessons in the browser's database (IndexedDB). |
 | `sync.js` | Gets lessons from the private repository, and saves answers there. |
 | `sound.js` | Makes the short sound for a right answer. |
+| `voice.js` | Says the answer after you have answered, when the question has a recording of it. |
 | `app.js` | Starts the app, and switches between the screens. |
 | `screens/` | One file for each screen, and `dom.js` with what they share. `practice.js` has the four kinds of questions. |
 | `sw.js` | Keeps a copy of the app's files on the device, so it opens offline. |
@@ -35,7 +36,9 @@ The app stores your answers, and works out everything else from them when it ope
 
 ## The sound and the colours
 
-A right answer is green and plays two short notes, like a marimba. A miss is red and silent. “Check the accents” has no colour and no sound, because it is neither. Speaking and writing exercises have none either. The notes stay silent while a recording of the lesson plays. The app makes them itself, so there is no audio file. To change them, edit the numbers at the top of `sound.js`. On an iPhone, silent mode should mute them, but not the recordings. Once you have played a recording, it may no longer mute the notes either, because an iPhone has one setting for all sound of the app.
+A right answer is green and plays two short notes, like a marimba. A miss is red, without notes. “Check the accents” has no colour and no sound, because it is neither. Speaking and writing exercises have none either. The notes stay silent while a recording of the lesson plays. The app makes them itself, so there is no audio file. To change them, edit the numbers at the top of `sound.js`. On an iPhone, silent mode should mute them, but not the recordings. Once you have played a recording, it may no longer mute the notes either, because an iPhone has one setting for all sound of the app.
+
+A question can have a recording that says the answer (`voice` in [FORMAT.md](FORMAT.md)). It plays after you answer, never before, because it would give the answer away. After a right answer it waits for the two notes. It stays silent in a test until the results, and while a recording of the lesson plays, and “Hear it” plays it again. Silent mode may not mute it.
 
 ## The sync
 

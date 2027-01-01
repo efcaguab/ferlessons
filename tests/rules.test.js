@@ -118,7 +118,7 @@ test('mistakes in a lesson are found', () => {
   const lesson = items => ({ format: 1, id: 'l', title: 'L', sections: [{ title: 's', exercises: [{ id: 'e', source: 's', task: 't', kind: 'pick', options: ['a', 'b'], items }] }] });
   assert.deepEqual(problemsIn(lesson([{ id: '1', q: 'x {}', a: ['a'] }])), []);
   for (const item of [{ id: '1', q: 'x {}', a: ['c'] }, { id: '1', q: '{} {}', a: ['a'] }, { q: 'x', a: ['a'] }, { id: '1', q: 'x' }]) assert.equal(problemsIn(lesson([item])).length, 1);
-  for (const item of [{ id: '1', q: 'x', a: [3] }, { id: '1', q: 'x', a: ['a'], options: ['a'] }, { id: '1', q: 'x', a: ['a'], image: 'a.bmp' }]) assert(problemsIn(lesson([item])).length, JSON.stringify(item));
+  for (const item of [{ id: '1', q: 'x', a: [3] }, { id: '1', q: 'x', a: ['a'], options: ['a'] }, { id: '1', q: 'x', a: ['a'], image: 'a.bmp' }, { id: '1', q: 'x', a: ['a'], voice: 'a.jpg' }, { id: '1', q: 'x', a: ['a'], voice: 3 }]) assert(problemsIn(lesson([item])).length, JSON.stringify(item));
   const self = a => problemsIn({ ...lesson([]), sections: [{ title: 's', exercises: [{ id: 'e', source: 's', task: 't', kind: 'self', items: [{ id: '1', q: 'x', a }] }] }] });
   assert.deepEqual([self(['text']), self(undefined)], [[], []]);
   assert.equal(self('text').length, 1);

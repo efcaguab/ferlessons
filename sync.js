@@ -64,8 +64,8 @@ async function getFiles(head, here) {
   keep();
   const there = new Map(tree.tree.filter(f => f.type === 'blob' && /^(courses\/|progress\/[\w-]+\.json$)/.test(f.path)).map(f => [f.path, f]));
 
-  // Only files that are new or changed. Small ones first, so that there is something to do while the sound comes in.
-  const wanted = [...there.values()].filter(f => here.get(f.path) !== f.sha).sort((a, b) => a.size - b.size);
+  // Only files that are new or changed. Lessons first, then the small ones, so that there is something to do while the sound comes in.
+  const wanted = [...there.values()].filter(f => here.get(f.path) !== f.sha).sort((a, b) => b.path.endsWith('.json') - a.path.endsWith('.json') || a.size - b.size);
   tell({ left: wanted.length });
   const get = async () => {
     for (let f; (f = wanted.shift());) {
