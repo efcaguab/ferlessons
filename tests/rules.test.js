@@ -1,7 +1,7 @@
 // The rules without a browser: checking, when a question comes back, and the format.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { alike, choicesFor, dayOf, dueOn, fromExercise, grade, lessonNow, MOST_CHOICES, MOST_ROWS, rowsOf, stateOf, statesOf, unanswered } from '../rules.js';
+import { isSet, alike, choicesFor, dayOf, dueOn, fromExercise, grade, lessonNow, MOST_CHOICES, MOST_ROWS, rowsOf, stateOf, statesOf, unanswered } from '../rules.js';
 import { problemsIn, problemsInCourse, readAnswers, together, writeAnswers } from '../format.js';
 
 const at = (day, hour = 12) => new Date(2027, 0, day, hour).getTime();
@@ -133,4 +133,11 @@ test('mistakes in a lesson are found', () => {
   const course = { format: 1, id: 'c', title: 'C', language: 'cs', lessons: [{ id: 'l', file: 'l/lesson.json' }] };
   assert.deepEqual(problemsInCourse(course), []);
   for (const wrong of [null, {}, { ...course, id: undefined }, { ...course, lessons: undefined }, { ...course, lessons: [null] }, { ...course, format: 2 }]) assert(problemsInCourse(wrong).length);
+});
+
+test('an exercise goes on one screen when it has at least four short questions', () => {
+  const items = ['1', '2', '3', '4'].map(id => ({ id, q: 'Co?', a: ['ano'] })), e = { kind: 'pick', options: ['ano', 'ne'], items }, long = ['Vidím starou ženu.', 'Vidím starou školu.', 'Vidím psa.', 'Jedu domů.', 'Nevím nic.'];
+  for (const more of [{}, { kind: 'type' }, { kind: 'self' }, { kind: 'self', write: [] }, { text: 'Ahoj', audio: 'a.mp3' }]) assert(isSet({ ...e, ...more }), JSON.stringify(more));
+  for (const more of [{ items: items.slice(1) }, { kind: 'order' }, { options: long }, { text: 'Ahoj' }, { items: [...items, { id: '5', q: '', a: ['ano'], image: 'a.jpg' }] },
+    { kind: 'self', write: ['jídlo', 'pití'] }, { kind: 'self', items: items.map(({ id, q }) => ({ id, q })) }, { items: [...items, { id: '5', q: 'Co?', a: ['ano'], options: long }] }]) assert(!isSet({ ...e, ...more }), JSON.stringify(more));
 });

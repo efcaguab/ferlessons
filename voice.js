@@ -17,8 +17,10 @@ export const canSay = () => Boolean(address);
 
 // `wait` in milliseconds, such as to let another sound end first. Without one it starts at once, inside the tap: an
 // iPhone may refuse sound that no tap asked for. Never throws: without the sound, all else still works.
-export function say(wait = 0) {
+// With several questions on the screen, `url` says which recording.
+export function say(wait = 0, url = address) {
   hush();
+  address = url;
   if (wait) waiting = setTimeout(play, wait); else play();
 }
 
