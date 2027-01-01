@@ -64,6 +64,8 @@ A lesson has `format` (1), `id`, `title`, an optional `number`, an optional `abo
 
 A `pick` question with one gap shows all its `options` when they fit on a phone, in about seven rows. Of a longer list it shows about six: all that is right, and the wrong ones with the most similar spelling. To choose them yourself, give the question its own, shorter `options`. Every choice that also makes sense belongs in `a`, because the app calls all others wrong.
 
+The app decides by itself whether the questions of an exercise come one at a time or share a screen. They share one when there are at least four, without pictures, with choices that fit in two rows, and without a `text`, unless there is `audio` too. `order` questions, and `self` questions without an `a` or with several boxes, always come one at a time.
+
 **Don't change an `id` after you have answered questions.** Saved answers point to course/lesson/exercise/question. Everything else can change: fixing a typo keeps your progress.
 
 Check a lesson with `node tools/check.js <folder of the private repository>`.

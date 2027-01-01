@@ -119,6 +119,18 @@ export function rowsOf(options) {
   return rows;
 }
 
+// ---- Several questions on one screen
+
+// An exercise whose questions all go on one screen: at least four, without what makes a question tall: no
+// pictures, and choices that fit in two rows side by side (.rows .choices in style.css). A text to look back at would be out of sight, unless there is a recording of
+// it, because the player stays at the top.
+export const FEWEST = 4, SET_ROWS = 2;
+export function isSet({ kind, items, options = [], text, audio, write = [''] }) {
+  if (items.length < FEWEST || items.some(i => i.image) || (text && !audio)) return false;
+  if (kind === 'pick') return items.every(i => rowsOf(i.options ?? options) <= SET_ROWS);
+  return kind === 'type' || (kind === 'self' && write.length < 2 && items.every(i => i.a));
+}
+
 // How much two texts look alike, from 0 to 1: the part of their pairs of letters that they share. Spaces count as letters, so
 // the same beginning or ending of a word counts too, and with it the same case or gender.
 export function alike(x, y) {

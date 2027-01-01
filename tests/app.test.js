@@ -278,7 +278,7 @@ test('only a right answer makes a sound, and not through a recording or in a spe
 test('the voice says the answer after you answer, but not in a test or through a recording', async t => {
   const exercise = (id, kind, items, more) => ({ id, source: 'p. 1', kind, task: `Task ${id}`, items: items.map((voice, i) => ({ id: `${i}`, q: 'Nebe je {}.', a: ['modré'], voice })), ...(kind === 'pick' && { options: ['modré', 'bílé'] }), ...more });
   const talk = JSON.stringify({ format: 1, id: 'l1', title: 'First', sections: [{ title: 'S', exercises: [
-    exercise('a', 'pick', ['one.mp3', 'two.mp3', 'gone.mp3', undefined]), exercise('b', 'self', ['three.mp3']), exercise('c', 'pick', ['four.mp3'], { audio: 'a.mp3' })] }, { title: 'T', test: true, exercises: [exercise('d', 'pick', ['five.mp3'])] }] });
+    exercise('a', 'pick', ['one.mp3', 'two.mp3', 'gone.mp3']), exercise('e', 'pick', [undefined]), exercise('b', 'self', ['three.mp3']), exercise('c', 'pick', ['four.mp3'], { audio: 'a.mp3' })] }, { title: 'T', test: true, exercises: [exercise('d', 'pick', ['five.mp3'])] }] });
   const files = new Map([...repository(), ['courses/c/l1/lesson.json', talk]]);
   for (const name of ['one', 'two', 'three', 'four', 'five']) files.set(`courses/c/l1/${name}.mp3`, name);
   const it = await phone(t, github(files)), { page, press } = it;
@@ -340,6 +340,78 @@ test('the voice stops when you stop, play the recording or leave the app, and a 
   assert(await page.evaluate(() => window.stopped) > stops, 'another app'); await tap('Hear it'); assert.equal(await played(), 2, 'works after that');
   await tap('Stop'); await press(/Sound/); await wait(); await tap('ano'); await page.locator('audio').dispatchEvent('play'); await wait(); assert.equal(await played(), 2, 'the recording starts while it waits');
   await tap('Stop'); await press(/Speak/); await wait(); await tap('Show an example answer'); await wait(); assert.equal(await played(), 2, 'in a test');
+});
+
+// Short questions, four in an exercise, so that they share a screen. `p` is an exercise with one question at a time.
+const withSets = () => {
+  const four = (q, a) => ['1', '2', '3', '4'].map(id => ({ id, q: `${q} ${id} {}`, a: [a], voice: 'v.mp3' })), e = { source: 'p. 1', note: 'A rule.' };
+  return github(new Map([...repository(), ['courses/c/l1/v.mp3', 'v'], ['courses/c/l1/lesson.json', JSON.stringify({ format: 1, id: 'l1', title: 'First', sections: [{ title: 'S', exercises: [
+    { ...e, id: 'p', kind: 'pick', task: 'One by one', example: 'Like this', options: ['ano', 'ne'], items: four('Jedna', 'ano').slice(0, 2) },
+    { ...e, id: 'c', kind: 'pick', task: 'Choose', options: ['ano', 'ne'], audio: 'a.mp3', items: four('Volba', 'ano') },
+    { ...e, id: 't', kind: 'type', task: 'Write', items: four('Slovo', 'čaj') },
+    { ...e, id: 's', kind: 'self', task: 'Say it', items: four('Cena', 'sto korun').map(i => ({ ...i, q: i.q.replace(' {}', '') })) }] }] })]]));
+};
+
+test('short questions share a screen: nothing moves, the misses come back together, and what you skip stays new', async t => {
+  const hub = withSets(), it = await phone(t, hub), { page, press } = it, row = n => page.locator('.rows li').nth(n - 1), foot = page.locator('#practice footer');
+  await connect(it); await sees(page, '.lesson h3', 'First'); await page.waitForFunction(() => !/left|Getting/.test(document.body.innerText));
+  await press(/^Start/); await sees(page, '.example', 'Like this'); await press('ne'); await press('Next');
+  await sees(page, '.brief summary', 'One by one'); assert(!await page.getByText('Like this').isVisible()); await page.locator('.brief summary').first().click(); await page.getByText('Like this').waitFor();
+  await press('ano'); await press('Next');
+  // The miss waits until after the four that belong together.
+  await sees(page, '#context h2', 'Choose'); assert.equal(await page.locator('.rows li').count(), 4); await sees(page, 'footer', /0 of 4 answered.*Skip these/);
+  const places = () => page.evaluate(() => JSON.stringify([...document.querySelectorAll('.rows li, .rows button:not(.swap *)')].map(e => [e.offsetLeft, e.offsetTop, e.offsetWidth, e.offsetHeight]))), start = await places();
+  const tap = (n, name) => row(n).getByRole('button', { name, exact: true }).click();
+  await tap(1, 'ano'); await sees(page, '.result.right', 'Right'); assert(!await row(1).getByText('Count as right').isVisible());
+  await tap(2, 'ne'); await sees(page, '.result.wrong', /Not yet: ano/); await tap(3, 'ne'); await tap(3, 'Count as right'); await row(3).locator('.result.right').waitFor();
+  assert.equal(await places(), start);
+  await page.locator('#practice').evaluate(e => { e.scrollTop = e.scrollHeight; });
+  assert((await page.locator('audio').boundingBox()).y < 40, 'the sound stays in sight');
+  await foot.getByText('Skip the last one').click();
+  await sees(page, 'footer', '0 of 1 answered'); await sees(page, '.rows', 'Volba 2'); await tap(1, 'ano'); await foot.getByText('Next').click();
+  await sees(page, '.sentence', 'Jedna 1'); await press('ano'); await press('Next');
+  await sees(page, '#context h2', 'Write');
+  await page.keyboard.press('Tab'); await row(1).locator('input').fill('čaj'); await page.keyboard.press('Enter');
+  assert(await row(2).locator('input').evaluate(e => e === document.activeElement), 'Enter goes on'); await page.keyboard.type('caj'); await page.keyboard.press('Enter'); await sees(page, '.result.accents', 'Check the accents: čaj');
+  for (const n of [3, 4]) { await row(n).locator('input').fill('čaj'); await row(n).getByText('Check', { exact: true }).click(); await page.waitForTimeout(450); }  // not a double tap
+  await foot.getByText('Next').click();
+  await sees(page, '#context h2', 'Say it');
+  await row(1).getByLabel('Your answer').fill('sto'); await page.keyboard.press('Enter'); await row(1).getByText('sto korun').waitFor();
+  for (const n of [2, 3, 4]) await tap(n, 'Show');
+  await tap(2, 'Ask again'); await tap(3, 'Ask again'); await page.waitForTimeout(450); await tap(3, 'Ask again'); await foot.getByText('Ask me 1 again').click();
+  await sees(page, '.rows', 'Cena 2'); await tap(1, 'Show'); await foot.getByText('Next').click();
+  await sees(page, '#context h1', '6 of 9'); await sees(page, '#context', 'You skipped 1 question.'); await press('Done');
+  await sees(page, '.start', 'Continue'); assert.equal(await page.getByRole('button', { name: /^Review/ }).count(), 0);
+  const last = q => answersIn(hub).filter(a => a.q === `c/l1/${q}`).map(a => a.r).join();
+  await until('the answers on GitHub', () => last('s/4'));
+  assert.deepEqual(['c/2', 'c/3', 'c/4', 's/1', 's/2', 's/3'].map(last), ['wrong,right', 'right', '', 'right', 'wrong,right', 'right']); assert.equal(answersIn(hub).find(a => a.q === 'c/l1/s/1').a, 'sto');
+});
+
+test('a double tap or a double Enter on a shared screen answers and skips nothing by accident', async t => {
+  const it = await phone(t, withSets()), { page, press } = it, row = n => page.locator('.rows li').nth(n - 1);
+  await connect(it); await press(/Choose/);
+  for (const n of [1, 2, 3, 4]) { await row(n).getByRole('button', { name: 'ano', exact: true }).click(); await row(n).locator('.result.right').waitFor(); }
+  await page.locator('#practice footer button').dblclick();
+  await sees(page, '#context h2', 'Write');
+  await row(1).locator('input').fill('káva');
+  const check = row(1).getByText('Check', { exact: true }), { width } = await check.boundingBox();
+  await check.click({ clickCount: 2, position: { x: width - 60, y: 20 } }); await row(1).locator('.result.wrong').waitFor();
+  await row(2).locator('input').fill('čaj'); await page.keyboard.press('Enter'); await page.keyboard.press('Enter');
+  await row(2).locator('.result.right').waitFor(); assert.equal(await page.locator('.result.shown').count(), 2);
+});
+
+test('speaking questions on one screen are kept when you stop or leave the app, and a review goes one by one', async t => {
+  const hub = withSets(), it = await phone(t, hub), { page, press } = it, row = n => page.locator('.rows li').nth(n - 1);
+  await page.clock.install(); await connect(it); await press(/Say it/); await row(1).getByText('Show').click(); await row(2).getByText('Show').click(); await row(1).getByText('Ask again').click();
+  await turnTo(page, 'hidden'); await until('the answers on GitHub', () => answersIn(hub).length === 2);
+  assert.deepEqual(answersIn(hub).map(a => a.r).sort(), ['right', 'wrong']); await turnTo(page, 'visible');
+  await row(2).getByText('Ask again').click();  // after it was kept as right
+  // Also when a sync had taken them before they were settled.
+  await row(3).getByText('Show').click(); await page.clock.runFor(16000);
+  const third = () => answersIn(hub).find(a => a.q === 'c/l1/s/3')?.r;
+  await until('the sync while you go on', () => third() === 'wrong'); await turnTo(page, 'hidden'); await until('the sync when you leave', () => third() === 'right'); await turnTo(page, 'visible');
+  await press('Stop');
+  await press(/^Review.*2 questions/); await sees(page, '.sentence', 'Cena'); assert.equal(await page.locator('.rows').count(), 0);
 });
 
 test('lessons come in before the sound, also when the sound is smaller', async t => {
