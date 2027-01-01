@@ -185,7 +185,7 @@ textarea:read-only { border-color: var(--line) }
 .result { display: flex; align-items: center; gap: 8px; min-height: 44px; visibility: hidden }
 .result.shown { visibility: visible }
 .result .none { visibility: hidden }
-.result p { flex: 1; line-height: 1.3; overflow-wrap: anywhere }
+.result p { flex: 1; line-height: 1.3; white-space: pre-line; overflow-wrap: anywhere }
 .result b { font-weight: 500 }
 .result .link { flex: none }
 .result .round { margin: 0 -8px }

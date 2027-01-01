@@ -81,7 +81,7 @@ export function startPractice(screen, state, go, questions, { review = false } =
       el('small', {}, e.added ? `${e.source} · not an exercise in the book` : e.source),
       el('h2', { lang: lesson.language }, e.task),
       ...(held(queue[0]) ? [el('p', { class: 'hint' }, 'This is a test. You see the results at the end.')] : []),
-      ...[e.example && el('p', { class: 'example' }, e.example), fold('Grammar from the book', e.note), fold('From the teacher’s guide', e.tip), e.text && el('details', { class: 'fold text' }, el('summary', {}, 'Read the text'), el('p', {}, e.text))].filter(Boolean));
+      ...[e.example && el('p', { class: 'example' }, e.example), fold('Grammar from the book', e.note), fold('From the teacher’s guide', e.tip), e.text && el('details', { class: 'fold text' }, el('summary', e.textTitle ? { lang: lesson.language } : {}, e.textTitle ?? 'Read the text'), el('p', {}, e.text))].filter(Boolean));
     if (!e.audio) return;
     const audio = player = el('audio', { controls: true, preload: 'metadata', onplay: voice.hush });
     context.append(el('div', { class: 'player' }, audio));
