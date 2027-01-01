@@ -38,7 +38,7 @@ A lesson has `format` (1), `id`, `title`, an optional `number`, an optional `abo
 | `id`, `source`, `kind`, `task`, `items` | Always there |
 | `options` | The choices, for `pick`. A question can have its own `options` instead |
 | `example`, `note`, `text` | Optional: an example, a grammar box of the book, a text or dialogue to read. The app opens the grammar box after a miss |
-| `textTitle` | Optional: what to call the `text`, such as “Menu”, when it isn't something to read through. The app says “Read the text” otherwise |
+| `textTitle` | Optional: what to call the `text`, in the language of the lesson, such as “Jídelní lístek” (menu), when it isn't something to read through. The app says “Read the text” otherwise |
 | `added` | `true` when this is not an exercise in the book, such as one made from a word list. The app says so |
 | `with` | `true` when this goes with the exercise above it in the same section, such as one from a workbook. The list on the home screen shows it indented |
 | `tip` | Optional: something from the teacher's guide of the book, such as what the exercise is for |
@@ -76,8 +76,8 @@ Check a lesson with `node tools/check.js <folder of the private repository>`.
 On a phone you can't turn to another page, so an exercise must have on its own screen all that it needs. Books often point elsewhere: to a page, a menu, a table, a picture, the text or recording of an exercise before, a dictionary, or what a partner has. For each exercise of a new lesson, read the instruction, the questions, the `tip` and the `hint`, and ask what you would have to look up. Then bring that along:
 
 - Keep the instruction of the book as it is, also when it names a page. Say in the `hint` where the thing is now, such as “The menu of page 25 is here”.
-- Best is in the question itself. Cut a long menu or table into its own parts, with one question for each. Then it is also there in a review, and four or more of these short questions share a screen.
-- A text or dialogue that all questions are about goes in `text`, again in each exercise that needs it. Fill its gaps in only where that gives no answers away. It opens with a tap, above the questions. When there is a recording of it, add the `audio` too: without it, a `text` makes the questions come one at a time.
+- Best is in the question itself. Cut a long menu or table into its own parts, with one question for each. Then it is in sight without a tap, also in a review, and four or more of these short questions share a screen.
+- A text or dialogue that all questions are about goes in `text`, again in each exercise that needs it. Fill its gaps in only where that gives no answers away. It opens with a tap, above the questions, and a `hint` can say so. When there is a recording of it, add the `audio` too: without it, a `text` makes the questions come one at a time.
 - For a partner, let the `hint` say how to play both, and put the partner's half in the questions.
 
 A new question gets a new `id`, and the old ones keep theirs.
