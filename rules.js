@@ -64,7 +64,7 @@ export function statesOf(answers) {
 
 // So many different questions, right or wrong: a miss is practice too, and one that comes back counts once. Speaking counts
 // as well. It is worked out from the answers, so it is the same on every device after a sync (in the same time zone).
-export const GOAL = 20;
+export const GOAL = 40;
 // The number of a day → the questions with an answer on it.
 export function daysOf(answers) {
   const days = new Map();

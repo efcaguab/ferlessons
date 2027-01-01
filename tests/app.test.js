@@ -682,71 +682,71 @@ const line = page => page.locator('.goal-line small').textContent();
 const afterDoubleTap = page => page.waitForTimeout(450);  // the buttons ignore a double tap
 
 test('the goal counts every question once, also from another device, and says so once when it is met', async t => {
-  const it = await phone(t, github(goalRepository(single(many(8)), 17))), { page, press, verdict } = it;
-  await connect(it); await sees(page, '.goal', '17 of 20 today');
+  const it = await phone(t, github(goalRepository(single(many(8)), 37))), { page, press, verdict } = it;
+  await connect(it); await sees(page, '.goal', '37 of 40 today');
   await press(/^Start/);
-  assert.equal(await line(page), '17/20');
-  await press('ne'); assert.equal(await verdict(), 'Not yet'); assert.equal(await line(page), '18/20');
-  await press('Count as right'); assert.equal(await line(page), '18/20');
-  await press('ano'); await press('Next'); await press('ano'); assert.equal(await line(page), '20/20');
+  assert.equal(await line(page), '37/40');
+  await press('ne'); assert.equal(await verdict(), 'Not yet'); assert.equal(await line(page), '38/40');
+  await press('Count as right'); assert.equal(await line(page), '38/40');
+  await press('ano'); await press('Next'); await press('ano'); assert.equal(await line(page), '40/40');
   assert.equal(await page.locator('dialog').count(), 0, 'not over the verdict');
   await page.evaluate(() => { window.notes = 0; const start = OscillatorNode.prototype.start; OscillatorNode.prototype.start = function (at) { window.notes++; return start.call(this, at); }; });
   await press('Next');
-  await sees(page, 'dialog', /Done for today[^]*20 questions/);
+  await sees(page, 'dialog', /Done for today[^]*40 questions/);
   assert.equal(await page.evaluate(() => window.notes), 12, 'four notes of three waves');
   await afterDoubleTap(page); await press('Keep going'); assert.equal(await page.locator('dialog').count(), 0);
   await sees(page, '.sentence', 'Question 4');
-  await press('ano'); await press('Next'); assert.equal(await line(page), '21/20'); assert.equal(await page.locator('dialog').count(), 0);
-  await press('Stop'); await sees(page, '.goal', /Done for today[^]*21 questions/); assert.equal(await page.locator('dialog').count(), 0);
+  await press('ano'); await press('Next'); assert.equal(await line(page), '41/40'); assert.equal(await page.locator('dialog').count(), 0);
+  await press('Stop'); await sees(page, '.goal', /Done for today[^]*41 questions/); assert.equal(await page.locator('dialog').count(), 0);
 });
 
 test('stopping right after the answer that meets the goal, and stopping from there', async t => {
-  const first = await phone(t, github(goalRepository(single(many(8)), 19)));
-  await connect(first); await sees(first.page, '.goal', '19 of 20'); await first.press(/^Start/); await first.press('ano'); await first.press('Stop');
+  const first = await phone(t, github(goalRepository(single(many(8)), 39)));
+  await connect(first); await sees(first.page, '.goal', '39 of 40'); await first.press(/^Start/); await first.press('ano'); await first.press('Stop');
   await sees(first.page, 'dialog', 'Done for today'); await afterDoubleTap(first.page); await first.press('Done');
   await sees(first.page, '.goal', 'Done for today'); assert.equal(await first.page.locator('dialog').count(), 0);
-  const second = await phone(t, github(goalRepository(single(many(8)), 19)));
-  await connect(second); await sees(second.page, '.goal', '19 of 20'); await second.press(/^Start/); await second.press('ano'); await second.press('Next');
+  const second = await phone(t, github(goalRepository(single(many(8)), 39)));
+  await connect(second); await sees(second.page, '.goal', '39 of 40'); await second.press(/^Start/); await second.press('ano'); await second.press('Next');
   await sees(second.page, 'dialog', 'Done for today'); await afterDoubleTap(second.page); await second.press('Stop here');
   await sees(second.page, '.start', 'Continue'); assert.equal(await second.page.locator('dialog').count(), 0);
 });
 
 test('a test isn’t interrupted by the goal', async t => {
   const [part] = single(many(4));
-  const it = await phone(t, github(goalRepository([{ ...part, title: 'Test', test: true }], 18))), { page, press } = it;
-  await connect(it); await sees(page, '.goal', '18 of 20'); await press(/^Start/);
+  const it = await phone(t, github(goalRepository([{ ...part, title: 'Test', test: true }], 38))), { page, press } = it;
+  await connect(it); await sees(page, '.goal', '38 of 40'); await press(/^Start/);
   for (let i = 0; i < 4; i++) { assert.equal(await page.locator('dialog').count(), 0); await press('ano'); await press('Next'); }
   await sees(page, '#context h1', '4 of 4'); assert.equal(await page.locator('dialog').count(), 0);
-  await press('Done'); await sees(page, 'dialog', /22 questions/);
+  await press('Done'); await sees(page, 'dialog', /42 questions/);
 });
 
 test('with several questions on one screen, the goal waits until you go on', async t => {
   const items = many(5).map(i => ({ ...i, q: `${i.id}?` }));
-  const it = await phone(t, github(goalRepository([{ title: 'Part', exercises: [{ id: 'e1', source: 'p. 1', task: 'Choose', kind: 'pick', options: ['ano', 'ne'], items }] }], 17))), { page, press } = it;
-  await connect(it); await sees(page, '.goal', '17 of 20'); await press(/^Start/);
+  const it = await phone(t, github(goalRepository([{ title: 'Part', exercises: [{ id: 'e1', source: 'p. 1', task: 'Choose', kind: 'pick', options: ['ano', 'ne'], items }] }], 37))), { page, press } = it;
+  await connect(it); await sees(page, '.goal', '37 of 40'); await press(/^Start/);
   for (let i = 0; i < 5; i++) await page.locator('.rows li').nth(i).getByRole('button', { name: 'ano', exact: true }).click();
-  assert.equal(await line(page), '22/20'); assert.equal(await page.locator('dialog').count(), 0);
+  assert.equal(await line(page), '42/40'); assert.equal(await page.locator('dialog').count(), 0);
   await afterDoubleTap(page);
-  await page.locator('footer button').click(); await sees(page, 'dialog', /22 questions/);
+  await page.locator('footer button').click(); await sees(page, 'dialog', /42 questions/);
 });
 
 test('the week shows days with the goal and days with some practice, and a new day starts at nothing', async t => {
   const weekday = (new Date().getDay() + 6) % 7, earlier = [...Array(weekday).keys()].map(i => i + 1);  // days ago, this week
-  const old = earlier.flatMap(n => answersAt(daysAgo(n), n % 2 ? 20 : 3, `day${n}`));
+  const old = earlier.flatMap(n => answersAt(daysAgo(n), n % 2 ? 40 : 3, `day${n}`));
   const it = await phone(t, github(goalRepository(single(many(8)), 5, old))), { page } = it;
-  await connect(it); await sees(page, '.goal', '5 of 20 today');
+  await connect(it); await sees(page, '.goal', '5 of 40 today');
   assert.equal(await page.locator('.week li').count(), 7);
   assert.equal(await page.locator('.week li').nth(weekday).getAttribute('class'), 'some today');
   assert.equal(await page.locator('.week .met').count(), earlier.filter(n => n % 2).length);
   assert.equal(await page.locator('.week .some').count(), earlier.filter(n => !(n % 2)).length + 1);
   await page.evaluate(() => { const now = Date.now; Date.now = () => now() + 26 * 36e5; });  // also a day later when the clocks go back
   await turnTo(page, 'visible');
-  await sees(page, '.goal', '0 of 20 today');
+  await sees(page, '.goal', '0 of 40 today');
 });
 
 test('the second half of a double tap on Next doesn’t close the goal, and Escape does', async t => {
-  const it = await phone(t, github(goalRepository(single(many(4)), 19))), { page, press } = it;
-  await connect(it); await sees(page, '.goal', '19 of 20'); await press(/^Start/); await press('ano');
+  const it = await phone(t, github(goalRepository(single(many(4)), 39))), { page, press } = it;
+  await connect(it); await sees(page, '.goal', '39 of 40'); await press(/^Start/); await press('ano');
   const open = await page.evaluate(async () => {
     document.querySelector('footer .main').click();
     while (!document.querySelector('dialog')) await new Promise(done => setTimeout(done));
@@ -759,13 +759,13 @@ test('the second half of a double tap on Next doesn’t close the goal, and Esca
 });
 
 test('the goal is still celebrated when the app closes right after the answer that meets it, and only once', async t => {
-  const it = await phone(t, github(goalRepository(single(many(4)), 19))), { page, press } = it;
-  await connect(it); await sees(page, '.goal', '19 of 20'); await press(/^Start/); await press('ano'); await page.locator('#verdict').waitFor();
+  const it = await phone(t, github(goalRepository(single(many(4)), 39))), { page, press } = it;
+  await connect(it); await sees(page, '.goal', '39 of 40'); await press(/^Start/); await press('ano'); await page.locator('#verdict').waitFor();
   await page.waitForTimeout(200);  // the answer goes to the database
   await page.close();
   // Playwright’s own questions to the page count as a tap, so the page is told that there was none.
   const open = async () => { const p = await it.context.newPage(); await p.addInitScript(() => { window.notes = 0; Object.defineProperty(navigator, 'userActivation', { value: { hasBeenActive: false } }); const start = OscillatorNode.prototype.start; OscillatorNode.prototype.start = function (at) { window.notes++; return start.call(this, at); }; }); await p.goto(url); return p; };
-  const again = await open(); await sees(again, 'dialog', /20 questions/);
+  const again = await open(); await sees(again, 'dialog', /40 questions/);
   await afterDoubleTap(again); await again.getByRole('button', { name: 'Done', exact: true }).click(); await again.locator('dialog').waitFor({ state: 'detached' });
   assert.equal(await again.evaluate(() => window.notes), 0, 'no tune before the first tap, and none that comes late');
   await again.close();
@@ -774,18 +774,18 @@ test('the goal is still celebrated when the app closes right after the answer th
 
 test('answers to the sample don’t count once there are real lessons', async t => {
   const it = await phone(t, github(goalRepository(single(many(4)), 3))), { page, press } = it;
-  await press(/^Start/); await press('green'); assert.equal(await line(page), '1/20'); await press('Stop'); await sees(page, '.goal', '1 of 20 today');
-  await connect(it); await sees(page, '.goal', '3 of 20 today');
+  await press(/^Start/); await press('green'); assert.equal(await line(page), '1/40'); await press('Stop'); await sees(page, '.goal', '1 of 40 today');
+  await connect(it); await sees(page, '.goal', '3 of 40 today');
 });
 
 test('a finished test that is taken again counts at its end, and the line above moves nothing', async t => {
   const [part] = single(many(1)), old = Array.from({ length: 4 }, (_, i) => ({ q: `c1/l01/e1/${i + 1}`, t: daysAgo(9) + i, r: 'right' }));
-  const it = await phone(t, github(goalRepository([{ title: 'Test', test: true, exercises: [{ ...part.exercises[0], items: many(4) }] }], 17, old))), { page, press } = it;
-  await connect(it); await sees(page, '.goal', '17 of 20');
+  const it = await phone(t, github(goalRepository([{ title: 'Test', test: true, exercises: [{ ...part.exercises[0], items: many(4) }] }], 37, old))), { page, press } = it;
+  await connect(it); await sees(page, '.goal', '37 of 40');
   await page.locator('summary', { hasText: 'Test' }).click(); await page.locator('.exercise').first().click();
   const top = () => page.locator('.sentence').evaluate(e => e.getBoundingClientRect().top), before = await top();
   await press('ano'); assert.equal(await top(), before); await press('Next');
   for (let i = 1; i < 4; i++) { await press('ano'); await press('Next'); assert.equal(await page.locator('dialog').count(), 0); }
-  await sees(page, '#context h1', '4 of 4'); assert.equal(await line(page), '21/20');
-  await press('Done'); await sees(page, 'dialog', /21 questions/);
+  await sees(page, '#context h1', '4 of 4'); assert.equal(await line(page), '41/40');
+  await press('Done'); await sees(page, 'dialog', /41 questions/);
 });
