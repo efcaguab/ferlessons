@@ -1,7 +1,7 @@
 // The rules without a browser: checking, when a question comes back, and the format.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { choicesFor, dayOf, dueOn, grade, mixed, stateOf, unanswered } from '../rules.js';
+import { choicesFor, dayOf, dueOn, grade, lessonNow, mixed, stateOf, unanswered } from '../rules.js';
 import { problemsIn, readAnswers, together, writeAnswers } from '../format.js';
 
 const at = (day, hour = 12) => new Date(2027, 0, day, hour).getTime();
@@ -39,6 +39,19 @@ test('new questions keep the order of the book, and the longest overdue come fir
   assert.deepEqual(unanswered(questions, states).map(q => q.key), ['b']);
   assert.deepEqual(dueOn(questions, states, 9).map(q => q.key), ['c', 'a']);
   assert.deepEqual(dueOn(questions, states, 8).map(q => q.key), ['c']);
+});
+
+test('you stay in the lesson of your last answer, also when others are added around it', () => {
+  const [one, three, four] = ['1', '3', '4'].map(id => ({ id, questions: ['a', 'b'].map(q => ({ key: id + q })) }));
+  const all = [one, three, four], now = (...answered) => lessonNow(all, new Map(answered.map((key, t) => [key, { t: t + 1 }])))?.id;
+  assert.equal(now(), '1');
+  assert.equal(now('3a'), '3');
+  assert.equal(now('1a', '3a'), '3');
+  assert.equal(now('3a', '1a'), '1', 'you opened the earlier one');
+  assert.equal(now('3a', '3b'), '4', 'done, so the next');
+  assert.equal(now('3a', '4a', '4b'), '1', 'after the last, from the start');
+  assert.equal(now('1a', '1b', '3a', '3b', '4a', '4b'), undefined);
+  assert.equal(lessonNow([], new Map()), undefined);
 });
 
 test('a mix has every question once, and starts with one of each look', () => {

@@ -20,7 +20,7 @@ Plain JavaScript, no framework, no build step.
 ## The rules
 
 - There are no rounds: questions go on until you stop. Every answer is saved at once, so you can stop anywhere.
-- “Mix” gives new questions of all kinds in random order. “Continue” follows the book, from the first question without an answer.
+- “Mix” gives new questions of all kinds in random order. “Continue” follows the book, from the first question without an answer. Both stay in the lesson of your last answer until it is done. To change, open another lesson.
 - A question that you miss comes back after four others, until you get it right.
 - Later it comes back on another day, under “Review”. The waits are 1, 3, 7, 21 and 60 days. Right the first time starts at 7 days, a miss goes back to 1 day, and each right answer after the wait goes one step up.
 - Only the first answer of a day counts for the waits.

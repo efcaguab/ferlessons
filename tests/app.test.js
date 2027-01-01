@@ -106,9 +106,27 @@ test('your own questions are there without being in the list of lessons', async 
   const own = JSON.stringify({ format: 1, id: 'own', title: 'Mine', sections: [{ title: 'Accusative', exercises: [{ id: 'a', source: 'Own', kind: 'pick', task: 'Choose mine', options: ['ano'], items: [{ id: '1', q: 'Moje', a: ['ano'] }] }] }] });
   const it = await phone(t, github(new Map([...repository(), ['courses/c/own/lesson.json', own]])));
   await connect(it);
-  await it.page.locator('summary', { hasText: 'Accusative' }).click();
+  await it.page.locator('summary', { hasText: 'Mine' }).click(); await it.page.locator('summary', { hasText: 'Accusative' }).click();
   await it.press(/^Choose mine/); await it.press('ano'); await it.press('Next'); await it.press('Done');
   await sees(it.page, '.lesson h3', /Mine.*1\/1/);
+});
+
+test('lessons added around yours, a corrected one and a broken one change nothing in your progress', async t => {
+  const make = (id, title, items, more = {}) => JSON.stringify({ format: 1, id, title, sections: [{ title: 'S', exercises: [{ id: 'e', source: 'p. 1', kind: 'pick', task: `Task ${title}`, options: ['ano', 'ne'], items }] }], ...more });
+  const item = (id, q) => ({ id, q, a: ['ano'] }), hub = github(repository()), it = await phone(t, hub);
+  await connect(it);
+  await it.press(/^Start/); await it.press('ano'); await it.press('Next'); await it.press('Stop');
+  hub.files.set('courses/c/course.json', JSON.stringify({ format: 1, id: 'c', title: 'My course', language: 'cs', lessons: ['l0', 'l1', 'l2', 'l3', 'l4'].map(id => ({ id, file: `${id}/lesson.json` })) }));
+  hub.files.set('courses/c/l0/lesson.json', make('l0', 'Earlier', [item('1', 'Nula')]));
+  hub.files.set('courses/c/l1/lesson.json', make('l1', 'First', [item('0', 'New one'), item('1', 'Jedna, corrected'), item('2', 'Dva')]));
+  hub.files.set('courses/c/l2/lesson.json', '{ broken');
+  hub.files.set('courses/c/l3/lesson.json', make('l3', 'Future', [item('1', 'Tři')], { format: 2 }));  // and l4 isn't there at all
+  await it.press('Settings'); await it.press('Sync now'); await it.page.getByText(/Last sync/).waitFor(); await it.press('Back');
+  await sees(it.page, '.lesson h3', /First.*1\/3/); await sees(it.page, '.lesson h3', /Earlier.*0\/1/);
+  await sees(it.page, '[role=status]', /l2/); await sees(it.page, '[role=status]', /l3/);
+  assert.equal(await it.page.locator('.lesson').count(), 2);
+  await it.press(/^Continue/); await sees(it.page, '.sentence', 'New one'); await it.press('Stop');
+  await it.page.locator('summary', { hasText: 'Earlier' }).click(); await it.press('Mix this lesson'); await sees(it.page, '.sentence', 'Nula');
 });
 
 test('a mix goes through all new questions', async t => {

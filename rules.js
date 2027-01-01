@@ -31,7 +31,8 @@ const FIRST_TIME_RIGHT = 2;  // the level to start at
 // The number of the day on this device's calendar.
 export const dayOf = time => { const d = new Date(time); return Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5); };
 
-// From all answers to one question, oldest first, to { level, due }. `due` is the number of a day.
+// From all answers to one question, oldest first, to { level, due, t }. `due` is the number of a day, `t` the time of the
+// last answer.
 // Only the first answer of a day moves the level: getting it right a minute after a miss proves little.
 // Practising before the question is due doesn't move it up either, but a miss always counts.
 export function stateOf(answers) {
@@ -48,7 +49,7 @@ export function stateOf(answers) {
   }
   // Missed, and never put right that day, for example because the app was closed: it can come back at once.
   if (last?.r === 'wrong') due = dayOf(last.t);
-  return last && { level, due };
+  return last && { level, due, t: last.t };
 }
 
 // Key of a question → its state, for the questions that have answers.
@@ -60,6 +61,14 @@ export function statesOf(answers) {
 // ---- Which questions are next
 
 export const unanswered = (questions, states) => questions.filter(q => !states.has(q.key));
+
+// The lesson that you are in: the one with your last answer. When that has no new questions left, the next one that has.
+// So lessons can be added in any order, and an earlier or later one doesn't come in between until you open it yourself.
+export function lessonNow(lessons, states) {
+  const last = lessons.map(l => Math.max(0, ...l.questions.map(q => states.get(q.key)?.t ?? 0)));
+  const at = Math.max(0, last.indexOf(Math.max(...last)));
+  return [...lessons.slice(at), ...lessons.slice(0, at)].find(l => unanswered(l.questions, states).length);
+}
 
 // The longest overdue first.
 export const dueOn = (questions, states, day) => questions.filter(q => states.get(q.key)?.due <= day).sort((a, b) => states.get(a.key).due - states.get(b.key).due);

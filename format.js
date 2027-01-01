@@ -1,12 +1,13 @@
 // The format of lessons and of saved answers. FORMAT.md explains it. This file checks lessons, and makes one flat list
 // of questions from them.
+export const FORMAT = 1;  // a new number when older versions of the app can't read the lessons any more
 export const KINDS = ['pick', 'type', 'order', 'self'];
 export const gapsIn = text => text.split('{}').length - 1;
 
 // What is wrong with a lesson, as a list of sentences. `has` says whether a file exists, by its path from the lesson.
 export function problemsIn(lesson, has = () => true) {
   const problems = [], seen = new Set();
-  if (lesson.format !== 1) problems.push('format should be 1');
+  if (lesson.format !== FORMAT) problems.push(`format should be ${FORMAT}`);
   for (const field of ['id', 'title']) if (!lesson[field]) problems.push(`The lesson has no ${field}`);
   for (const section of lesson.sections ?? []) for (const e of section.exercises) {
     const say = (text, item) => problems.push(`${e.id}${item ? ` question ${item.id}` : ''}: ${text}`);

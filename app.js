@@ -7,13 +7,15 @@ import { showHome } from './screens/home.js';
 import { leavePractice, startPractice } from './screens/practice.js';
 import { showSettings } from './screens/settings.js';
 
-const state = { courses: [], states: new Map() };
+const state = { courses: [], states: new Map(), problems: [] };
 const screens = Object.fromEntries(['home', 'practice', 'settings'].map(id => [id, document.getElementById(id)]));
 let current = 'home';
 
 async function refresh() {
-  state.courses = await store.courses();
-  state.states = statesOf(await store.allAnswers());
+  const problems = [];
+  state.courses = await store.courses(problems);
+  state.states = statesOf(await store.allAnswers(problems));
+  state.problems = problems;
 }
 
 async function go(name, ...details) {

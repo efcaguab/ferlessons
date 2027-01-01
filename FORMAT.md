@@ -59,6 +59,18 @@ A lesson has `format` (1), `id`, `title`, an optional `number`, and `sections`. 
 
 Check a lesson with `node tools/check.js <folder of the private repository>`.
 
+## Adding a lesson
+
+A new lesson is content only, and needs no change in the app:
+
+1. Put its files in a new folder, such as `courses/<course>/l04/`.
+2. Add it to `lessons` in `course.json`, in its place in the book. The app shows the lessons in this order.
+3. Run the check, and push.
+
+Lessons can come in any order, also an earlier one later on. The app stays in the lesson of your last answer, and goes to another one when you open it or when the first one is done. Another book or language is another folder in `courses/`, with its own `course.json`. A lesson with a mistake in its file is left out, and the first screen says so, while the others go on working.
+
+Correcting a lesson keeps its answers, as long as the ids stay. New questions in it show up as new, and answers to questions that are gone are ignored.
+
 ## Your own questions
 
 For a topic that needs more practice, put questions in `own/lesson.json` in the folder of the course. It is a lesson like the others, with the `id` `own` and one section for each topic. The app finds it by itself, so it is not in `course.json`, and adding or changing a lesson of the book never touches it. The answers and “Review” work as for all other questions.
