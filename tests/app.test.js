@@ -763,7 +763,8 @@ test('the goal is still celebrated when the app closes right after the answer th
   await connect(it); await sees(page, '.goal', '19 of 20'); await press(/^Start/); await press('ano'); await page.locator('#verdict').waitFor();
   await page.waitForTimeout(200);  // the answer goes to the database
   await page.close();
-  const open = async () => { const p = await it.context.newPage(); await p.addInitScript(() => { window.notes = 0; const start = OscillatorNode.prototype.start; OscillatorNode.prototype.start = function (at) { window.notes++; return start.call(this, at); }; }); await p.goto(url); return p; };
+  // Playwright’s own questions to the page count as a tap, so the page is told that there was none.
+  const open = async () => { const p = await it.context.newPage(); await p.addInitScript(() => { window.notes = 0; Object.defineProperty(navigator, 'userActivation', { value: { hasBeenActive: false } }); const start = OscillatorNode.prototype.start; OscillatorNode.prototype.start = function (at) { window.notes++; return start.call(this, at); }; }); await p.goto(url); return p; };
   const again = await open(); await sees(again, 'dialog', /20 questions/);
   await afterDoubleTap(again); await again.getByRole('button', { name: 'Done', exact: true }).click(); await again.locator('dialog').waitFor({ state: 'detached' });
   assert.equal(await again.evaluate(() => window.notes), 0, 'no tune before the first tap, and none that comes late');
