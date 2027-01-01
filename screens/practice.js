@@ -7,7 +7,6 @@ import { soon } from '../sync.js';
 import * as voice from '../voice.js';
 import { el, icon } from './dom.js';
 
-const NO_KEY = 'The book has no key for this one. Claude wrote this answer.';
 const MARIMBA = 450;  // the voice waits this long after a right answer, in milliseconds, so that the two don't mix
 const VERDICTS = { right: 'Right', accents: 'Check the accents', wrong: 'Not yet' };
 
@@ -77,7 +76,7 @@ export function startPractice(screen, state, go, questions, { review = false } =
 
   // `before` is an answer in a test that you want to change: what was given, and the choices that were shown.
   function showQuestion(question, before) {
-    const { exercise: { kind, unkeyed }, lesson } = question;
+    const { exercise: { kind }, lesson } = question;
     const picture = question.image && el('img', { alt: 'The picture for this question' });
     if (picture) store.urlOf(lesson.folder + question.image).catch(() => {}).then(url => { if (url) picture.src = url; else picture.replaceWith(el('p', { class: 'soft' }, 'The picture isn’t on this device yet. It comes with the next sync.')); });
     voice.prepare(question.voice && !held(question) ? store.urlOf(lesson.folder + question.voice) : undefined);  // silent in a test
@@ -113,7 +112,6 @@ export function startPractice(screen, state, go, questions, { review = false } =
         said.append(scrolling({ class: 'solution', lang: lesson.language }, ...solution(question)));
         if (kind !== 'order') said.append(yours(question, saved));
       }
-      if (unkeyed) said.append(el('p', { class: 'soft' }, question.exercise.from ?? NO_KEY));
       if (result !== 'right') said.append(el('button', { class: 'link', onclick: async () => {
         for (const b of [on, ...verdict.querySelectorAll('button')]) b.disabled = true;
         await write;
@@ -178,8 +176,7 @@ export function startPractice(screen, state, go, questions, { review = false } =
     function draw() {
       const more = total > 0 || later.size > 0;  // something to say on the last screen
       const misses = [...results].filter(([, { r }]) => r !== 'right'), wrong = misses.filter(([, { r }]) => r === 'wrong').map(([q]) => q);
-      const from = new Set(misses.filter(([q]) => q.exercise.unkeyed).map(([q]) => q.exercise.from ?? NO_KEY));
-      context.replaceChildren(el('small', {}, section.title), el('h1', {}, `${results.size - misses.length} of ${results.size}`), el('p', {}, 'right in this test'), ...[...from].map(text => el('p', { class: 'soft' }, text)));
+      context.replaceChildren(el('small', {}, section.title), el('h1', {}, `${results.size - misses.length} of ${results.size}`), el('p', {}, 'right in this test'));
       body.replaceChildren(...misses.map(([q, answer]) => el('div', { class: 'missed' },
         el('p', { class: 'solution', lang: q.lesson.language }, ...solution(q)),
         answer.r === 'accents' && el('p', { class: 'soft' }, VERDICTS.accents),
@@ -303,7 +300,7 @@ function self({ q, a, exercise, lesson }, answer) {
   const show = el('button', { class: 'main', onclick: () => {
     document.activeElement?.blur();  // puts the keyboard away
     for (const { box } of boxes) if (box.value.trim()) box.readOnly = true; else (box.closest('label') ?? box).remove();
-    show.replaceWith(el('div', { class: 'model' }, el('small', {}, 'Example answer'), el('p', { lang: lesson.language }, a[0]), sayIt(), exercise.unkeyed && el('small', {}, exercise.from ?? NO_KEY)), buttons);
+    show.replaceWith(el('div', { class: 'model' }, el('small', {}, 'Example answer'), el('p', { lang: lesson.language }, a[0]), sayIt()), buttons);
     buttons.scrollIntoView({ block: 'nearest' });
   } }, 'Show an example answer');
   return [q && el('p', { class: 'sentence' }, q), ...boxes.map(({ name, box }) => name ? el('label', {}, name, box) : box), a ? show : buttons];
