@@ -12,34 +12,42 @@ try { ({ chromium } = createRequire(import.meta.url)('playwright')); } catch {
   throw new Error('This test needs Playwright. Run: npm install --no-save playwright && npx playwright install chromium');
 }
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.woff2': 'font/woff2', '.json': 'application/json', '.webmanifest': 'application/manifest+json' };
+let release = text => text;  // what to change in sw.js, as if there is a new version
 const server = createServer(async (request, reply) => {
   const name = new URL(request.url, 'http://x').pathname.slice(1) || 'index.html';
-  try { const body = await readFile(new URL(`../${name}`, import.meta.url)); reply.writeHead(200, { 'content-type': TYPES[extname(name)] }).end(body); } catch { reply.writeHead(404).end(); }
+  try { let body = await readFile(new URL(`../${name}`, import.meta.url)); if (name === 'sw.js') body = release(body.toString()); reply.writeHead(200, { 'content-type': TYPES[extname(name)], 'cache-control': 'no-cache' }).end(body); } catch { reply.writeHead(404).end(); }
 });
 await new Promise(done => server.listen(0, '127.0.0.1', done));
 const url = `http://127.0.0.1:${server.address().port}/`, browser = await chromium.launch();
 after(async () => { await browser.close(); server.close(); server.closeAllConnections(); });
 
-// A repository in memory: path → text.
+// A repository in memory: path → text. `fail` can give a status for a request, to see what the app does then, or 'hang'.
 function github(files, { isPrivate = true } = {}) {
   const sha = text => createHash('sha1').update(text).digest('hex'), log = [];
+  const head = () => sha(JSON.stringify([...files]));
+  const hub = { files, log, fail: () => 0 };
   const answer = (path, method, body) => {
     log.push(`${method} ${path}`);
+    if (path === 'git/ref/heads/main') return { object: { sha: head() } };
     if (path === '') return { private: isPrivate, default_branch: 'main' };
     if (path.startsWith('git/trees/')) return { tree: [...files].map(([p, text]) => ({ path: p, type: 'blob', sha: sha(text), size: text.length })) };
     if (path.startsWith('git/blobs/')) return [...files.values()].find(text => sha(text) === path.slice(10));
     const file = path.replace('contents/', ''), old = files.get(file);
     if ((old && sha(old)) !== body.sha) return null;
+    const parent = head();
     files.set(file, Buffer.from(body.content, 'base64').toString());
-    return { content: { sha: sha(files.get(file)) } };
+    return { content: { sha: sha(files.get(file)) }, commit: { sha: head(), parents: [{ sha: parent }] } };
   };
-  return { files, log, route: route => {
+  return Object.assign(hub, { route: route => {
     const r = route.request(), headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
     if (r.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
     if (r.headers().authorization !== 'Bearer good') return route.fulfill({ status: 401, headers, body: '{}' });
-    const result = answer(new URL(r.url()).pathname.replace(/^\/repos\/[^/]+\/[^/]+\/?/, ''), r.method(), r.postDataJSON());
+    const path = new URL(r.url()).pathname.replace(/^\/repos\/[^/]+\/[^/]+\/?/, ''), status = hub.fail(path, r.method());
+    if (status === 'hang') return;
+    if (status) return route.fulfill({ status, headers, body: '{}' });
+    const result = answer(path, r.method(), r.postDataJSON());
     return route.fulfill(result === null ? { status: 409, headers, body: '{}' } : { status: 200, headers, body: typeof result === 'string' ? result : JSON.stringify(result) });
-  } };
+  } });
 }
 
 async function phone(t, hub) {
@@ -87,8 +95,12 @@ test('an answer that is fine but not in the key can count as right', async t => 
   const { page, press, verdict } = await phone(t);
   await press(/^Write the verb/);
   await page.getByLabel('Gap 1').fill('my jsme'); await press('Check'); assert.equal(await verdict(), 'Not yet');
-  await press('Count as right');
+  await page.getByRole('button', { name: 'Count as right' }).dblclick();
   await sees(page, '.sentence', /Vlak/);
+  await page.getByLabel('Gap 1').fill('je'); await page.getByLabel('Gap 2').fill('jsou'); await press('Check'); await press('Next');
+  await page.getByLabel('Gap 1').fill('dobrý den'); await press('Check'); await press('Next');
+  await sees(page, '#context h1', '3 of 3'); await press('Done');
+  assert.equal(await page.getByRole('button', { name: /^Review/ }).count(), 0);
 });
 
 test('you can stop anywhere, and go on after closing the app, also without a connection', async t => {
@@ -168,4 +180,112 @@ test('a wrong token and a public repository are refused', async t => {
   const open = await phone(t, github(repository(), { isPrivate: false }));
   await connect(open);
   await open.page.getByText(/repository is public/).waitFor();
+});
+
+// As when a phone goes to another app and back.
+const turnTo = (page, state) => page.evaluate(state => {
+  Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => state });
+  document.dispatchEvent(new Event('visibilitychange'));
+}, state);
+const answersIn = hub => [...hub.files].filter(([path]) => path.startsWith('progress/')).flatMap(([, text]) => JSON.parse(text).answers);
+const until = async (what, check) => { for (let i = 0; i < 250; i++) { if (await check()) return; await new Promise(r => setTimeout(r, 20)); } assert.fail(what); };
+
+test('a broken list of lessons says so, and a repaired one is picked up', async t => {
+  const hub = github(repository()), it = await phone(t, hub);
+  await connect(it); await sees(it.page, '.lesson h3', /First/);
+  for (const broken of ['{"format": 1, "id": "c"}', JSON.stringify({ ...JSON.parse(course), lessons: [null] }), 'null']) {
+    hub.files.set('courses/c/course.json', broken);
+    await it.page.reload();
+    await sees(it.page, '[role=status]', /course.json/);
+    await it.page.reload(); await sees(it.page, '[role=status]', /course.json/);
+  }
+  hub.files.set('courses/c/course.json', course);
+  await it.page.reload();
+  await sees(it.page, '.lesson h3', /First/);
+});
+
+test('a first sync that stops half way keeps the connection, and goes on later', async t => {
+  const hub = github(repository()), it = await phone(t, hub), audio = createHash('sha1').update('x').digest('hex');
+  hub.fail = path => path === `git/blobs/${audio}` ? 500 : 0;
+  await connect(it);
+  await sees(it.page, '.notice', /GitHub error 500/); await sees(it.page, '.lesson h3', /First/);
+  await it.press(/^Start/); await sees(it.page, '#context', /sound isn’t on this device yet/); await it.press('Stop');
+  hub.fail = () => 0;
+  await it.page.reload();
+  await it.page.locator('.notice').waitFor({ state: 'detached' });
+  await it.press(/^Start/); await it.page.locator('audio[src]').waitFor();
+});
+
+test('a token that stops working shows on the first screen, with what is not saved on GitHub', async t => {
+  const hub = github(repository()), it = await phone(t, hub);
+  await connect(it); await it.press(/^Start/);
+  hub.fail = () => 401;
+  await it.press('ano'); await it.press('Next'); await it.press('Stop');
+  await sees(it.page, '.notice', /didn’t accept the token.*1 answer only on this device/);
+  assert.equal(answersIn(hub).length, 0);
+  hub.fail = () => 0;
+  await turnTo(it.page, 'visible');
+  await it.page.locator('.notice').waitFor({ state: 'detached' });
+  assert.equal(answersIn(hub).length, 1);
+});
+
+test('answers go to GitHub when you stop and when you leave the app, and only then is the list of files read again', async t => {
+  const hub = github(repository()), it = await phone(t, hub);
+  await connect(it); await it.press(/^Start/); await it.press('ano'); await it.press('Next'); await sees(it.page, '.sentence', 'Dva');
+  await turnTo(it.page, 'hidden');
+  await until('one answer on GitHub', () => answersIn(hub).length === 1);
+  await it.press('ne'); await it.press('Next'); await it.press('Done');
+  await until('two answers on GitHub', () => answersIn(hub).length === 2);
+  assert.equal(hub.log.filter(l => l.includes('git/trees')).length, 1);
+  hub.files.set('courses/c/l1/lesson.json', lesson.replace('First', 'Renamed'));
+  await until('the changed lesson', async () => { await turnTo(it.page, 'visible'); return it.page.locator('.lesson h3', { hasText: 'Renamed' }).count(); });
+});
+
+test('coming back on another day shows what is due', async t => {
+  const it = await phone(t, github(repository()));
+  await connect(it); await it.press(/^Start/);
+  await it.press('ano'); await it.press('Next'); await it.press('ne'); await it.press('Next'); await it.press('Done');
+  await sees(it.page, '.start', /All done for today/);
+  await it.page.evaluate(() => { const now = Date.now; Date.now = () => now() + 8 * 864e5; });
+  await turnTo(it.page, 'visible');
+  await sees(it.page, '.start', /2 questions to see again/);
+});
+
+test('an answer that the database doesn’t take is kept, and saved with the next one', async t => {
+  const hub = github(repository()), it = await phone(t, hub);
+  await connect(it); await it.press(/^Start/);
+  await it.page.evaluate(() => { const real = IDBDatabase.prototype.transaction; IDBDatabase.prototype.transaction = () => { throw new DOMException('gone', 'InvalidStateError'); }; window.repair = () => { IDBDatabase.prototype.transaction = real; }; });
+  await it.press('ano'); await it.press('Next');
+  await sees(it.page, '[role=status]', /aren’t saved yet/); await sees(it.page, '.sentence', 'Dva');
+  await it.page.evaluate(() => window.repair());
+  await it.press('ne'); await it.press('Next'); await it.press('Done');
+  await sees(it.page, '.lesson h3', /2\/2/);
+  await it.page.reload(); await sees(it.page, '.lesson h3', /2\/2/);
+});
+
+test('two tabs on one device lose nothing', async t => {
+  const hub = github(repository()), one = await phone(t, hub);
+  await connect(one); await sees(one.page, '.lesson h3', /First/);
+  const two = await one.context.newPage();
+  await two.goto(url); await two.getByRole('button', { name: /^Start/ }).click();
+  await one.press(/^Start/); await one.press('ano'); await one.press('Next'); await one.press('Stop');
+  await until('the answer of the first tab', () => answersIn(hub).length === 1);
+  await two.getByRole('button', { name: 'ano' }).click(); await two.getByRole('button', { name: 'Next' }).click(); await two.getByRole('button', { name: 'Stop' }).click();
+  await until('both answers', () => answersIn(hub).length === 2);
+});
+
+test('a new version of the app comes in when you are on the first screen', async t => {
+  const it = await phone(t);
+  await it.page.evaluate(async () => { await navigator.serviceWorker.ready; while (!navigator.serviceWorker.controller) await new Promise(r => setTimeout(r, 20)); });
+  await it.page.reload(); await sees(it.page, 'h1', 'Ferlessons');
+  await it.press(/^Start/);
+  release = text => text.replace(/VERSION = '\w+'/, "VERSION = 'newer'");
+  t.after(() => { release = text => text; });
+  await it.page.evaluate(() => { window.old = true; });
+  await turnTo(it.page, 'visible');
+  await until('the new files', () => it.page.evaluate(async () => (await caches.keys()).join() === 'ferlessons-newer'));
+  assert.equal(await it.page.evaluate(() => window.old), true, 'not in the middle of a question');
+  await it.press('Stop');
+  await until('a reload', () => it.page.evaluate(() => !window.old).catch(() => false));
+  await sees(it.page, 'h1', 'Ferlessons');
 });

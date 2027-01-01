@@ -11,7 +11,7 @@ courses/<course>/own/lesson.json        your own questions (optional)
 progress/<device>.json                  the answers from one device, written by the app
 ```
 
-`course.json` has `format` (1), `id`, `title`, `language` (such as `cs`) and `lessons`, a list of `{ "id", "file" }`.
+`course.json` has `format` (1), `id`, `title`, `language` (such as `cs`) and `lessons`, a list of `{ "id", "file" }`. All of these are needed: without one, the app leaves the course out and says so.
 
 ## A lesson
 
@@ -46,14 +46,14 @@ A lesson has `format` (1), `id`, `title`, an optional `number`, and `sections`. 
 | `id` | Unique in the exercise |
 | `q` | The text. Each `{}` is a gap. Without one, the answer goes below the text |
 | `a` | A list with one answer for each gap. An answer can be a list of texts that are all right, and the first one is shown |
-| `image` | Optional: a file, from the folder of the lesson |
+| `image` | Optional: a file, from the folder of the lesson. Pictures can be jpg, png, webp, gif or svg, and sound mp3, m4a or wav |
 
 | Kind | What you do | `a` |
 | --- | --- | --- |
 | `pick` | Tap the right choice for each gap. Also for matching and sorting | Each one is in `options` |
 | `type` | Write | |
 | `order` | Put lines in order | The lines in the right order |
-| `self` | Speak or write, compare, and say how it went | One text to compare with, or leave it out |
+| `self` | Speak or write, compare, and say how it went | A list with one text to compare with, or leave it out |
 
 **Don't change an `id` after you have answered questions.** Saved answers point to course/lesson/exercise/question. Everything else can change: fixing a typo keeps your progress.
 
@@ -67,7 +67,7 @@ A new lesson is content only, and needs no change in the app:
 2. Add it to `lessons` in `course.json`, in its place in the book. The app shows the lessons in this order.
 3. Run the check, and push.
 
-Lessons can come in any order, also an earlier one later on. The app stays in the lesson of your last answer, and goes to another one when you open it or when the first one is done. Another book or language is another folder in `courses/`, with its own `course.json`. A lesson with a mistake in its file is left out, and the first screen says so, while the others go on working.
+Lessons can come in any order, also an earlier one later on. The app stays in the lesson of the last question that was new to you, and goes to another one when you open it or when the first one is done. Another book or language is another folder in `courses/`, with its own `course.json`. A lesson with a mistake in its file is left out, and the first screen says so, while the others go on working.
 
 Correcting a lesson keeps its answers, as long as the ids stay. New questions in it show up as new, and answers to questions that are gone are ignored.
 

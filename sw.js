@@ -1,15 +1,20 @@
 // Makes the app open without a connection: keeps a copy of its files on the device and always serves that copy.
 // Lessons and answers are not here, see store.js.
 //
-// Change VERSION whenever any file changes. Devices then fetch the new files in the background and use them the next
-// time the app opens. `node --test tests/version.test.js` says which VERSION to use.
-const VERSION = '7fd6159206';
+// Change VERSION whenever any file changes. Devices then fetch the new files in the background and use them as
+// soon as the first screen is open. `node --test tests/version.test.js` says which VERSION to use.
+const VERSION = '9b3f2819a7';
 const FILES = ['./', 'style.css', 'app.js', 'rules.js', 'format.js', 'store.js', 'sync.js', 'screens/dom.js', 'screens/home.js', 'screens/practice.js', 'screens/settings.js', 'sample/course.json', 'sample/l01/lesson.json',
   'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'fonts/jost-400.woff2', 'fonts/jost-500.woff2', 'fonts/jost-600.woff2'];
 const NAME = 'ferlessons-' + VERSION;
 
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(NAME).then(cache => cache.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));
+  event.waitUntil(caches.open(NAME).then(cache => Promise.all(FILES.map(async f => {
+    // With the version in the address, no cache on the way can give an older file.
+    const reply = await fetch(`${f}?v=${VERSION}`, { cache: 'reload' });
+    if (!reply.ok) throw new Error(f);
+    await cache.put(f, reply);
+  }))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', event => {

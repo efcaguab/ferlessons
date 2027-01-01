@@ -7,39 +7,60 @@ import { showHome } from './screens/home.js';
 import { leavePractice, startPractice } from './screens/practice.js';
 import { showSettings } from './screens/settings.js';
 
-const state = { courses: [], states: new Map(), problems: [] };
+const state = { courses: [], states: new Map(), problems: [], unsent: 0 };
 const screens = Object.fromEntries(['home', 'practice', 'settings'].map(id => [id, document.getElementById(id)]));
-let current = 'home';
+let current = 'home', turn = 0;
+let newVersion = false;  // whether the files of a new version are on the device
 
 async function refresh() {
   const problems = [];
-  state.courses = await store.courses(problems);
-  state.states = statesOf(await store.allAnswers(problems));
+  try {
+    const courses = await store.courses(problems), states = statesOf(await store.allAnswers(problems));
+    Object.assign(state, { courses, states, unsent: await store.unsent(sync.mine) });
+  } catch { problems.push('Can’t read what is stored on this device. Close the app and open it again.'); }
   state.problems = problems;
 }
 
 async function go(name, ...details) {
-  if (current === 'practice') leavePractice();
+  const mine = ++turn;
+  if (current === 'practice') { leavePractice(); sync.now(); }
   current = name;
   await refresh();
+  if (mine !== turn) return;  // another screen was opened in the meantime
   for (const [id, element] of Object.entries(screens)) element.hidden = id !== name;
   draw(...details);
   screens[name].scrollTop = 0;
+  update();
 }
 
 function draw(...details) {
-  if (current === 'home') showHome(screens.home, state, go);
+  if (current === 'home') showHome(screens.home, state, sync.status, go);
   if (current === 'practice') startPractice(screens.practice, state, go, ...details);
-  if (current === 'settings') showSettings(screens.settings, go);
+  if (current === 'settings') showSettings(screens.settings, go, () => current === 'settings');
 }
 
 // News from the sync never redraws a question that you are working on.
-sync.watch(
-  () => { if (current === 'settings') draw(); },
-  async () => { if (current !== 'home') return; await refresh(); if (current === 'home') draw(); });
+async function news() {
+  if (current !== 'home') return;
+  const mine = turn;
+  await refresh();
+  if (mine === turn) draw();
+}
+sync.watch(() => { if (current === 'settings') draw(); }, news);
 
-await go('home');
-sync.sync();
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') sync.sync(); });
-navigator.serviceWorker?.register('sw.js');
+// Goes over to a new version, but never in the middle of something.
+function update() { if (newVersion && current === 'home' && store.allSaved()) location.reload(); }
+const worker = navigator.serviceWorker, hadOne = Boolean(worker?.controller);
+worker?.register('sw.js').catch(() => {});
+worker?.addEventListener('controllerchange', () => { if (hadOne) { newVersion = true; update(); } });
+
+go('home').finally(() => sync.sync());
+// A Home Screen app is rarely started and mostly comes back, perhaps on another day.
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') { sync.now(); return; }
+  news();
+  sync.sync();
+  worker?.getRegistration().then(r => r?.update()).catch(() => {});
+});
+addEventListener('online', () => sync.sync());
 navigator.storage?.persist?.();  // asks the browser not to clear the lessons when it needs room

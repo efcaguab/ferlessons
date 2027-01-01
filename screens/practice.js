@@ -18,7 +18,8 @@ export function startPractice(screen, state, go, questions) {
   const mine = ++round, queue = [...questions], missed = new Set(), total = queue.length;
   let shown = null;  // the exercise that is on the screen
   const context = el('div', { id: 'context' }), body = el('div', { id: 'question' }), foot = el('footer');
-  screen.replaceChildren(el('header', {}, el('button', { class: 'round', 'aria-label': 'Stop', onclick: () => go('home') }, icon('close'))), context, body, foot);
+  const notice = el('p', { class: 'soft', role: 'status', hidden: true }, 'Your last answers aren’t saved yet. Keep the app open. It tries again with the next answer.');
+  screen.replaceChildren(el('header', {}, el('button', { class: 'round', 'aria-label': 'Stop', onclick: () => go('home') }, icon('close'))), notice, context, body, foot);
   next();
 
   function next() {
@@ -43,44 +44,56 @@ export function startPractice(screen, state, go, questions) {
     if (!e.audio) return;
     const audio = player = el('audio', { controls: true, preload: 'metadata' });
     context.append(audio);
-    store.urlOf(lesson.folder + e.audio).then(url => { if (url) audio.src = url; else audio.replaceWith(el('p', { class: 'soft' }, 'The sound isn’t on this device yet. It comes with the next sync.')); });
+    store.urlOf(lesson.folder + e.audio).catch(() => {}).then(url => { if (url) audio.src = url; else audio.replaceWith(el('p', { class: 'soft' }, 'The sound isn’t on this device yet. It comes with the next sync.')); });
   }
 
   const answered = new Set();
 
+  // Never stands in the way of the next question. An answer that can't be saved now is kept, and goes with the next one.
+  async function save(answer) {
+    try { await store.saveAnswers([answer]); notice.hidden = true; } catch { notice.hidden = false; }
+    soon();
+  }
+
   function showQuestion(question) {
     const { exercise: { kind, unkeyed }, lesson } = question;
-    const picture = question.image && el('img', { alt: '' });
-    if (picture) store.urlOf(lesson.folder + question.image).then(url => { if (url && mine === round) picture.src = url; });
+    const picture = question.image && el('img', { alt: 'The picture for this question' });
+    if (picture) store.urlOf(lesson.folder + question.image).catch(() => {}).then(url => { if (url) picture.src = url; else picture.replaceWith(el('p', { class: 'soft' }, 'The picture isn’t on this device yet. It comes with the next sync.')); });
+    let answeredNow = false;
     const parts = { pick, type, order, self }[kind](question, answer);
     body.replaceChildren(...[picture, ...parts].filter(Boolean));
+    for (const e of body.querySelectorAll('.sentence, .choices, .placed, .model')) e.lang = lesson.language;
 
     // `given` is what was typed or chosen, one text for each gap.
     async function answer(result, given) {
+      if (answeredNow) return;  // a double tap
+      answeredNow = true;
       const saved = { q: question.key, t: Date.now(), r: result, ...(result !== 'right' && given && { a: given.join(' / ') }) };
       const first = !answered.has(question.key);
       answered.add(question.key);
       queue.shift();
       if (result !== 'right') missed.add(question);
       if (result === 'wrong') queue.splice(COMES_BACK, 0, question);
-      const write = store.saveAnswers([saved]).then(soon);
+      const write = save(saved);
       if (kind === 'self') { await write; if (mine === round) next(); return; }
 
-      const verdict = el('div', { id: 'verdict', role: 'status', class: result }, el('p', {}, icon(result), el('b', {}, VERDICTS[result])));
+      const on = el('button', { class: 'main', 'aria-describedby': 'verdict', onclick: async () => { on.disabled = true; await write; if (mine === round) next(); } }, 'Next');
+      const verdict = el('div', { id: 'verdict', role: 'status', class: result, lang: 'en' }, el('p', {}, icon(result), el('b', {}, VERDICTS[result])));
       if (result !== 'right') {
-        verdict.append(el('p', { class: 'solution' }, ...solution(question)));
+        verdict.append(el('p', { class: 'solution', lang: lesson.language }, ...solution(question)));
         if (kind === 'type') verdict.append(el('p', { class: 'soft' }, 'You wrote: ', given.join(' / ') || 'nothing'));
       }
       if (unkeyed) verdict.append(el('p', { class: 'soft' }, NO_KEY));
-      if (kind === 'type' && result !== 'right') verdict.append(el('button', { class: 'link', onclick: async () => {
+      if (result !== 'right') verdict.append(el('button', { class: 'link', onclick: async () => {
+        for (const b of [on, ...verdict.querySelectorAll('button')]) b.disabled = true;
         await write;
-        await store.saveAnswers([{ q: saved.q, t: saved.t, r: 'right' }]);
-        if (result === 'wrong') queue.splice(queue.indexOf(question), 1);
+        await save({ q: saved.q, t: saved.t, r: 'right' });
+        if (mine !== round) return;
+        if (queue.includes(question)) queue.splice(queue.indexOf(question), 1);
         if (first) missed.delete(question);
         next();
       } }, 'Count as right'));
       body.append(verdict);
-      const on = el('button', { class: 'main', onclick: async () => { await write; next(); } }, 'Next');
       foot.replaceChildren(on);
       on.focus({ preventScroll: true });
       verdict.scrollIntoView({ block: 'nearest' });
@@ -92,7 +105,7 @@ export function startPractice(screen, state, go, questions) {
     player?.pause();
     const well = total - missed.size;
     context.replaceChildren(el('h1', {}, `${well} of ${total}`), el('p', {}, 'right the first time'));
-    body.replaceChildren(...[...missed].map(q => el('p', { class: 'missed' }, ...solution(q))));
+    body.replaceChildren(...[...missed].map(q => el('p', { class: 'missed', lang: q.lesson.language }, ...solution(q))));
     foot.replaceChildren(el('button', { class: 'main', onclick: () => go('home') }, 'Done'));
   }
 }
@@ -125,7 +138,7 @@ function pick(question, answer) {
   } }, text));
   const check = el('button', { class: 'main', onclick: finish }, 'Check');
   function draw() {
-    gaps.forEach((g, i) => { g.textContent = given[i] ?? ''; g.classList.toggle('next', given.indexOf(null) === i); });
+    gaps.forEach((g, i) => { g.textContent = given[i] ?? ''; g.setAttribute('aria-label', `Gap ${i + 1}${given[i] ? `: ${given[i]}` : ''}`); g.classList.toggle('next', given.indexOf(null) === i); });
     for (const c of choices) c.disabled = !given.includes(null);
     check.disabled = given.includes(null);
   }

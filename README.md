@@ -20,18 +20,18 @@ Plain JavaScript, no framework, no build step.
 ## The rules
 
 - There are no rounds: questions go on until you stop. Every answer is saved at once, so you can stop anywhere.
-- “Mix” gives new questions of all kinds in random order. “Continue” follows the book, from the first question without an answer. Both stay in the lesson of your last answer until it is done. To change, open another lesson.
+- “Mix” gives new questions of all kinds in random order. “Continue” follows the book, from the first question without an answer. Both stay in the lesson of the last question that was new to you, until it is done. To change, open another lesson. A review doesn't change it.
 - A question that you miss comes back after four others, until you get it right.
 - Later it comes back on another day, under “Review”. The waits are 1, 3, 7, 21 and 60 days. Right the first time starts at 7 days, a miss goes back to 1 day, and each right answer after the wait goes one step up.
 - Only the first answer of a day counts for the waits.
 - With typing, capitals and punctuation make no difference. An answer that is right apart from its accents shows “Check the accents”, and comes back the next day.
-- “Count as right” is for an answer that is fine but not in the key.
+- “Count as right” is for an answer that is fine but not in the key, or a tap on the wrong choice.
 
 The app stores your answers, and works out everything else from them when it opens. So after changing a rule, such as `WAITS`, all questions follow it at once.
 
 ## The sync
 
-Each device writes only its own file, `progress/<device>.json`, and reads those of the others. So two devices can't overwrite each other. The app syncs when it opens, when you come back to it, and 15 seconds after your last answer.
+Each device writes only its own file, `progress/<device>.json`, and reads those of the others. So two devices can't overwrite each other. The app syncs when it opens, when you come back to it, when you stop or leave the app, 15 seconds after an answer, and at least every 2 minutes while you go on. When a sync fails for a reason that doesn't pass by itself, such as a token that has expired, the first screen says so, with the number of answers that are only on this device.
 
 Connect on the Settings screen with a GitHub token that can only reach the private repository, with “Contents” set to “Read and write”. The app refuses a public repository.
 
@@ -41,7 +41,7 @@ Settings → Pages → Deploy from a branch → `main`, folder `/ (root)`. On an
 
 ## Change it
 
-After changing a file, run `node --test`. It checks the rules, uses the app in a browser with the size of a phone, and says which `VERSION` to put in `sw.js`. Without a new version, installed copies keep the old files. It needs Node 22 and [Playwright](https://playwright.dev).
+After changing a file, run `node --test`. It checks the rules, uses the app in a browser with the size of a phone, and says which `VERSION` to put in `sw.js`. Without a new version, installed copies keep the old files. An open app goes over to a new version when it is on the first screen. It needs Node 22 and [Playwright](https://playwright.dev).
 
 Run it on a computer with `python3 -m http.server`, then open http://localhost:8000.
 
@@ -49,4 +49,4 @@ Run it on a computer with `python3 -m http.server`, then open http://localhost:8
 
 Never commit lessons from a book, answers or tokens here. The token is stored in the browser, where other pages on the same `github.io` address could read it, so only host pages there that you trust.
 
-The font is [Jost](https://github.com/indestructible-type/Jost), under the SIL Open Font License.
+The font is [Jost](https://github.com/indestructible-type/Jost), under the SIL Open Font License (`fonts/OFL.txt`).

@@ -1,12 +1,14 @@
 // Keeps everything on the device, in the browser's database (IndexedDB): the answers given here, and a copy of the files
 // in the private repository (lessons, pictures, sound, and the answers from other devices).
-import { FORMAT, questionsIn, readAnswers, together } from './format.js';
+import { FORMAT, problemsInCourse, questionsIn, readAnswers, together } from './format.js';
 
 const DEVICE = 'ferlessons-device';
 export const device = localStorage.getItem(DEVICE) ?? crypto.getRandomValues(new Uint32Array(1))[0].toString(16).padStart(8, '0');
 localStorage.setItem(DEVICE, device);
 
-const db = await new Promise((done, failed) => {
+// The database opens at the first use. A phone can close it behind the app's back, so after a failure it is opened again.
+let opening = null;
+const open = () => opening ??= new Promise((done, failed) => {
   const request = indexedDB.open('ferlessons', 1);
   request.onupgradeneeded = () => {
     request.result.createObjectStore('answers', { keyPath: ['t', 'q'] });
@@ -16,32 +18,68 @@ const db = await new Promise((done, failed) => {
   request.onsuccess = () => done(request.result);
   request.onerror = () => failed(request.error);
 });
-const run = (names, mode, action) => new Promise((done, failed) => {
-  const t = db.transaction(names, mode), request = action(...[names].flat().map(n => t.objectStore(n)));
-  t.oncomplete = () => done(request?.result);
-  t.onerror = t.onabort = () => failed(t.error);
-});
+async function run(names, mode, action, again = true) {
+  const mine = open();
+  try {
+    const db = await mine;
+    return await new Promise((done, failed) => {
+      const t = db.transaction(names, mode), request = action(...[names].flat().map(n => t.objectStore(n)));
+      t.oncomplete = () => done(request?.result);
+      t.onerror = t.onabort = () => failed(t.error ?? new Error('The database stopped.'));
+    });
+  } catch (e) {
+    if (opening === mine) { opening = null; mine.then(db => db.close(), () => {}); }
+    if (again) return run(names, mode, action, false);
+    throw e;
+  }
+}
 
 // ---- Answers
-export const myAnswers = () => run('answers', 'readonly', s => s.getAll());
-export const saveAnswers = list => run('answers', 'readwrite', s => { for (const a of list) s.put(a); });
-export const removeAnswers = list => run('answers', 'readwrite', s => { for (const a of list) s.delete([a.t, a.q]); });
+const idOf = a => `${a.t} ${a.q}`;
+const unsaved = new Map();  // answers that the database didn't take yet. They go along with the next one
+export const allSaved = () => !unsaved.size;
+export const myAnswers = async () => together([...unsaved.values()], await run('answers', 'readonly', s => s.getAll()));
+export async function saveAnswers(list) {
+  for (const a of list) unsaved.set(idOf(a), a);
+  const now = [...unsaved.values()];
+  await run('answers', 'readwrite', s => { for (const a of now) s.put(a); });
+  for (const a of now) if (unsaved.get(idOf(a)) === a) unsaved.delete(idOf(a));
+}
+// Adds only the answers that aren't here yet, and leaves the others as they are.
+export const addAnswers = list => run('answers', 'readwrite', s => {
+  for (const a of list) s.getKey([a.t, a.q]).onsuccess = e => { if (e.target.result === undefined) s.put(a); };
+});
 
 // Answers from all devices. A file that can't be read, for example from a newer app, is left out and named in `problems`.
 export async function allAnswers(problems = []) {
   const lists = [await myAnswers()];
   for (const { path } of await files()) if (path.startsWith('progress/')) {
-    try { lists.push(readAnswers(await textOf(path))); } catch { problems.push(`Can’t read the answers in ${path}.`); }
+    try {
+      if (!parsed.has(path)) parsed.set(path, readAnswers(await textOf(path)));
+      lists.push(parsed.get(path));
+    } catch { problems.push(`Can’t read the answers in ${path}.`); }
   }
   return together(...lists);
 }
 
+// How many answers are only on this device. `path` is the file with this device's answers, as it is in the repository.
+export async function unsent(path) {
+  let sent = [];
+  try { sent = readAnswers(await textOf(path)); } catch { /* nothing was sent yet */ }
+  const there = new Set(sent.map(a => `${idOf(a)} ${a.r}`));
+  return forRepository(await myAnswers()).filter(a => !there.has(`${idOf(a)} ${a.r}`)).length;
+}
+export const forRepository = answers => answers.filter(a => !a.q.startsWith('sample/'));
+
 // ---- Files
 let known = null;  // path → sha, so that not every look needs the database
-export async function files() {
-  if (!known) {
+// With `again` it looks in the database, because another tab can have changed the files.
+export async function files(again) {
+  if (!known || again) {
     const [paths, shas] = await Promise.all([run('shas', 'readonly', s => s.getAllKeys()), run('shas', 'readonly', s => s.getAll())]);
+    const before = known ?? new Map();
     known = new Map(paths.map((path, i) => [path, shas[i]]));
+    for (const [path, sha] of before) if (known.get(path) !== sha) forget(path);
   }
   return [...known].map(([path, sha]) => ({ path, sha }));
 }
@@ -60,6 +98,8 @@ export async function removeFile(path) {
 const blobOf = path => run('files', 'readonly', s => s.get(path));
 export const textOf = async path => (await blobOf(path))?.text();
 
+const parsed = new Map();  // path → the lesson or the answers in it, until the file changes
+
 // Addresses for pictures and sound. Resolves to undefined when the file isn't on the device yet.
 const urls = new Map();
 const forget = path => { URL.revokeObjectURL(urls.get(path)); urls.delete(path); parsed.delete(path); };
@@ -71,7 +111,6 @@ export async function urlOf(path) {
 
 // ---- Courses
 const OWN = 'own/lesson.json';
-const parsed = new Map();  // path of a lesson → the lesson, until its file changes
 
 // The courses on the device: [{ id, title, language, lessons: [{ id, title, folder, sections, questions }] }], with the
 // lessons in the order of course.json. Without any, the sample that comes with the app.
@@ -85,7 +124,10 @@ export async function courses(problems = []) {
 
 async function load(path, read, more, problems) {
   let course;
-  try { course = JSON.parse(await read(path)); } catch { problems.push(`Can’t read ${path}.`); return; }
+  try {
+    course = JSON.parse(await read(path));
+    if (problemsInCourse(course).length) throw new Error();
+  } catch { problems.push(`Can’t read ${path}. It has a mistake, or needs a newer version of the app.`); return; }
   const folder = path.replace(/[^/]+$/, ''), lessons = [];
   for (const { file } of [...course.lessons, ...more]) {
     try {

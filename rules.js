@@ -6,7 +6,7 @@
 
 // ---- Checking
 
-const tidy = text => text.normalize('NFC').toLowerCase().replace(/[.,!?…„“”"'’–-]/g, ' ').replace(/\s+/g, ' ').trim();
+const tidy = text => String(text).normalize('NFC').toLowerCase().replace(/[.,!?…„“”"'’–-]/g, ' ').replace(/\s+/g, ' ').trim();
 const bare = text => tidy(text).normalize('NFD').replace(/\p{M}/gu, '');
 
 // One gap. `accepted` is a text, or a list of texts that are all right.
@@ -31,10 +31,10 @@ const FIRST_TIME_RIGHT = 2;  // the level to start at
 // The number of the day on this device's calendar.
 export const dayOf = time => { const d = new Date(time); return Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5); };
 
-// From all answers to one question, oldest first, to { level, due, t }. `due` is the number of a day, `t` the time of the
-// last answer.
+// From all answers to one question, oldest first, to { level, due, first }. `due` is the number of a day, `first` the time of
+// the first answer.
 // Only the first answer of a day moves the level: getting it right a minute after a miss proves little.
-// Practising before the question is due doesn't move it up either, but a miss always counts.
+// Practising before the question is due doesn't move it up either, but a miss then does count.
 export function stateOf(answers) {
   let level = null, due = null, last = null;
   for (const { t, r } of answers) {
@@ -49,7 +49,7 @@ export function stateOf(answers) {
   }
   // Missed, and never put right that day, for example because the app was closed: it can come back at once.
   if (last?.r === 'wrong') due = dayOf(last.t);
-  return last && { level, due, t: last.t };
+  return last && { level, due, first: answers[0].t };
 }
 
 // Key of a question → its state, for the questions that have answers.
@@ -62,10 +62,10 @@ export function statesOf(answers) {
 
 export const unanswered = (questions, states) => questions.filter(q => !states.has(q.key));
 
-// The lesson that you are in: the one with your last answer. When that has no new questions left, the next one that has.
+// The lesson that you are in: the one with the last question that was new to you, so a review doesn't change it. When that has no new questions left, the next one that has.
 // So lessons can be added in any order, and an earlier or later one doesn't come in between until you open it yourself.
 export function lessonNow(lessons, states) {
-  const last = lessons.map(l => Math.max(0, ...l.questions.map(q => states.get(q.key)?.t ?? 0)));
+  const last = lessons.map(l => Math.max(0, ...l.questions.map(q => states.get(q.key)?.first ?? 0)));
   const at = Math.max(0, last.indexOf(Math.max(...last)));
   return [...lessons.slice(at), ...lessons.slice(0, at)].find(l => unanswered(l.questions, states).length);
 }

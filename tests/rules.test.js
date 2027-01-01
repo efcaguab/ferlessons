@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { choicesFor, dayOf, dueOn, grade, lessonNow, mixed, stateOf, unanswered } from '../rules.js';
-import { problemsIn, readAnswers, together, writeAnswers } from '../format.js';
+import { problemsIn, problemsInCourse, readAnswers, together, writeAnswers } from '../format.js';
 
 const at = (day, hour = 12) => new Date(2027, 0, day, hour).getTime();
 const after = (...answers) => { const s = stateOf(answers.map(([day, r, hour]) => ({ t: at(day, hour), r }))); return s.due - dayOf(at(answers.at(-1)[0])); };
@@ -43,7 +43,7 @@ test('new questions keep the order of the book, and the longest overdue come fir
 
 test('you stay in the lesson of your last answer, also when others are added around it', () => {
   const [one, three, four] = ['1', '3', '4'].map(id => ({ id, questions: ['a', 'b'].map(q => ({ key: id + q })) }));
-  const all = [one, three, four], now = (...answered) => lessonNow(all, new Map(answered.map((key, t) => [key, { t: t + 1 }])))?.id;
+  const all = [one, three, four], now = (...answered) => lessonNow(all, new Map(answered.map((key, t) => [key, { first: t + 1 }])))?.id;
   assert.equal(now(), '1');
   assert.equal(now('3a'), '3');
   assert.equal(now('1a', '3a'), '3');
@@ -79,5 +79,13 @@ test('mistakes in a lesson are found', () => {
   const lesson = items => ({ format: 1, id: 'l', title: 'L', sections: [{ title: 's', exercises: [{ id: 'e', source: 's', task: 't', kind: 'pick', options: ['a', 'b'], items }] }] });
   assert.deepEqual(problemsIn(lesson([{ id: '1', q: 'x {}', a: ['a'] }])), []);
   for (const item of [{ id: '1', q: 'x {}', a: ['c'] }, { id: '1', q: '{} {}', a: ['a'] }, { q: 'x', a: ['a'] }, { id: '1', q: 'x' }]) assert.equal(problemsIn(lesson([item])).length, 1);
+  for (const item of [{ id: '1', q: 'x', a: [3] }, { id: '1', q: 'x', a: ['a'], options: ['a'] }, { id: '1', q: 'x', a: ['a'], image: 'a.bmp' }]) assert(problemsIn(lesson([item])).length, JSON.stringify(item));
+  const self = a => problemsIn({ ...lesson([]), sections: [{ title: 's', exercises: [{ id: 'e', source: 's', task: 't', kind: 'self', items: [{ id: '1', q: 'x', a }] }] }] });
+  assert.deepEqual([self(['text']), self(undefined)], [[], []]);
+  assert.equal(self('text').length, 1);
+  assert.equal(problemsIn({ format: 1, id: 'l', title: 'L' }).length, 1);
   assert.equal(problemsIn(lesson([{ id: '1', q: 'x', a: ['a'], image: 'no.jpg' }]), () => false).length, 1);
+  const course = { format: 1, id: 'c', title: 'C', language: 'cs', lessons: [{ id: 'l', file: 'l/lesson.json' }] };
+  assert.deepEqual(problemsInCourse(course), []);
+  for (const wrong of [null, {}, { ...course, id: undefined }, { ...course, lessons: undefined }, { ...course, lessons: [null] }, { ...course, format: 2 }]) assert(problemsInCourse(wrong).length);
 });
