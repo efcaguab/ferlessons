@@ -94,7 +94,7 @@ test('all kinds: choose, miss, type with accents, put in order, and check yourse
 
 test('an answer that is fine but not in the key can count as right', async t => {
   const { page, press, verdict } = await phone(t);
-  await press(/^Write the verb/);
+  await press(/Write the verb/);
   await page.getByLabel('Gap 1').fill('my jsme'); await press('Check'); assert.equal(await verdict(), 'Not yet');
   await page.getByRole('button', { name: 'Count as right' }).dblclick();
   await sees(page, '.sentence', /Vlak/);
@@ -123,7 +123,7 @@ test('your own questions are there without being in the list of lessons', async 
   const it = await phone(t, github(new Map([...repository(), ['courses/c/own/lesson.json', own]])));
   await connect(it);
   await it.page.locator('summary', { hasText: 'Mine' }).click(); await it.page.locator('summary', { hasText: 'Accusative' }).click();
-  await it.press(/^Choose mine/); await it.press('ano'); await it.press('Next'); await it.press('Done');
+  await it.press(/Choose mine/); await it.press('ano'); await it.press('Next'); await it.press('Done');
   await sees(it.page, '.lesson h3', /Mine.*1\/1/);
 });
 
@@ -166,9 +166,10 @@ test('lessons added around yours, a corrected one and a broken one change nothin
 test('a speaking exercise: write, compare, and see it again later instead of over and over', async t => {
   const talk = JSON.stringify({ format: 1, id: 'l1', title: 'First', sections: [{ title: 'S', exercises: [
     { id: 'e', source: 'p. 1', kind: 'self', task: 'Mluvte', unkeyed: true, from: 'From the manual.', hint: 'Name some food.', write: ['jídlo', 'pití'], items: [{ id: '1', q: '', a: ['knedlíky'] }] },
-    { id: 'f', source: 'p. 2', kind: 'self', task: 'Opakujte', write: [], items: [{ id: '1', q: 'Dobrý den' }] }] }] });
+    { id: 'f', source: 'p. 2', kind: 'self', task: 'Opakujte', with: true, write: [], items: [{ id: '1', q: 'Dobrý den' }] }] }] });
   const hub = github(new Map([...repository(), ['courses/c/l1/lesson.json', talk]])), it = await phone(t, hub);
-  await connect(it); await it.press(/^Mluvte/);
+  await connect(it); await sees(it.page, '.exercise:not(.with)', /^p\. 1\s*Mluvte/); await sees(it.page, '.exercise.with', /^p\. 2\s*Opakujte/);
+  await it.press(/Mluvte/);
   await sees(it.page, '.hint', 'Name some food.');
   await it.page.getByLabel('jídlo').fill('guláš'); await it.press('Show an example answer');
   await sees(it.page, '.model', /knedlíky.*From the manual/);
@@ -221,10 +222,10 @@ test('a test that you stop half way goes on later, and its misses wait until the
   await sees(page, '#context h1', '2 of 3'); await sees(page, '.missed', /Jedna → ano.*You chose: ne/); await press('Stop');
   await press(/^Review/); await sees(page, '.sentence', 'Jedna'); await press('ano'); await sees(page, '#verdict', 'Right'); await press('Next'); await press('Done');
   // Taking it again leaves no trace until its end.
-  await sees(page, '.lesson', /First/); await press(/^Task t/);
+  await sees(page, '.lesson', /First/); await press(/Task t/);
   await press('ne'); await press('Next'); await sees(page, '.sentence', 'Dva'); await press('Stop');
   await sees(page, '.lesson', /First/); assert.equal(await page.getByRole('button', { name: /^Review/ }).count(), 0);
-  await press(/^Task t/); await press('ne'); await press('Next'); await press('ano'); await press('Next'); await press('ne'); await press('Next');
+  await press(/Task t/); await press('ne'); await press('Next'); await press('ano'); await press('Next'); await press('ne'); await press('Next');
   await sees(page, '#context h1', '2 of 3'); await press('Count as right'); await sees(page, '#context h1', '3 of 3');
 });
 
@@ -356,7 +357,7 @@ test('nothing moves when a picture comes in, or when you choose, take back or ch
   });
   const places = () => it.page.evaluate(() => window.places());
   const tap = name => it.page.locator('#practice').getByRole('button', { name, exact: true }).dispatchEvent('click');  // without scrolling to it first
-  await it.press(/^Several/);
+  await it.press(/Several/);
   await sees(it.page, '.sentence', /Ten/);
   const start = await places();
   for (const name of ['dobrý', 'a', long]) { await tap(name); assert.equal(await places(), start, name); }

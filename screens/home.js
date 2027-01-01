@@ -56,8 +56,8 @@ function lessonBlock(lesson, isNow, next, states, go) {
             const questions = mine.filter(q => q.exercise === exercise);
             if (!questions.length) return;
             const finished = done(questions) === questions.length;
-            return el('button', { class: 'exercise', onclick: () => go('practice', fromExercise(questions, lesson.questions, states)) },
-              el('span', {}, exercise.task, el('small', {}, exercise.source)),
+            return el('button', { class: exercise.with ? 'exercise with' : 'exercise', onclick: () => go('practice', fromExercise(questions, lesson.questions, states)) },
+              el('span', {}, el('small', {}, exercise.source), exercise.task),
               finished ? el('small', { 'aria-label': 'Done' }, icon('right')) : el('small', {}, count(questions)));
           }));
       }),
