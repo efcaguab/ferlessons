@@ -82,8 +82,6 @@ export function startPractice(screen, state, go, questions) {
       const write = save(saved);
       if (kind === 'self') { await write; if (mine === round) next(); return; }
 
-      // Not through a recording that is playing. A miss is silent, and so is an answer with the wrong accents.
-      if (result === 'right' && (!player || player.paused)) playRight();
       const on = el('button', { class: 'main', 'aria-describedby': 'verdict', onclick: async () => { on.disabled = true; await write; if (mine === round) next(); } }, 'Next');
       const verdict = el('div', { id: 'verdict', role: 'status', class: result, lang: 'en' }, el('p', {}, icon(result), el('b', {}, VERDICTS[result])));
       if (result !== 'right') {
@@ -101,6 +99,8 @@ export function startPractice(screen, state, go, questions) {
         next();
       } }, 'Count as right'));
       foot.replaceChildren(verdict, on);  // together at the bottom, so that it shows however long the page is
+      // Not through a recording that is playing. A miss is silent, and so is an answer with the wrong accents.
+      if (result === 'right' && (!player || player.paused)) playRight();
       on.focus({ preventScroll: true });
       // Keep the sentence in sight, above the verdict.
       const hidden = (body.querySelector('.sentence, .placed') ?? body).getBoundingClientRect().bottom + 8 - foot.getBoundingClientRect().top;
