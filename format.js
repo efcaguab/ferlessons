@@ -36,6 +36,7 @@ export function problemsIn(lesson, has = () => true) {
     for (const field of ['hint', 'tip', 'from', 'note', 'text', 'example']) if (e[field] !== undefined && typeof e[field] !== 'string') say(`${field} should be a text`);
     if (e.write !== undefined && e.kind !== 'self') say('write is only for self');
     if (e.write !== undefined && !(Array.isArray(e.write) && e.write.every(name => typeof name === 'string'))) say('write should be a list of headings');
+    if (e.with !== undefined && typeof e.with !== 'boolean') say('with should be true or false');
     if (e.audio && file(e.audio, 'audio/')) say(file(e.audio, 'audio/'));
     if (!e.items?.length) say('has no questions');
     const ids = new Set();

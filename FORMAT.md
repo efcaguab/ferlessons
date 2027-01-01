@@ -38,6 +38,7 @@ A lesson has `format` (1), `id`, `title`, an optional `number`, an optional `abo
 | `options` | The choices, for `pick`. A question can have its own `options` instead |
 | `example`, `note`, `text` | Optional: an example, a grammar box of the book, a text or dialogue to read |
 | `added` | `true` when this is not an exercise in the book, such as one made from a word list. The app says so |
+| `with` | `true` when this goes with the exercise above it, such as one from a workbook. The list on the home screen shows it indented |
 | `tip` | Optional: something from the teacher's guide of the book, such as what the exercise is for |
 | `hint` | Optional: what to do, in the app's own words. The app shows it apart from the words of the book, and has a general one for each kind |
 | `write` | Optional, for `self`: the headings of the boxes to write in, in the language of the lesson, such as `["jídlo", "pití"]`. One box without a heading when left out, and none with `[]` |
