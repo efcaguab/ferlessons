@@ -164,6 +164,38 @@ test('a speaking exercise: write, compare, and see it again later instead of ove
   await until('the text on GitHub', () => answersIn(hub).some(a => a.a === 'jídlo: guláš'));
 });
 
+test('only a right answer makes a sound, and not through a recording or in a speaking exercise', async t => {
+  const exercise = (id, kind, items, more) => ({ id, source: 'p. 1', kind, task: `Task ${id}`, items, ...more }), sky = [{ id: '1', q: 'Nebe', a: ['modré'] }];
+  const talk = JSON.stringify({ format: 1, id: 'l1', title: 'First', sections: [{ title: 'S', exercises: [
+    exercise('a', 'type', [...sky, { ...sky[0], id: '2' }, { ...sky[0], id: '3' }]), exercise('b', 'pick', [...sky, { ...sky[0], id: '2' }], { options: ['modré', 'bílé'], audio: 'a.mp3' }), exercise('c', 'self', sky)] }] });
+  const it = await phone(t, github(new Map([...repository(), ['courses/c/l1/lesson.json', talk]])));
+  await it.page.evaluate(() => {
+    window.notes = 0;
+    const start = OscillatorNode.prototype.start;
+    OscillatorNode.prototype.start = function (at) { window.notes++; return start.call(this, at); };
+  });
+  const sounds = () => it.page.evaluate(() => window.notes), colour = () => it.page.locator('#verdict').evaluate(e => getComputedStyle(e.querySelector('b')).color);
+  await connect(it); await it.press(/^Start/);
+  const write = async text => { await it.page.getByLabel('Gap 1').fill(text); await it.press('Check'); await it.page.locator('#verdict').waitFor(); };
+  await write('bílé'); assert.deepEqual([await sounds(), await colour()], [0, 'rgb(179, 39, 24)']); await it.press('Next');
+  await write('modre'); assert.deepEqual([await sounds(), await colour()], [0, 'rgb(22, 22, 24)']); await it.press('Next');
+  await write('modré'); const one = await sounds(); assert(one > 0); assert.equal(await colour(), 'rgb(31, 122, 63)'); await it.press('Next');
+  const playing = on => it.page.locator('audio').evaluate((e, on) => Object.defineProperty(e, 'paused', { configurable: true, value: !on }), on);
+  await playing(true); await it.press('modré'); assert.equal(await it.verdict(), 'Right'); assert.equal(await sounds(), one); await it.press('Next');
+  await playing(false); await it.press('modré'); assert.equal(await sounds(), 2 * one); await it.press('Next');
+  // The missed one comes back after four others, or at the end.
+  for (let i = 0; i < 2; i++) {
+    if (await it.page.getByLabel('Gap 1').count()) { await write('modré'); await it.press('Next'); } else { const before = await sounds(); await it.press('Show an example answer'); await it.press('Got it'); assert.equal(await sounds(), before); }
+  }
+  await sees(it.page, '#context h1', '3 of 5');
+});
+
+test('without sound on the device, answers still count', async t => {
+  const it = await phone(t);
+  await it.page.evaluate(() => { window.AudioContext = class { constructor() { throw new Error('no sound'); } }; });
+  await it.press(/^Start/); await it.press('red'); assert.equal(await it.verdict(), 'Right');
+});
+
 const course = JSON.stringify({ format: 1, id: 'c', title: 'My course', language: 'cs', lessons: [{ id: 'l1', file: 'l1/lesson.json' }] });
 const lesson = JSON.stringify({ format: 1, id: 'l1', title: 'First', sections: [{ title: 'S', exercises: [{ id: 'e', source: 'p. 1', kind: 'pick', task: 'Choose', options: ['ano', 'ne'], audio: 'a.mp3', items: [{ id: '1', q: 'Jedna', a: ['ano'] }, { id: '2', q: 'Dva', a: ['ne'] }] }] }] });
 const repository = () => new Map([['courses/c/course.json', course], ['courses/c/l1/lesson.json', lesson], ['courses/c/l1/a.mp3', 'x'], ['README.md', 'hello']]);
