@@ -1,7 +1,8 @@
 // What counts as right, when a question comes back, and which questions are next. No screens and no storage here,
 // only values in and values out. Start reading here.
 
-// An answer is { q: key of the question, t: time in ms, r: result, a: what was typed or chosen, if it was not right }.
+// An answer is { q: key of the question, t: time in ms, r: result, a: what was typed or chosen if it was not right, or
+// what was written in a speaking or writing exercise }.
 // The results: 'right', 'accents' (right apart from the accents) and 'wrong'.
 
 // ---- Checking
@@ -74,23 +75,11 @@ export function lessonNow(lessons, states) {
 // The longest overdue first.
 export const dueOn = (questions, states, day) => questions.filter(q => states.get(q.key)?.due <= day).sort((a, b) => states.get(a.key).due - states.get(b.key).due);
 
-// An exercise that you choose yourself: what is left of it, or else the questions that you know least well.
-export function fromExercise(questions, states) {
-  const left = unanswered(questions, states);
-  return (left.length ? left : [...questions].sort((a, b) => states.get(a.key).level - states.get(b.key).level || states.get(a.key).due - states.get(b.key).due));
-}
-
-// A mix: random questions, where the next one looks as different as possible. Questions that look alike go into one pile
-// (same kind, and the same parts: picture, sound, one gap or more), and the mix takes one from each pile in turn.
-export function mixed(questions, random = Math.random) {
-  const piles = new Map();
-  for (const q of shuffled(questions, random)) {
-    const look = [q.exercise.kind, Boolean(q.image), Boolean(q.exercise.audio), q.a?.length > 1].join();
-    piles.set(look, [...(piles.get(look) ?? []), q]);
-  }
-  const mix = [];
-  for (let left = shuffled([...piles.values()], random); left.length; left = left.filter(p => p.length)) for (const pile of left) mix.push(pile.pop());
-  return mix;
+// An exercise that you choose yourself: what is left of it, or else the questions that you know least well. After it come
+// the new questions of the next exercises, so that it never just stops. `all` has the questions of the whole lesson.
+export function fromExercise(questions, all, states) {
+  const left = unanswered(questions, states), next = unanswered(all.slice(all.indexOf(questions.at(-1)) + 1), states);
+  return [...(left.length ? left : [...questions].sort((a, b) => states.get(a.key).level - states.get(b.key).level || states.get(a.key).due - states.get(b.key).due)), ...next];
 }
 
 // In one go, a missed question comes back after this many others.

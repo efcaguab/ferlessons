@@ -85,8 +85,8 @@ test('all kinds: choose, miss, type with accents, put in order, and check yourse
   await press('Next');
   for (const line of ['– Ahoj, jak se máš?', '– Dobře, a ty?', '– Taky dobře, díky.']) await press(line);
   await press('Check'); assert.equal(await verdict(), 'Right');
-  await press('Next'); await press('Show an answer'); await sees(page, '#question', /no key/); await press('Done');
-  await sees(page, '#context h1', '5 of 7');
+  await press('Next'); await sees(page, '.hint', /Say your answer/); await press('Show an example answer'); await sees(page, '#question', /no key/); await press('Got it');
+  await sees(page, '#context h1', '4 of 6');
   await press('Done');
   await sees(page, '.start', /All done for today/);
 });
@@ -99,7 +99,10 @@ test('an answer that is fine but not in the key can count as right', async t => 
   await sees(page, '.sentence', /Vlak/);
   await page.getByLabel('Gap 1').fill('je'); await page.getByLabel('Gap 2').fill('jsou'); await press('Check'); await press('Next');
   await page.getByLabel('Gap 1').fill('dobrý den'); await press('Check'); await press('Next');
-  await sees(page, '#context h1', '3 of 3'); await press('Done');
+  // On into the next exercises. The last one, for speaking, has no score.
+  for (const line of ['– Ahoj, jak se máš?', '– Dobře, a ty?', '– Taky dobře, díky.']) await press(line);
+  await press('Check'); await press('Next'); await press('Show an example answer'); await press('Got it');
+  await sees(page, '#context h1', '4 of 4'); await press('Done');
   assert.equal(await page.getByRole('button', { name: /^Review/ }).count(), 0);
 });
 
@@ -139,20 +142,61 @@ test('lessons added around yours, a corrected one and a broken one change nothin
   await sees(it.page, '[role=status]', /l2/); await sees(it.page, '[role=status]', /l3/); await sees(it.page, '[role=status]', /l5/);
   assert.equal(await it.page.locator('.lesson').count(), 2);
   await it.press(/^Continue/); await sees(it.page, '.sentence', 'New one'); await it.press('Stop');
-  await it.page.locator('summary', { hasText: 'Earlier' }).click(); await it.press('Mix this lesson'); await sees(it.page, '.sentence', 'Nula');
+  await it.page.locator('summary', { hasText: 'Earlier' }).click(); await it.press('Start this lesson'); await sees(it.page, '.sentence', 'Nula');
 });
 
-test('a mix goes through all new questions', async t => {
-  const it = await phone(t, github(repository()));
-  await connect(it);
-  await it.press(/^Mix/);
-  for (let i = 0; i < 2; i++) { const q = await it.page.locator('.sentence').textContent(); await it.press(q === 'Jedna' ? 'ano' : 'ne'); await it.press('Next'); }
-  await sees(it.page, '#context h1', '2 of 2');
+test('a speaking exercise: write, compare, and see it again later instead of over and over', async t => {
+  const talk = JSON.stringify({ format: 1, id: 'l1', title: 'First', sections: [{ title: 'S', exercises: [
+    { id: 'e', source: 'p. 1', kind: 'self', task: 'Mluvte', unkeyed: true, from: 'From the manual.', hint: 'Name some food.', write: ['jídlo', 'pití'], items: [{ id: '1', q: '', a: ['knedlíky'] }] },
+    { id: 'f', source: 'p. 2', kind: 'self', task: 'Opakujte', write: [], items: [{ id: '1', q: 'Dobrý den' }] }] }] });
+  const hub = github(new Map([...repository(), ['courses/c/l1/lesson.json', talk]])), it = await phone(t, hub);
+  await connect(it); await it.press(/^Mluvte/);
+  await sees(it.page, '.hint', 'Name some food.');
+  await it.page.getByLabel('jídlo').fill('guláš'); await it.press('Show an example answer');
+  await sees(it.page, '.model', /knedlíky.*From the manual/);
+  assert.equal(await it.page.getByLabel('jídlo').inputValue(), 'guláš', 'yours stays, to compare');
+  assert.equal(await it.page.getByLabel('pití').count(), 0);
+  await it.press('Ask me again');
+  await sees(it.page, '#context', 'Opakujte');  // on to the next exercise
+  assert.equal(await it.page.locator('textarea').count(), 0); await it.press('Got it');
+  await sees(it.page, '#context', 'Mluvte'); await it.press('Show an example answer'); await it.press('Ask me again');  // the only one left
+  await sees(it.page, '#context', /under Review/); await sees(it.page, '#context h1', 'All done'); await it.press('Done'); await sees(it.page, '.start', /1 question to see again/);
+  await until('the text on GitHub', () => answersIn(hub).some(a => a.a === 'jídlo: guláš'));
 });
 
 const course = JSON.stringify({ format: 1, id: 'c', title: 'My course', language: 'cs', lessons: [{ id: 'l1', file: 'l1/lesson.json' }] });
 const lesson = JSON.stringify({ format: 1, id: 'l1', title: 'First', sections: [{ title: 'S', exercises: [{ id: 'e', source: 'p. 1', kind: 'pick', task: 'Choose', options: ['ano', 'ne'], audio: 'a.mp3', items: [{ id: '1', q: 'Jedna', a: ['ano'] }, { id: '2', q: 'Dva', a: ['ne'] }] }] }] });
 const repository = () => new Map([['courses/c/course.json', course], ['courses/c/l1/lesson.json', lesson], ['courses/c/l1/a.mp3', 'x'], ['README.md', 'hello']]);
+
+test('what matters stays in sight, however long the page is', async t => {
+  const files = repository(), long = JSON.parse(lesson), [e] = long.sections[0].exercises;
+  const lines = Array.from({ length: 12 }, (_, i) => `A line of a long dialogue, number ${i}, that needs more than one row on a phone`);
+  Object.assign(e, { note: 'A rule.\n'.repeat(40), options: lines.slice(0, 6).concat('ano', 'ne') });
+  long.sections[0].exercises.push({ id: 'o', source: 'p. 2', kind: 'order', task: 'Order', items: [{ id: '1', q: '', a: lines }] },
+    { id: 's', source: 'p. 3', kind: 'self', task: 'Speak', note: 'A rule.', items: [{ id: '1', q: lines.join(' '), a: ['An example'] }] });
+  files.set('courses/c/l1/lesson.json', JSON.stringify(long));
+  const hub = github(files), it = await phone(t, hub), { page, press } = it;
+  await page.setViewportSize({ width: 320, height: 520 });
+  await connect(it); await press(/^Start/); await page.getByText('Grammar from the book').click();
+  // Whether all of it can be seen: on the screen, and with nothing in front of it.
+  const seen = selector => page.evaluate(selector => {
+    const r = document.querySelector(selector).getBoundingClientRect(), x = r.x + Math.min(r.width / 2, 40);
+    return [r.top + 2, r.bottom - 2].every(y => document.elementFromPoint(x, y)?.closest(selector));
+  }, selector);
+  await page.locator('.choices button').first().click();
+  await sees(page, '#verdict', /You chose: A line/);
+  for (const part of ['#verdict', '#verdict .link', '#practice footer > button', '.sentence']) assert(await seen(part), part);
+  await page.locator('#practice').evaluate(e => { e.scrollTop = 0; }); assert(await seen('#verdict'), 'also after scrolling up');
+  await press('Next'); await press('ne'); await press('Next');
+  while (await page.locator('.choices button').count()) await page.locator('.choices button').last().click();
+  await press('Check'); await sees(page, '#verdict', /Not yet/);
+  for (const part of ['#verdict', '#verdict .link', '#practice footer > button']) assert(await seen(part), part);
+  assert(await page.locator('.solution.more').count(), 'shows that there is more');
+  await press('Next'); await page.locator('textarea').fill('mine'); await press('Show an example answer');
+  assert(await seen('.two'), 'the buttons after the example');
+  await press('Got it'); await press('Stop');
+  await until('the text on GitHub', () => answersIn(hub).some(a => a.q === 'c/l1/s/1' && a.r === 'right' && a.a === 'mine'));
+});
 
 test('lessons come from GitHub, answers go there, and another device goes on from them', async t => {
   const hub = github(repository()), first = await phone(t, hub);
