@@ -190,6 +190,19 @@ const withTest = () => {
     part('Before', 'a', [ask('1', 'Před', 'ano')]), part('The test', 't', [ask('1', 'Jedna', 'ano'), ask('2', 'Dva', 'ano'), ask('3', 'Tři', 'ne')], { test: true }), part('After', 'z', [ask('1', 'Po', 'ano')])] })]]));
 };
 
+test('a text has its own name or the general one, and stays there after the first question', async t => {
+  const items = ['1', '2'].map(id => ({ id, q: 'Čaj stojí {}.', a: ['20'] })), exercise = (id, more) => ({ id, source: 'p. 1', kind: 'pick', task: `Task ${id}`, options: ['20', '30'], text: 'čaj 20', items, ...more });
+  const lesson = JSON.stringify({ format: 1, id: 'l1', title: 'First', sections: [{ title: 'S', exercises: [exercise('a', { textTitle: 'Jídelní lístek' }), exercise('b')] }] });
+  const it = await phone(t, github(new Map([...repository(), ['courses/c/l1/lesson.json', lesson]])));
+  await connect(it); await it.press(/^Start/);
+  const title = it.page.locator('.text summary');
+  assert.deepEqual([await title.textContent(), await title.getAttribute('lang')], ['Jídelní lístek', 'cs']);
+  await title.click(); assert(await it.page.getByText('čaj 20').isVisible());
+  await it.press('20'); await it.press('Next'); assert(await it.page.getByText('čaj 20').isVisible());
+  await it.press('20'); await it.press('Next'); await sees(it.page, 'h2', 'Task b');
+  assert.deepEqual([await title.textContent(), await title.getAttribute('lang')], ['Read the text', null]);
+});
+
 test('a test gives nothing away until the end, then asks the misses again', async t => {
   const hub = withTest(), it = await phone(t, hub), { page, press, verdict } = it;
   await page.evaluate(() => { window.notes = 0; const start = OscillatorNode.prototype.start; OscillatorNode.prototype.start = function (at) { window.notes++; return start.call(this, at); }; });

@@ -123,7 +123,7 @@ test('mistakes in a lesson are found', () => {
   assert.deepEqual([self(['text']), self(undefined)], [[], []]);
   assert.equal(self('text').length, 1);
   assert.equal(problemsIn({ ...lesson([{ id: '1', q: 'x', a: ['a'] }]), about: 5 }).length, 1);
-  for (const more of [{ hint: 5 }, { tip: ['a'] }, { from: {} }, { write: ['a'] }, { with: 'x' }, { kind: 'self', write: 'a' }, { kind: 'self', write: [1] }]) {
+  for (const more of [{ hint: 5 }, { tip: ['a'] }, { from: {} }, { write: ['a'] }, { with: 'x' }, { textTitle: 'Menu' }, { text: 'Tea 20', textTitle: 5 }, { kind: 'self', write: 'a' }, { kind: 'self', write: [1] }]) {
     const wrong = lesson([{ id: '1', q: 'x', a: ['a'] }]);
     Object.assign(wrong.sections[0].exercises[0], more);
     assert.equal(problemsIn(wrong).length, 1, JSON.stringify(more));
