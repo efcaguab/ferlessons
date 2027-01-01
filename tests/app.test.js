@@ -50,8 +50,8 @@ function github(files, { isPrivate = true } = {}) {
   } });
 }
 
-async function phone(t, hub) {
-  const context = await browser.newContext({ viewport: { width: 390, height: 760 }, hasTouch: true, isMobile: true });
+async function phone(t, hub, more) {
+  const context = await browser.newContext({ viewport: { width: 390, height: 760 }, hasTouch: true, isMobile: true, ...more });
   const page = await context.newPage(), errors = [];
   page.setDefaultTimeout(5000);
   page.on('pageerror', e => errors.push(e.message));
@@ -162,6 +162,64 @@ test('a speaking exercise: write, compare, and see it again later instead of ove
   await sees(it.page, '#context', 'Mluvte'); await it.press('Show an example answer'); await it.press('Ask me again');  // the only one left
   await sees(it.page, '#context', /under Review/); await sees(it.page, '#context h1', 'All done'); await it.press('Done'); await sees(it.page, '.start', /1 question to see again/);
   await until('the text on GitHub', () => answersIn(hub).some(a => a.a === 'jídlo: guláš'));
+});
+
+test('only a right answer makes a sound, and not through a recording or in a speaking exercise', async t => {
+  const exercise = (id, kind, items, more) => ({ id, source: 'p. 1', kind, task: `Task ${id}`, items, ...more }), sky = [{ id: '1', q: 'Nebe', a: ['modré'] }];
+  const talk = JSON.stringify({ format: 1, id: 'l1', title: 'First', sections: [{ title: 'S', exercises: [
+    exercise('a', 'type', [...sky, { ...sky[0], id: '2' }, { ...sky[0], id: '3' }]), exercise('b', 'pick', [...sky, { ...sky[0], id: '2' }], { options: ['modré', 'bílé'], audio: 'a.mp3' }), exercise('c', 'self', sky)] }] });
+  const it = await phone(t, github(new Map([...repository(), ['courses/c/l1/lesson.json', talk]])));
+  await it.page.evaluate(() => {
+    window.notes = 0;
+    const start = OscillatorNode.prototype.start;
+    OscillatorNode.prototype.start = function (at) { window.notes++; return start.call(this, at); };
+  });
+  const sounds = () => it.page.evaluate(() => window.notes), colour = () => it.page.locator('#verdict').evaluate(e => getComputedStyle(e.querySelector('b')).color);
+  await connect(it); await it.press(/^Start/);
+  const write = async text => { await it.page.getByLabel('Gap 1').fill(text); await it.press('Check'); await it.page.locator('#verdict').waitFor(); };
+  await write('bílé'); assert.deepEqual([await sounds(), await colour()], [0, 'rgb(179, 39, 24)']); await it.press('Next');
+  await write('modre'); assert.deepEqual([await sounds(), await colour()], [0, 'rgb(22, 22, 24)']); await it.press('Next');
+  await write('modré'); const one = await sounds(); assert(one > 0); assert.equal(await colour(), 'rgb(31, 122, 63)'); await it.press('Next');
+  const playing = on => it.page.locator('audio').evaluate((e, on) => Object.defineProperty(e, 'paused', { configurable: true, value: !on }), on);
+  await playing(true); await it.press('modré'); assert.equal(await it.verdict(), 'Right'); assert.equal(await sounds(), one); await it.press('Next');
+  await playing(false); await it.press('modré'); assert.equal(await sounds(), 2 * one); await it.press('Next');
+  // The missed one comes back after four others, or at the end.
+  for (let i = 0; i < 2; i++) {
+    if (await it.page.getByLabel('Gap 1').count()) { await write('modré'); await it.press('Next'); } else { const before = await sounds(); await it.press('Show an example answer'); await it.press('Got it'); assert.equal(await sounds(), before); }
+  }
+  await sees(it.page, '#context h1', '3 of 5');
+});
+
+test('the sound waits for a slow start as in Safari, and works again after another app', async t => {
+  const it = await phone(t, undefined, { colorScheme: 'dark' });
+  // Safari says “suspended” for a moment after a new one is made. `heard` has the ones that got notes, `gone` the closed ones.
+  await it.page.evaluate(() => {
+    window.made = []; window.gone = []; window.heard = [];
+    window.AudioContext = class extends AudioContext {
+      constructor() { super(); this.at = performance.now(); window.made.push(this); }
+      get state() { return performance.now() - this.at < 300 ? 'suspended' : super.state; }
+      createOscillator() { window.heard.push(this); return super.createOscillator(); }
+      close() { window.gone.push(this); return super.close(); }
+    };
+  });
+  const look = () => it.page.evaluate(() => [window.made.length, window.gone.length, window.heard.length > 0 && !window.gone.includes(window.heard.at(-1))]);
+  const colour = () => it.page.locator('#verdict b').first().evaluate(e => getComputedStyle(e).color);
+  await it.press(/^Start/); await it.press('red'); assert.equal(await colour(), 'rgb(99, 201, 138)');
+  await it.press('Next'); assert.deepEqual(await look(), [1, 0, true]);
+  await it.press('black'); assert.equal(await colour(), 'rgb(255, 138, 122)'); await it.press('Next');
+  await it.page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { configurable: true, value: true }); document.dispatchEvent(new Event('visibilitychange'));
+    Object.defineProperty(document, 'hidden', { configurable: true, value: false }); document.dispatchEvent(new Event('visibilitychange'));
+  });
+  assert.deepEqual(await look(), [1, 1, false]);
+  await it.page.getByLabel('Gap 1').fill('jsme'); await it.press('Check'); await it.page.locator('#verdict.right').waitFor();
+  await it.press('Next'); assert.deepEqual(await look(), [2, 1, true]);
+});
+
+test('without sound on the device, answers still count', async t => {
+  const it = await phone(t);
+  await it.page.evaluate(() => { window.AudioContext = class { constructor() { throw new Error('no sound'); } }; });
+  await it.press(/^Start/); await it.press('red'); assert.equal(await it.verdict(), 'Right');
 });
 
 const course = JSON.stringify({ format: 1, id: 'c', title: 'My course', language: 'cs', lessons: [{ id: 'l1', file: 'l1/lesson.json' }] });

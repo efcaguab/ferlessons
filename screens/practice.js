@@ -1,6 +1,7 @@
 // One question on the screen at a time, for as long as you like. Every answer is saved at once, so you can stop anywhere.
 // A question that you miss comes back a few questions later, until you get it right.
 import { choicesFor, COMES_BACK, grade, shuffled } from '../rules.js';
+import { playRight } from '../sound.js';
 import * as store from '../store.js';
 import { soon } from '../sync.js';
 import { el, icon } from './dom.js';
@@ -102,6 +103,8 @@ export function startPractice(screen, state, go, questions) {
       } }, 'Count as right'));
       foot.replaceChildren(verdict, on);  // together at the bottom, so that it shows however long the page is
       fade();
+      // Not through a recording that is playing. A miss is silent, and so is an answer with the wrong accents.
+      if (result === 'right' && (!player || player.paused)) playRight();
       on.focus({ preventScroll: true });
       // Keep the sentence in sight, above the verdict.
       const sentence = (body.querySelector(kind === 'order' ? '.placed' : '.sentence') ?? body).getBoundingClientRect(), space = foot.getBoundingClientRect().top - 8;

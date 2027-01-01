@@ -12,6 +12,7 @@ Plain JavaScript, no framework, no build step.
 | `format.js` | The format of lessons and saved answers, and a check for mistakes. [FORMAT.md](FORMAT.md) explains it. |
 | `store.js` | Keeps the answers and a copy of the lessons in the browser's database (IndexedDB). |
 | `sync.js` | Gets lessons from the private repository, and saves answers there. |
+| `sound.js` | Makes the short sound for a right answer. |
 | `app.js` | Starts the app, and switches between the screens. |
 | `screens/` | One file for each screen, and `dom.js` with what they share. `practice.js` has the four kinds of questions. |
 | `sw.js` | Keeps a copy of the app's files on the device, so it opens offline. |
@@ -29,6 +30,10 @@ Plain JavaScript, no framework, no build step.
 - “Count as right” is for an answer that is fine but not in the key, or a tap on the wrong choice.
 
 The app stores your answers, and works out everything else from them when it opens. So after changing a rule, such as `WAITS`, all questions follow it at once.
+
+## The sound and the colours
+
+A right answer is green and plays two short notes, like a marimba. A miss is red and silent. “Check the accents” has no colour and no sound, because it is neither. Speaking and writing exercises have none either. The notes stay silent while a recording of the lesson plays. The app makes them itself, so there is no audio file. To change them, edit the numbers at the top of `sound.js`. On an iPhone, silent mode should mute them, but not the recordings. Once you have played a recording, it may no longer mute the notes either, because an iPhone has one setting for all sound of the app.
 
 ## The sync
 
