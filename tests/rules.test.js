@@ -1,7 +1,7 @@
 // The rules without a browser: checking, when a question comes back, and the format.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { isSet, alike, choicesFor, dayOf, dueOn, fromExercise, grade, lessonNow, MOST_CHOICES, MOST_ROWS, rowsOf, stateOf, statesOf, unanswered } from '../rules.js';
+import { isSet, alike, choicesFor, dayOf, daysOf, doneOn, dueOn, fromExercise, grade, lessonNow, MOST_CHOICES, MOST_ROWS, rowsOf, stateOf, statesOf, unanswered, weekOf } from '../rules.js';
 import { problemsIn, problemsInCourse, readAnswers, together, writeAnswers } from '../format.js';
 
 const at = (day, hour = 12) => new Date(2027, 0, day, hour).getTime();
@@ -140,4 +140,13 @@ test('an exercise goes on one screen when it has at least four short questions',
   for (const more of [{}, { kind: 'type' }, { kind: 'self' }, { kind: 'self', write: [] }, { text: 'Ahoj', audio: 'a.mp3' }]) assert(isSet({ ...e, ...more }), JSON.stringify(more));
   for (const more of [{ items: items.slice(1) }, { kind: 'order' }, { options: long }, { text: 'Ahoj' }, { items: [...items, { id: '5', q: '', a: ['ano'], image: 'a.jpg' }] },
     { kind: 'self', write: ['jídlo', 'pití'] }, { kind: 'self', items: items.map(({ id, q }) => ({ id, q })) }, { items: [...items, { id: '5', q: 'Co?', a: ['ano'], options: long }] }]) assert(!isSet({ ...e, ...more }), JSON.stringify(more));
+});
+
+test('the goal counts different questions of a day, right or wrong, and a week starts on Monday', () => {
+  const day = dayOf(at(1)), days = daysOf([['a', 1, 'wrong'], ['a', 1, 'right'], ['b', 1, 'wrong'], ['a', 2, 'right']].map(([q, d, r]) => ({ q, t: at(d), r })));
+  assert.deepEqual([doneOn(days, day), doneOn(days, day + 1), doneOn(days, day + 2)], [2, 1, 0]);
+  // 1 January 2027 was a Friday, and 4 January a Monday.
+  assert.deepEqual(weekOf(day), [-4, -3, -2, -1, 0, 1, 2].map(n => day + n));
+  assert.equal(weekOf(day + 3)[0], day + 3);
+  assert.equal(weekOf(day + 2)[0], day - 4);
 });

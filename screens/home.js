@@ -1,11 +1,13 @@
 // The first screen: go on where you were, practise what has come back, or choose a lesson or an exercise.
 import { dayOf, dueOn, fromExercise, lessonNow, unanswered } from '../rules.js';
+import { goalToday } from './goal.js';
 import { el, icon, plural } from './dom.js';
 
 const open = new Map();  // lesson or section → whether it is unfolded, for as long as the app is open
 const nameOf = lesson => lesson.number ? `${lesson.number}. ${lesson.title}` : lesson.title;
 
-export function showHome(screen, { courses, states, problems, unsent }, sync, go) {
+export function showHome(screen, state, sync, go) {
+  const { courses, states, problems, unsent } = state;
   const lessons = courses.flatMap(c => c.lessons), now = lessonNow(lessons, states);
   const fresh = now ? unanswered(now.questions, states) : [], next = fresh[0];
   const due = dueOn(lessons.flatMap(l => l.questions), states, dayOf(Date.now()));
@@ -22,11 +24,12 @@ export function showHome(screen, { courses, states, problems, unsent }, sync, go
   if (stuck) start.push(el('button', { class: 'notice', onclick: () => go('settings') }, el('b', {}, 'Sync doesn’t work'),
     el('span', {}, sync.problem), unsent > 0 && el('span', {}, `${plural(unsent, 'answer')} only on this device.`)));
 
-  screen.replaceChildren(
+  screen.replaceChildren(...[
     el('header', {}, el('h1', {}, 'Ferlessons'), el('button', { class: 'round', 'aria-label': 'Settings', onclick: () => go('settings') }, icon('settings'))),
+    lessons.length > 0 && goalToday(state, Boolean(next || due.length)),
     el('div', { class: 'start' }, start),
     ...problems.map(text => el('p', { class: 'soft', role: 'status' }, text)),
-    ...courses.flatMap(course => [el('h2', { class: 'soft' }, course.title), ...course.lessons.map(lesson => lessonBlock(lesson, lesson === (now ?? lessons[0]), next, states, go))]));
+    ...courses.flatMap(course => [el('h2', { class: 'soft' }, course.title), ...course.lessons.map(lesson => lessonBlock(lesson, lesson === (now ?? lessons[0]), next, states, go))])].filter(Boolean));
 }
 
 // Something that unfolds. What is in it is made when it opens, so that many lessons don't slow the screen down.
