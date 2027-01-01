@@ -1,6 +1,6 @@
 // One question on the screen at a time, for as long as you like. Every answer is saved at once, so you can stop anywhere.
 // A question that you miss comes back a few questions later, until you get it right. A test shows its results only at the end.
-import { choicesFor, COMES_BACK, grade, shuffled } from '../rules.js';
+import { choicesFor, COMES_BACK, grade, MOST_CHOICES, shuffled } from '../rules.js';
 import { playRight } from '../sound.js';
 import * as store from '../store.js';
 import { soon } from '../sync.js';
@@ -243,7 +243,8 @@ function pick(question, answer, before, options) {
     answer(a.every((x, i) => [x].flat().includes(given[i])) ? 'right' : 'wrong', given);
   }
   draw();
-  const short = choices.every(c => c.textContent.length < 14);
+  // Side by side when they are short, or when there are many.
+  const short = choices.length > MOST_CHOICES || choices.every(c => c.textContent.length < 14);
   const showGaps = q.includes('{}');
   return [...sentence(q, showGaps ? gaps : []), el('div', { class: short ? 'choices short' : 'choices' }, choices), a.length > 1 && check];
 }

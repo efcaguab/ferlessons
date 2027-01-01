@@ -6,6 +6,7 @@ import { createRequire } from 'node:module';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { extname } from 'node:path';
+import { rowsOf } from '../rules.js';
 
 let chromium;
 try { ({ chromium } = createRequire(import.meta.url)('playwright')); } catch {
@@ -124,6 +125,23 @@ test('your own questions are there without being in the list of lessons', async 
   await it.page.locator('summary', { hasText: 'Mine' }).click(); await it.page.locator('summary', { hasText: 'Accusative' }).click();
   await it.press(/^Choose mine/); await it.press('ano'); await it.press('Next'); await it.press('Done');
   await sees(it.page, '.lesson h3', /Mine.*1\/1/);
+});
+
+test('all choices are there, side by side, in the rows that they were counted for', async t => {
+  const lists = [['jablko', 'hruška', 'švestka', 'třešeň', 'malina', 'jahoda', 'meruňka', 'broskev', 'angrešt', 'borůvka'], ['Vidím starou ženu.', 'Vidím starou školu.', 'Vidím psa.', 'Jedu vlakem do Brna za babičkou a dědou.', 'Jedu domů.', 'Nevím.', 'Vidím novou ženu.'], [...'abcdefghijklmnopqrst']];
+  const own = JSON.stringify({ format: 1, id: 'own', title: 'Mine', sections: [{ title: 'S', exercises: lists.map((options, i) => ({ id: `e${i}`, source: 'Own', kind: 'pick', task: `List ${i}`, options, items: [{ id: '1', q: 'Co?', a: [options[0]] }] })) }] });
+  const course = JSON.stringify({ format: 1, id: 'c', title: 'C', language: 'cs', lessons: [] });
+  const it = await phone(t, github(new Map([['courses/c/course.json', course], ['courses/c/own/lesson.json', own]]))), { page, press } = it;
+  await connect(it); await sees(page, '.lesson h3', /Mine/); await press(/^Start/);
+  for (const options of lists) {
+    await sees(page, '#context h2', `List ${lists.indexOf(options)}`); await page.evaluate(() => document.fonts.ready);
+    const buttons = page.locator('.choices.short button');
+    assert.deepEqual(await buttons.allTextContents(), options);
+    const box = await page.locator('.choices').boundingBox();
+    // A row is 48 high, with 8 between two rows.
+    assert(Math.round((box.height + 8) / 56) <= rowsOf(options));
+    await press(options[0]); await press('Next');
+  }
 });
 
 test('lessons added around yours, a corrected one and a broken one change nothing in your progress', async t => {
