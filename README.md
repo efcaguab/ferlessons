@@ -1,0 +1,52 @@
+# Ferlessons
+
+Lessons in small pieces, for a phone. A small web app that installs on the Home Screen, works offline, and remembers every answer. It ships with a tiny sample only: real lessons come from a private GitHub repository of your own, and your answers are saved there too.
+
+## How it is put together
+
+Plain JavaScript, no framework, no build step.
+
+| File | What it does |
+| --- | --- |
+| `rules.js` | What counts as right, when a question comes back, and which questions are next. Start reading here. |
+| `format.js` | The format of lessons and saved answers, and a check for mistakes. [FORMAT.md](FORMAT.md) explains it. |
+| `store.js` | Keeps the answers and a copy of the lessons in the browser's database (IndexedDB). |
+| `sync.js` | Gets lessons from the private repository, and saves answers there. |
+| `app.js` | Starts the app, and switches between the screens. |
+| `screens/` | One file for each screen, and `dom.js` with what they share. `practice.js` has the four kinds of questions. |
+| `sw.js` | Keeps a copy of the app's files on the device, so it opens offline. |
+| `tools/check.js` | Checks lessons for mistakes before they go to the private repository. |
+
+## The rules
+
+- A round is 10 questions. Every answer is saved at once, so you can stop anywhere, and “Continue” goes on at the first question without an answer.
+- A question that you miss comes back at the end of the round, until you get it right.
+- Later it comes back on another day, under “Review”. The waits are 1, 3, 7, 21 and 60 days. Right the first time starts at 7 days, a miss goes back to 1 day, and each right answer after the wait goes one step up.
+- Only the first answer of a day counts for the waits.
+- With typing, capitals and punctuation make no difference. An answer that is right apart from its accents shows “Check the accents”, and comes back the next day.
+- “Done on paper” marks an exercise that you did in the book. It comes back after 3 days.
+- “Count as right” is for an answer that is fine but not in the key.
+
+The app stores your answers, and works out everything else from them when it opens. So after changing a rule, such as `WAITS`, all questions follow it at once.
+
+## The sync
+
+Each device writes only its own file, `progress/<device>.json`, and reads those of the others. So two devices can't overwrite each other. The app syncs when it opens, when you come back to it, and 15 seconds after your last answer.
+
+Connect on the Settings screen with a GitHub token that can only reach the private repository, with “Contents” set to “Read and write”. The app refuses a public repository.
+
+## Put it online
+
+Settings → Pages → Deploy from a branch → `main`, folder `/ (root)`. On an iPhone, open the address in Safari, tap Share, then Add to Home Screen, and connect to the private repository there.
+
+## Change it
+
+After changing a file, run `node --test`. It checks the rules, uses the app in a browser with the size of a phone, and says which `VERSION` to put in `sw.js`. Without a new version, installed copies keep the old files. It needs Node 22 and [Playwright](https://playwright.dev).
+
+Run it on a computer with `python3 -m http.server`, then open http://localhost:8000.
+
+## Keep private things out
+
+Never commit lessons from a book, answers or tokens here. The token is stored in the browser, where other pages on the same `github.io` address could read it, so only host pages there that you trust.
+
+The font is [Jost](https://github.com/indestructible-type/Jost), under the SIL Open Font License.
