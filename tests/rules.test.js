@@ -1,7 +1,7 @@
 // The rules without a browser: checking, when a question comes back, and the format.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { choicesFor, dayOf, dueOn, grade, lessonNow, mixed, stateOf, unanswered } from '../rules.js';
+import { choicesFor, dayOf, dueOn, fromExercise, grade, lessonNow, stateOf, unanswered } from '../rules.js';
 import { problemsIn, problemsInCourse, readAnswers, together, writeAnswers } from '../format.js';
 
 const at = (day, hour = 12) => new Date(2027, 0, day, hour).getTime();
@@ -54,12 +54,13 @@ test('you stay in the lesson of your last answer, also when others are added aro
   assert.equal(lessonNow([], new Map()), undefined);
 });
 
-test('a mix has every question once, and starts with one of each look', () => {
-  const some = (kind, n, more = {}) => Array.from({ length: n }, (_, i) => ({ key: `${kind}${JSON.stringify(more)}${i}`, a: ['x'], exercise: { kind }, ...more }));
-  const all = [...some('pick', 30), ...some('pick', 5, { image: 'i' }), ...some('type', 9), ...some('order', 1), ...some('self', 4)];
-  const mix = mixed(all);
-  assert.deepEqual(mix.map(q => q.key).sort(), all.map(q => q.key).sort());
-  assert.equal(new Set(mix.slice(0, 5).map(q => q.exercise.kind + q.image)).size, 5);
+test('an exercise that you choose goes on into the next ones', () => {
+  const all = ['a1', 'a2', 'b1', 'b2', 'c1'].map(key => ({ key })), a = all.slice(0, 2), known = (...keys) => new Map(keys.map(key => [key, { level: 2, due: 9 }]));
+  const keys = (...args) => fromExercise(...args).map(q => q.key).join(' ');
+  assert.equal(keys(a, all, known()), 'a1 a2 b1 b2 c1');
+  assert.equal(keys(a, all, known('a1', 'b1')), 'a2 b2 c1');
+  assert.equal(keys(a, all, known('a1', 'a2')), 'a1 a2 b1 b2 c1', 'all known, so again');
+  assert.equal(keys(all.slice(4), all, known('a1')), 'c1');
 });
 
 test('a long list of choices is cut, and always has the right one', () => {

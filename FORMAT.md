@@ -15,7 +15,7 @@ progress/<device>.json                  the answers from one device, written by 
 
 ## A lesson
 
-A lesson has `format` (1), `id`, `title`, an optional `number`, and `sections`. A section has a `title` and `exercises`. Exercises follow the order of the book.
+A lesson has `format` (1), `id`, `title`, an optional `number`, an optional `about` (what the lesson is for), and `sections`. A section has a `title` and `exercises`. Exercises follow the order of the book.
 
 ```json
 {
@@ -38,8 +38,12 @@ A lesson has `format` (1), `id`, `title`, an optional `number`, and `sections`. 
 | `options` | The choices, for `pick`. A question can have its own `options` instead |
 | `example`, `note`, `text` | Optional: an example, a grammar rule, a text or dialogue to read |
 | `added` | `true` when this is not an exercise in the book, such as one made from a word list. The app says so |
+| `tip` | Optional: something from the teacher's guide of the book, such as what the exercise is for |
+| `hint` | Optional: what to do, in the app's own words. The app shows it apart from the words of the book, and has a general one for each kind |
+| `write` | Optional, for `self`: the headings of the boxes to write in, such as `["food", "drink"]`. One box without a heading when left out, and none with `[]` |
 | `audio` | Optional: a file, from the folder of the lesson |
 | `unkeyed` | `true` when the book has no key, so the answers were not checked against one. The app says so |
+| `from` | Optional, with `unkeyed`: where the answers come from, when that isn't only Claude |
 
 | Field of a question | |
 | --- | --- |
@@ -81,4 +85,4 @@ For a topic that needs more practice, put questions in `own/lesson.json` in the 
 { "q": "czech/l03/wb-15/2", "t": 1798778400000, "r": "accents", "a": "cernou kavu" }
 ```
 
-`q` is the question, `t` the time in milliseconds, `r` the result (`right`, `accents` or `wrong`), and `a` what you answered when it wasn't right. Nothing else is saved. Levels and dates are worked out from these, see `rules.js`.
+`q` is the question, `t` the time in milliseconds, `r` the result (`right`, `accents` or `wrong`), and `a` what you answered when it wasn't right, or what you wrote in a `self` exercise. Nothing else is saved. Levels and dates are worked out from these, see `rules.js`.

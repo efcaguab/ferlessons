@@ -22,6 +22,7 @@ export function problemsInCourse(course) {
 export function problemsIn(lesson, has = () => true) {
   const problems = [], seen = new Set();
   if (lesson.format !== FORMAT) problems.push(`format should be ${FORMAT}`);
+  if (lesson.about !== undefined && typeof lesson.about !== 'string') problems.push('about should be a text');
   for (const field of ['id', 'title']) if (!lesson[field]) problems.push(`The lesson has no ${field}`);
   if (!Array.isArray(lesson.sections) || lesson.sections.some(s => !s?.title || !Array.isArray(s.exercises))) return [...problems, 'sections should be a list, and each section needs a title and exercises'];
   const file = (path, type) => !has(path) ? `no file ${path}` : !typeOf(path).startsWith(type) && `the app can't show or play ${path}`;
@@ -32,6 +33,7 @@ export function problemsIn(lesson, has = () => true) {
     seen.add(e.id);
     if (!KINDS.includes(e.kind)) say(`unknown kind “${e.kind}”`);
     if (!e.task || !e.source) say('needs a task and a source');
+    if (e.write !== undefined && !(Array.isArray(e.write) && e.write.every(name => typeof name === 'string'))) say('write should be a list of headings');
     if (e.audio && file(e.audio, 'audio/')) say(file(e.audio, 'audio/'));
     if (!e.items?.length) say('has no questions');
     const ids = new Set();

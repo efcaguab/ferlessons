@@ -1,5 +1,5 @@
-// The first screen: a random mix, go on where you were, practise what has come back, or choose a lesson or an exercise.
-import { dayOf, dueOn, fromExercise, lessonNow, mixed, unanswered } from '../rules.js';
+// The first screen: go on where you were, practise what has come back, or choose a lesson or an exercise.
+import { dayOf, dueOn, fromExercise, lessonNow, unanswered } from '../rules.js';
 import { el, icon, plural } from './dom.js';
 
 const open = new Map();  // lesson or section → whether it is unfolded, for as long as the app is open
@@ -11,9 +11,7 @@ export function showHome(screen, { courses, states, problems, unsent }, sync, go
   const due = dueOn(lessons.flatMap(l => l.questions), states, dayOf(Date.now()));
 
   const start = [];
-  if (next) start.push(el('button', { class: 'main big', onclick: () => go('practice', mixed(fresh)) },
-    el('b', {}, 'Mix'), el('span', {}, `${nameOf(now)} · in random order`)));
-  if (next) start.push(el('button', { class: 'big', onclick: () => go('practice', fresh) },
+  if (next) start.push(el('button', { class: 'main big', onclick: () => go('practice', fresh) },
     el('b', {}, fresh.length < now.questions.length ? 'Continue' : 'Start'), el('span', {}, `${nameOf(now)} · ${next.section.title}`)));
   if (due.length) start.push(el('button', { class: 'big', onclick: () => go('practice', due) },
     el('b', {}, 'Review'), el('span', {}, `${plural(due.length, 'question')} to see again`)));
@@ -49,7 +47,8 @@ function lessonBlock(lesson, isNow, next, states, go) {
     [el('h3', {}, el('span', {}, nameOf(lesson)), el('small', {}, count(lesson.questions))),
       el('progress', { max: lesson.questions.length, value: done(lesson.questions), 'aria-label': 'Progress in this lesson' })],
     () => [
-      !isNow && fresh.length && el('button', { class: 'mix', onclick: () => go('practice', mixed(fresh)) }, 'Mix this lesson'),
+      lesson.about && el('details', { class: 'fold' }, el('summary', {}, 'About this lesson'), el('p', {}, lesson.about)),
+      !isNow && fresh.length && el('button', { class: 'open', onclick: () => go('practice', fresh) }, `${fresh.length < lesson.questions.length ? 'Continue' : 'Start'} this lesson`),
       ...lesson.sections.map(section => {
         const mine = lesson.questions.filter(q => q.section === section);
         return fold(`${lesson.folder}${section.title}`, next?.section === section, {}, [el('span', {}, section.title), el('small', {}, count(mine))],
@@ -57,7 +56,7 @@ function lessonBlock(lesson, isNow, next, states, go) {
             const questions = mine.filter(q => q.exercise === exercise);
             if (!questions.length) return;
             const finished = done(questions) === questions.length;
-            return el('button', { class: 'exercise', onclick: () => go('practice', fromExercise(questions, states)) },
+            return el('button', { class: 'exercise', onclick: () => go('practice', fromExercise(questions, lesson.questions, states)) },
               el('span', {}, exercise.task, el('small', {}, exercise.source)),
               finished ? el('small', { 'aria-label': 'Done' }, icon('right')) : el('small', {}, count(questions)));
           }));

@@ -5,7 +5,7 @@ import * as store from '../store.js';
 import { soon } from '../sync.js';
 import { el, icon } from './dom.js';
 
-const NO_KEY = 'There is no key for this one. Claude wrote the answer.';
+const NO_KEY = 'The book has no key for this one. Claude wrote this answer.';
 const VERDICTS = { right: 'Right', accents: 'Check the accents', wrong: 'Not yet' };
 
 let round = 0;  // another number for each start, so that a slow picture can't end up in a later question
@@ -15,7 +15,9 @@ export function leavePractice() { round++; player?.pause(); player = null; }
 
 // `questions` is what to practise, in this order.
 export function startPractice(screen, state, go, questions) {
-  const mine = ++round, queue = [...questions], missed = new Set(), total = queue.length;
+  const mine = ++round, queue = [...questions], missed = new Set();
+  // Speaking and writing have no right answer, so they don't count in the score at the end.
+  const total = queue.filter(q => q.exercise.kind !== 'self').length;
   let shown = null;  // the exercise that is on the screen
   const context = el('div', { id: 'context' }), body = el('div', { id: 'question' }), foot = el('footer');
   const notice = el('p', { class: 'soft', role: 'status', hidden: true }, 'Your last answers aren’t saved yet. They are kept aside, and the app tries again with the next one.');
@@ -40,14 +42,14 @@ export function startPractice(screen, state, go, questions) {
     context.replaceChildren(
       el('small', {}, e.added ? `${e.source} · not an exercise in the book` : e.source),
       el('h2', { lang: lesson.language }, e.task),
-      ...[e.example && el('p', { class: 'example' }, e.example), fold('Grammar', e.note), fold('Read the text', e.text)].filter(Boolean));
+      ...[e.example && el('p', { class: 'example' }, e.example), fold('Grammar', e.note), fold('From the teacher’s guide', e.tip), fold('Read the text', e.text)].filter(Boolean));
     if (!e.audio) return;
     const audio = player = el('audio', { controls: true, preload: 'metadata' });
     context.append(audio);
     store.urlOf(lesson.folder + e.audio).catch(() => {}).then(url => { if (url) audio.src = url; else audio.replaceWith(el('p', { class: 'soft' }, 'The sound isn’t on this device yet. It comes with the next sync.')); });
   }
 
-  const answered = new Set();
+  const answered = new Set(), later = new Set();  // `later`: still to get right, on another occasion
 
   // Never stands in the way of the next question. An answer that can't be saved now is kept, and goes with the next one.
   async function save(answer) {
@@ -61,19 +63,21 @@ export function startPractice(screen, state, go, questions) {
     if (picture) store.urlOf(lesson.folder + question.image).catch(() => {}).then(url => { if (url) picture.src = url; else picture.replaceWith(el('p', { class: 'soft' }, 'The picture isn’t on this device yet. It comes with the next sync.')); });
     let answeredNow = false;
     const parts = { pick, type, order, self }[kind](question, answer);
-    body.replaceChildren(...[picture, ...parts].filter(Boolean));
-    for (const e of body.querySelectorAll('.sentence, .choices, .placed, .model')) e.lang = lesson.language;
+    body.replaceChildren(...[el('p', { class: 'hint' }, hintFor(question)), picture, ...parts].filter(Boolean));
+    for (const e of body.querySelectorAll('.sentence, .choices, .placed, label, textarea')) e.lang = lesson.language;
 
     // `given` is what was typed or chosen, one text for each gap.
     async function answer(result, given) {
       if (answeredNow) return;  // a double tap
       answeredNow = true;
-      const saved = { q: question.key, t: Date.now(), r: result, ...(result !== 'right' && given && { a: given.join(' / ') }) };
+      const saved = { q: question.key, t: Date.now(), r: result, ...((result !== 'right' || kind === 'self') && given && { a: given.join(' / ') }) };
       const first = !answered.has(question.key);
       answered.add(question.key);
       queue.shift();
-      if (result !== 'right') missed.add(question);
-      if (result === 'wrong') queue.splice(COMES_BACK, 0, question);
+      if (result !== 'right' && kind !== 'self') missed.add(question);
+      // There is nothing to get right in a speaking exercise, so it doesn't come back when it is the only one left.
+      if (result === 'wrong' && (kind !== 'self' || queue.length)) queue.splice(COMES_BACK, 0, question);
+      else if (result === 'wrong') later.add(question);
       const write = save(saved);
       if (kind === 'self') { await write; if (mine === round) next(); return; }
 
@@ -83,7 +87,7 @@ export function startPractice(screen, state, go, questions) {
         verdict.append(el('p', { class: 'solution', lang: lesson.language }, ...solution(question)));
         if (kind === 'type') verdict.append(el('p', { class: 'soft' }, 'You wrote: ', given.join(' / ') || 'nothing'));
       }
-      if (unkeyed) verdict.append(el('p', { class: 'soft' }, NO_KEY));
+      if (unkeyed) verdict.append(el('p', { class: 'soft' }, question.exercise.from ?? NO_KEY));
       if (result !== 'right') verdict.append(el('button', { class: 'link', onclick: async () => {
         for (const b of [on, ...verdict.querySelectorAll('button')]) b.disabled = true;
         await write;
@@ -104,7 +108,7 @@ export function startPractice(screen, state, go, questions) {
     shown = null;
     player?.pause();
     const well = total - missed.size;
-    context.replaceChildren(el('h1', {}, `${well} of ${total}`), el('p', {}, 'right the first time'));
+    context.replaceChildren(...(total ? [el('h1', {}, `${well} of ${total}`), el('p', {}, 'right the first time')] : [el('h1', {}, 'All done')]), ...(later.size ? [el('p', { class: 'hint' }, 'What you still want to practise is under Review on the first screen.')] : []));
     body.replaceChildren(...[...missed].map(q => el('p', { class: 'missed', lang: q.lesson.language }, ...solution(q))));
     foot.replaceChildren(el('button', { class: 'main', onclick: () => go('home') }, 'Done'));
   }
@@ -186,12 +190,27 @@ function order(question, answer) {
   return [question.q && el('p', { class: 'sentence' }, question.q), top, below, check];
 }
 
-// Speak or write for yourself, compare, and say how it went.
-function self({ q, a, exercise }, answer) {
+// Speak or write for yourself, compare, and say how it went. What you write is never checked.
+// `write` has the headings of the boxes to write in. An empty list: nothing to write, such as when you repeat after the sound.
+function self({ q, a, exercise, lesson }, answer) {
+  const boxes = (exercise.write ?? ['']).map(name => ({ name, box: el('textarea', { rows: 2, 'aria-label': name || 'Your answer (you can leave it empty)', autocomplete: 'off', autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false' }) }));
+  const written = () => boxes.filter(b => b.box.value.trim()).map(b => `${b.name && `${b.name}: `}${b.box.value.trim()}`);
+  const rate = result => () => answer(result, written().length ? written() : undefined);
+  const buttons = el('div', { class: 'two' }, el('button', { onclick: rate('wrong') }, 'Ask me again'), el('button', { class: 'main', onclick: rate('right') }, 'Got it'));
   const show = el('button', { class: 'main', onclick: () => {
-    show.replaceWith(el('p', { class: 'model' }, a[0]), ...[exercise.unkeyed && el('p', { class: 'soft' }, NO_KEY)].filter(Boolean), buttons);
-  } }, 'Show an answer');
-  const buttons = el('div', { class: 'two' }, el('button', { onclick: () => answer('wrong') }, 'Again'), el('button', { class: 'main', onclick: () => answer('right') }, 'Done'));
-  return [q && el('p', { class: 'sentence' }, q), a ? show : buttons];
+    for (const { box } of boxes) if (box.value.trim()) box.readOnly = true; else (box.closest('label') ?? box).remove();
+    show.replaceWith(el('div', { class: 'model' }, el('small', {}, 'Example answer'), el('p', { lang: lesson.language }, a[0]), exercise.unkeyed && el('small', {}, exercise.from ?? NO_KEY)), buttons);
+    buttons.scrollIntoView({ block: 'nearest' });
+  } }, 'Show an example answer');
+  return [q && el('p', { class: 'sentence' }, q), ...boxes.map(({ name, box }) => name ? el('label', {}, name, box) : box), a ? show : buttons];
 }
 
+// What to do, in the app's own words. An exercise can have its own `hint`.
+function hintFor({ exercise: { kind, hint }, a, q }) {
+  return hint ?? {
+    pick: a?.length > 1 ? 'Tap the answers, from the first gap to the last. Tap a gap to empty it.' : 'Tap the right answer.',
+    type: q.includes('{}') ? 'Type what goes in the gap.' : 'Type your answer.',
+    order: 'Tap the lines in the right order. Tap a placed line to take it back.',
+    self: 'Say your answer out loud, or write it here.',
+  }[kind];
+}
