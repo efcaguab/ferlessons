@@ -47,7 +47,7 @@ function lessonBlock(lesson, isNow, next, states, go) {
     [el('h3', {}, el('span', {}, nameOf(lesson)), el('small', {}, count(lesson.questions))),
       el('progress', { max: lesson.questions.length, value: done(lesson.questions), 'aria-label': 'Progress in this lesson' })],
     () => [
-      lesson.about && el('details', { class: 'fold' }, el('summary', {}, 'About this lesson'), el('p', {}, lesson.about)),
+      lesson.about && fold(`${lesson.folder}about`, false, { class: 'fold' }, 'About this lesson', () => [el('p', {}, lesson.about)]),
       !isNow && fresh.length && el('button', { class: 'open', onclick: () => go('practice', fresh) }, `${fresh.length < lesson.questions.length ? 'Continue' : 'Start'} this lesson`),
       ...lesson.sections.map(section => {
         const mine = lesson.questions.filter(q => q.section === section);

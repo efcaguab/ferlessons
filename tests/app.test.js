@@ -226,21 +226,34 @@ const course = JSON.stringify({ format: 1, id: 'c', title: 'My course', language
 const lesson = JSON.stringify({ format: 1, id: 'l1', title: 'First', sections: [{ title: 'S', exercises: [{ id: 'e', source: 'p. 1', kind: 'pick', task: 'Choose', options: ['ano', 'ne'], audio: 'a.mp3', items: [{ id: '1', q: 'Jedna', a: ['ano'] }, { id: '2', q: 'Dva', a: ['ne'] }] }] }] });
 const repository = () => new Map([['courses/c/course.json', course], ['courses/c/l1/lesson.json', lesson], ['courses/c/l1/a.mp3', 'x'], ['README.md', 'hello']]);
 
-test('the verdict shows above Next, however long the page is', async t => {
-  const files = repository(), long = JSON.parse(lesson);
-  Object.assign(long.sections[0].exercises[0], { note: 'A rule.\n'.repeat(40), options: Array.from({ length: 6 }, (_, i) => `a long choice of words, number ${i}`).concat('ano', 'ne') });
+test('what matters stays in sight, however long the page is', async t => {
+  const files = repository(), long = JSON.parse(lesson), [e] = long.sections[0].exercises;
+  const lines = Array.from({ length: 12 }, (_, i) => `A line of a long dialogue, number ${i}, that needs more than one row on a phone`);
+  Object.assign(e, { note: 'A rule.\n'.repeat(40), options: lines.slice(0, 6).concat('ano', 'ne') });
+  long.sections[0].exercises.push({ id: 'o', source: 'p. 2', kind: 'order', task: 'Order', items: [{ id: '1', q: '', a: lines }] },
+    { id: 's', source: 'p. 3', kind: 'self', task: 'Speak', note: 'A rule.', items: [{ id: '1', q: lines.join(' '), a: ['An example'] }] });
   files.set('courses/c/l1/lesson.json', JSON.stringify(long));
-  const it = await phone(t, github(files));
-  await it.page.setViewportSize({ width: 320, height: 520 });
-  await connect(it); await it.press(/^Start/); await it.page.getByText('Grammar from the book').click();
-  await it.press('ano');
-  const seen = () => it.page.evaluate(() => {
-    const box = document.querySelector('#verdict').getBoundingClientRect(), next = document.querySelector('#practice footer > button').getBoundingClientRect();
-    const top = document.elementFromPoint(box.x + box.width / 2, box.y + 20);
-    return box.top >= 0 && box.bottom <= next.top && next.bottom <= innerHeight && Boolean(top.closest('#verdict'));
-  });
-  assert(await seen());
-  await it.page.locator('#practice').evaluate(e => { e.scrollTop = 0; }); assert(await seen(), 'also after scrolling up');
+  const hub = github(files), it = await phone(t, hub), { page, press } = it;
+  await page.setViewportSize({ width: 320, height: 520 });
+  await connect(it); await press(/^Start/); await page.getByText('Grammar from the book').click();
+  // Whether all of it can be seen: on the screen, and with nothing in front of it.
+  const seen = selector => page.evaluate(selector => {
+    const r = document.querySelector(selector).getBoundingClientRect(), x = r.x + Math.min(r.width / 2, 40);
+    return [r.top + 2, r.bottom - 2].every(y => document.elementFromPoint(x, y)?.closest(selector));
+  }, selector);
+  await page.locator('.choices button').first().click();
+  await sees(page, '#verdict', /You chose: A line/);
+  for (const part of ['#verdict', '#verdict .link', '#practice footer > button', '.sentence']) assert(await seen(part), part);
+  await page.locator('#practice').evaluate(e => { e.scrollTop = 0; }); assert(await seen('#verdict'), 'also after scrolling up');
+  await press('Next'); await press('ne'); await press('Next');
+  while (await page.locator('.choices button').count()) await page.locator('.choices button').last().click();
+  await press('Check'); await sees(page, '#verdict', /Not yet/);
+  for (const part of ['#verdict', '#verdict .link', '#practice footer > button']) assert(await seen(part), part);
+  assert(await page.locator('.solution.more').count(), 'shows that there is more');
+  await press('Next'); await page.locator('textarea').fill('mine'); await press('Show an example answer');
+  assert(await seen('.two'), 'the buttons after the example');
+  await press('Got it'); await press('Stop');
+  await until('the text on GitHub', () => answersIn(hub).some(a => a.q === 'c/l1/s/1' && a.r === 'right' && a.a === 'mine'));
 });
 
 test('lessons come from GitHub, answers go there, and another device goes on from them', async t => {
