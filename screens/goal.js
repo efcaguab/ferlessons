@@ -62,12 +62,14 @@ export function celebrate(state, { stop, quiet, closed } = {}) {
   setMet(null);
   if (Number(met) !== day || doneOn(state.days, day) < GOAL) return;
   const shown = performance.now(), days = weekOf(day).filter(d => doneOn(state.days, d) >= GOAL).length;
-  const button = (text, then, main) => el('button', { class: main && 'main', onclick: () => { if (performance.now() - shown < DOUBLE_TAP) return; cover.close(); cover.remove(); then?.(); } }, text);
-  const cover = el('dialog', { class: 'goal-met', 'aria-labelledby': 'goal-met', onclose: () => { cover.remove(); closed?.(); } },
+  const away = () => { if (!cover.isConnected) return; cover.close(); cover.remove(); closed?.(); };
+  const button = (text, then, main) => el('button', { class: main && 'main', onclick: () => { if (performance.now() - shown < DOUBLE_TAP) return; away(); then?.(); } }, text);
+  const cover = el('dialog', { class: 'goal-met', 'aria-labelledby': 'goal-met', onclose: away },
     el('div', {}, el('span', { class: 'seal' }, icon('right')), el('h1', { id: 'goal-met' }, 'Done for today'),
       el('p', { class: 'soft' }, `${doneOn(state.days, day)} questions.${days > 1 ? ` That makes ${days} days this week.` : ''}`), week(state)),
     el('div', { class: 'buttons' }, stop ? [button('Keep going'), button('Stop here', stop, true)] : button('Done', null, true)));
   document.body.append(cover);
   cover.showModal();
-  if (!quiet) playGoal();
+  // When the app has only just opened, an iPhone would keep the tune until the first tap, which is too late.
+  if (!quiet && navigator.userActivation?.hasBeenActive !== false) playGoal();
 }

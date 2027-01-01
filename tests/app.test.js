@@ -762,8 +762,13 @@ test('the goal is still celebrated when the app closes right after the answer th
   const it = await phone(t, github(goalRepository(single(many(4)), 19))), { page, press } = it;
   await connect(it); await sees(page, '.goal', '19 of 20'); await press(/^Start/); await press('ano'); await page.locator('#verdict').waitFor();
   await page.waitForTimeout(200);  // the answer goes to the database
-  await page.reload(); await sees(page, 'dialog', /20 questions/);
-  await page.reload(); await sees(page, '.goal', 'Done for today'); assert.equal(await page.locator('dialog').count(), 0);
+  await page.close();
+  const open = async () => { const p = await it.context.newPage(); await p.addInitScript(() => { window.notes = 0; const start = OscillatorNode.prototype.start; OscillatorNode.prototype.start = function (at) { window.notes++; return start.call(this, at); }; }); await p.goto(url); return p; };
+  const again = await open(); await sees(again, 'dialog', /20 questions/);
+  await afterDoubleTap(again); await again.getByRole('button', { name: 'Done', exact: true }).click(); await again.locator('dialog').waitFor({ state: 'detached' });
+  assert.equal(await again.evaluate(() => window.notes), 0, 'no tune before the first tap, and none that comes late');
+  await again.close();
+  const third = await open(); await sees(third, '.goal', 'Done for today'); assert.equal(await third.locator('dialog').count(), 0);
 });
 
 test('answers to the sample don’t count once there are real lessons', async t => {
