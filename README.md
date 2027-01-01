@@ -20,9 +20,11 @@ Plain JavaScript, no framework, no build step.
 
 ## The rules
 
-- There are no rounds: questions go on until you stop. Every answer is saved at once, so you can stop anywhere.
+- There are no rounds: questions go on until you stop. Every answer is saved at once, so you can stop anywhere. Tests are a little different, see below.
 - “Continue” follows the book, from the first question without an answer. An exercise that you choose yourself goes on into the next ones. “Continue” stays in the lesson of the last question that was new to you, until it is done. To change, open another lesson. A review doesn't change it.
 - A question that you miss comes back after four others, until you get it right.
+- After a miss, the grammar box of the exercise shows with the right answer.
+- A test shows nothing about right or wrong until its end. You can change an answer until you tap “Next”, and only then it is saved. Then come the score and the misses, and the misses are asked again like other questions. If you stop half way, “Continue” goes on, and the misses stay out of “Review” until the test is finished. When you take a finished test again, its answers are saved together at the end, so stopping half way drops them. In “Review”, they are like all other questions.
 - Speaking and writing exercises are not checked. You can write in a box, compare with an example, and choose “Ask me again” (like a miss) or “Got it”. When it is the only question left, “Ask me again” ends the session and leaves it under “Review”. They don't count in the score at the end.
 - Later it comes back on another day, under “Review”. The waits are 1, 3, 7, 21 and 60 days. Right the first time starts at 7 days, a miss goes back to 1 day, and each right answer after the wait goes one step up.
 - Only the first answer of a day counts for the waits.
