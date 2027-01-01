@@ -26,6 +26,7 @@ export function problemsIn(lesson, has = () => true) {
   for (const field of ['id', 'title']) if (!lesson[field]) problems.push(`The lesson has no ${field}`);
   if (!Array.isArray(lesson.sections) || lesson.sections.some(s => !s?.title || !Array.isArray(s.exercises))) return [...problems, 'sections should be a list, and each section needs a title and exercises'];
   const file = (path, type) => !has(path) ? `no file ${path}` : !typeOf(path).startsWith(type) && `the app can't show or play ${path}`;
+  for (const section of lesson.sections) if (section.test !== undefined && typeof section.test !== 'boolean') problems.push(`${section.title}: test should be true or false`);
   for (const section of lesson.sections) for (const e of section.exercises) {
     const say = (text, item) => problems.push(`${e.id}${item ? ` question ${item.id}` : ''}: ${text}`);
     if (!/^[\w-]+$/.test(e.id ?? '')) say('the id may only have letters, digits, _ and -');
@@ -73,9 +74,10 @@ export function readAnswers(text) {
   return answers;
 }
 
-// Puts lists of answers together. The same question at the same time is the same answer, and the first list wins.
+// Puts lists of answers together. The same question at the same time is the same answer. Then the first list wins, but
+// “right” always does: “Count as right” may have been tapped on another device.
 export function together(...lists) {
   const all = new Map();
-  for (const a of lists.flat()) { const id = `${a.t} ${a.q}`; if (!all.has(id)) all.set(id, a); }
+  for (const a of lists.flat()) { const id = `${a.t} ${a.q}`; if (!all.has(id) || (a.r === 'right' && all.get(id).r !== 'right')) all.set(id, a); }
   return [...all.values()].sort((a, b) => a.t - b.t);
 }
