@@ -92,7 +92,7 @@ textarea { display: block; width: 100%; line-height: 1.4; resize: none; field-si
 textarea:read-only { border-color: var(--line) }
 /* What the app says, apart from the words of the book */
 .hint { padding-left: 10px; border-left: 3px solid var(--line); color: var(--soft); font-size: 16px; line-height: 1.35 }
-#verdict { max-height: 45vh; max-height: 45dvh; overflow-y: auto; display: grid; gap: 8px; padding: 14px; border: 1.5px solid var(--line); border-radius: 12px }
+#verdict { display: grid; gap: 8px; padding: 14px; border: 1.5px solid var(--line); border-radius: 12px }
 /* “Check the accents” is neither, so it has no colour */
 #verdict.right { --mark: var(--right) }
 #verdict.wrong { --mark: var(--wrong) }
@@ -102,14 +102,18 @@ textarea:read-only { border-color: var(--line) }
 #said { display: grid; gap: 8px }
 #verdict b { font-weight: 600 }
 #verdict .link { justify-self: start; margin: -4px 0 -8px -4px }
-.solution { font-size: 19px; white-space: pre-line }
+/* A long solution scrolls on its own, and fades out at the bottom while there is more */
+.solution { font-size: 19px; white-space: pre-line; max-height: 24vh; overflow-y: auto }
+:is(.solution, .rule p).more { -webkit-mask-image: linear-gradient(#000 60%, transparent); mask-image: linear-gradient(#000 60%, transparent) }
 /* The grammar box, open after a miss */
 .rule { padding-top: 10px; border-top: 1.5px solid var(--line) }
-.rule p { white-space: pre-line }
+/* A long solution and a long box both fit above Next, also on a small phone */
+.rule p { white-space: pre-line; max-height: 20vh; overflow-y: auto }
+.missed .solution { max-height: none }
 .missed { padding: 10px 0; border-top: 1.5px solid var(--line); white-space: pre-line }
 .missed .link { margin-left: -4px }
 /* The footer has the space at the bottom too, so that nothing shows below it */
-#practice { padding-bottom: 0 }
+#practice { padding-bottom: 0; scroll-padding-bottom: calc(16px + max(16px, env(safe-area-inset-bottom))) }
 #practice footer { position: sticky; bottom: 0; display: grid; gap: 10px; margin-top: auto; padding: 8px 0 max(16px, env(safe-area-inset-bottom)); background: var(--bg) }
 #practice footer:empty { padding-top: 0 }
 

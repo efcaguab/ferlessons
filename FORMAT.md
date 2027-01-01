@@ -40,7 +40,7 @@ A lesson has `format` (1), `id`, `title`, an optional `number`, an optional `abo
 | `added` | `true` when this is not an exercise in the book, such as one made from a word list. The app says so |
 | `tip` | Optional: something from the teacher's guide of the book, such as what the exercise is for |
 | `hint` | Optional: what to do, in the app's own words. The app shows it apart from the words of the book, and has a general one for each kind |
-| `write` | Optional, for `self`: the headings of the boxes to write in, such as `["food", "drink"]`. One box without a heading when left out, and none with `[]` |
+| `write` | Optional, for `self`: the headings of the boxes to write in, in the language of the lesson, such as `["jídlo", "pití"]`. One box without a heading when left out, and none with `[]` |
 | `audio` | Optional: a file, from the folder of the lesson |
 | `unkeyed` | `true` when the book has no key, so the answers were not checked against one. The app says so |
 | `from` | Optional, with `unkeyed`: where the answers come from, when that isn't only Claude |

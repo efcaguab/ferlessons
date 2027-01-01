@@ -94,9 +94,12 @@ export function startPractice(screen, state, go, questions, { review = false } =
       if (kind === 'self') { await write; if (mine === round) next(); return; }
 
       const on = el('button', { class: 'main', 'aria-describedby': 'said', onclick: async () => { on.disabled = true; await write; if (mine === round) next(); } }, 'Next');
+      // A long text in the verdict scrolls on its own, and fades out at the bottom while there is more.
+      const long = [], fade = p => p.classList.toggle('more', p.scrollHeight - p.scrollTop - p.clientHeight > 4);
+      const scrolling = (props, ...text) => { const p = el('p', { ...props, onscroll: () => fade(p) }, ...text); long.push(p); return p; };
       const said = el('div', { id: 'said', role: 'status' }, el('p', {}, icon(result), el('b', {}, VERDICTS[result]))), verdict = el('div', { id: 'verdict', class: result, lang: 'en' }, said);
       if (result !== 'right') {
-        said.append(el('p', { class: 'solution', lang: lesson.language }, ...solution(question)));
+        said.append(scrolling({ class: 'solution', lang: lesson.language }, ...solution(question)));
         if (kind !== 'order') said.append(yours(question, saved));
       }
       if (unkeyed) said.append(el('p', { class: 'soft' }, question.exercise.from ?? NO_KEY));
@@ -110,14 +113,16 @@ export function startPractice(screen, state, go, questions, { review = false } =
         next();
       } }, 'Count as right'));
       // After a miss, the rule is there without a tap.
-      if (result === 'wrong' && question.exercise.note) verdict.append(el('div', { class: 'rule' }, el('small', {}, 'Grammar from the book'), el('p', {}, question.exercise.note)));
+      if (result === 'wrong' && question.exercise.note) verdict.append(el('div', { class: 'rule' }, el('small', {}, 'Grammar from the book'), scrolling({}, question.exercise.note)));
       foot.replaceChildren(verdict, on);  // together at the bottom, so that it shows however long the page is
+      long.forEach(fade);
       // Not through a recording that is playing. A miss is silent, and so is an answer with the wrong accents.
       if (result === 'right' && (!player || player.paused)) playRight();
       on.focus({ preventScroll: true });
       // Keep the sentence in sight, above the verdict.
-      const hidden = (body.querySelector('.sentence, .placed') ?? body).getBoundingClientRect().bottom + 8 - foot.getBoundingClientRect().top;
-      if (hidden > 0) screen.scrollTop += hidden;
+      const sentence = (body.querySelector(kind === 'order' ? '.placed' : '.sentence') ?? body).getBoundingClientRect(), space = foot.getBoundingClientRect().top - 8;
+      if (sentence.bottom > space) screen.scrollTop += sentence.bottom - space;
+      else if (sentence.top < 8) screen.scrollTop -= Math.min(8 - sentence.top, space - sentence.bottom);
     }
   }
 
@@ -198,7 +203,6 @@ export function startPractice(screen, state, go, questions, { review = false } =
 
 // The whole sentence with the right answers in bold.
 function solution({ q, a, exercise }) {
-  if (exercise.kind === 'self') return [q || exercise.task];
   if (exercise.kind === 'order') return a.flatMap(line => [line, el('br')]);
   const first = a.map(x => el('b', {}, [x].flat()[0])), parts = q.split('{}');
   return parts.length === 1 ? [q, ' → ', first[0]] : parts.flatMap((text, i) => i ? [first[i - 1], text] : [text]);
@@ -280,11 +284,12 @@ function order(question, answer, before = []) {
 // Speak or write for yourself, compare, and say how it went. What you write is never checked.
 // `write` has the headings of the boxes to write in. An empty list: nothing to write, such as when you repeat after the sound.
 function self({ q, a, exercise, lesson }, answer) {
-  const boxes = (exercise.write ?? ['']).map(name => ({ name, box: el('textarea', { rows: 2, 'aria-label': name || 'Your answer (you can leave it empty)', autocomplete: 'off', autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false' }) }));
+  const boxes = (exercise.write ?? ['']).map(name => ({ name, box: el('textarea', { rows: 2, 'aria-label': name || 'Your answer', autocomplete: 'off', autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false' }) }));
   const written = () => boxes.filter(b => b.box.value.trim()).map(b => `${b.name && `${b.name}: `}${b.box.value.trim()}`);
   const rate = result => () => answer(result, written().length ? written() : undefined);
   const buttons = el('div', { class: 'two' }, el('button', { onclick: rate('wrong') }, 'Ask me again'), el('button', { class: 'main', onclick: rate('right') }, 'Got it'));
   const show = el('button', { class: 'main', onclick: () => {
+    document.activeElement?.blur();  // puts the keyboard away
     for (const { box } of boxes) if (box.value.trim()) box.readOnly = true; else (box.closest('label') ?? box).remove();
     show.replaceWith(el('div', { class: 'model' }, el('small', {}, 'Example answer'), el('p', { lang: lesson.language }, a[0]), exercise.unkeyed && el('small', {}, exercise.from ?? NO_KEY)), buttons);
     buttons.scrollIntoView({ block: 'nearest' });
@@ -293,11 +298,11 @@ function self({ q, a, exercise, lesson }, answer) {
 }
 
 // What to do, in the app's own words. An exercise can have its own `hint`.
-function hintFor({ exercise: { kind, hint }, a, q }) {
-  return hint ?? {
+function hintFor({ exercise: { kind, hint, write }, a, q }) {
+  return hint || {
     pick: a?.length > 1 ? 'Tap the answers, from the first gap to the last. Tap a gap to empty it.' : 'Tap the right answer.',
     type: q.includes('{}') ? 'Type what goes in the gap.' : 'Type your answer.',
     order: 'Tap the lines in the right order. Tap a placed line to take it back.',
-    self: 'Say your answer out loud, or write it here.',
+    self: write?.length === 0 ? 'Say it out loud.' : 'Say your answer out loud, or write it here.',
   }[kind];
 }
