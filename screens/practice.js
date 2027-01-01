@@ -99,9 +99,7 @@ export function startPractice(screen, state, go, questions) {
       } }, 'Count as right'));
       foot.replaceChildren(verdict, on);  // together at the bottom, so that it shows however long the page is
       on.focus({ preventScroll: true });
-      // Keep the sentence in sight, above the verdict.
-      const hidden = (body.querySelector('.sentence, .placed') ?? body).getBoundingClientRect().bottom + 8 - foot.getBoundingClientRect().top;
-      if (hidden > 0) screen.scrollTop += hidden;
+      // The page itself stays where it is: after a miss, the verdict has the whole sentence too.
     }
   }
 
@@ -134,16 +132,17 @@ function sentence(q, gaps) {
 
 // Tap the answers into the gaps, from the first to the last. With one gap, the tap is the answer.
 function pick(question, answer) {
-  const { q, a } = question, given = a.map(() => null);
-  const gaps = a.map((_, i) => el('button', { class: 'gap', 'aria-label': `Gap ${i + 1}`, onclick: () => { given[i] = null; draw(); } }));
-  const choices = choicesFor(question).map(text => el('button', { onclick: () => {
+  const { q, a } = question, given = a.map(() => null), texts = choicesFor(question);
+  // Every choice is in each gap, unseen, so that a gap has room for any of them and nothing moves when you choose.
+  const gaps = a.map((_, i) => el('button', { class: 'gap', 'aria-label': `Gap ${i + 1}`, onclick: () => { given[i] = null; draw(); } }, texts.map(text => el('span', { 'aria-hidden': 'true' }, text)), el('b')));
+  const choices = texts.map(text => el('button', { onclick: () => {
     given[given.indexOf(null)] = text;
     draw();
     if (given.length === 1) finish();
   } }, text));
   const check = el('button', { class: 'main', onclick: finish }, 'Check');
   function draw() {
-    gaps.forEach((g, i) => { g.textContent = given[i] ?? ''; g.setAttribute('aria-label', `Gap ${i + 1}${given[i] ? `: ${given[i]}` : ''}`); g.classList.toggle('next', given.indexOf(null) === i); });
+    gaps.forEach((g, i) => { g.lastChild.textContent = given[i] ?? ''; g.setAttribute('aria-label', `Gap ${i + 1}${given[i] ? `: ${given[i]}` : ''}`); g.classList.toggle('next', given.indexOf(null) === i); });
     for (const c of choices) c.disabled = !given.includes(null);
     check.disabled = given.includes(null);
   }
