@@ -115,7 +115,7 @@ test('you can stop anywhere, and go on after closing the app, also without a con
 });
 
 test('your own questions are there without being in the list of lessons', async t => {
-  const own = JSON.stringify({ format: 1, id: 'own', title: 'Mine', sections: [{ title: 'Accusative', exercises: [{ id: 'a', source: 'Own', kind: 'pick', task: 'Choose mine', options: ['ano'], items: [{ id: '1', q: 'Moje', a: ['ano'] }] }] }] });
+  const own = JSON.stringify({ format: 1, id: 'own', title: 'Mine', sections: [{ title: 'Accusative', exercises: [{ id: 'a', source: 'Own', kind: 'pick', task: 'Choose mine', options: ['ano', 'ne'], items: [{ id: '1', q: 'Moje', a: ['ano'] }] }] }] });
   const it = await phone(t, github(new Map([...repository(), ['courses/c/own/lesson.json', own]])));
   await connect(it);
   await it.page.locator('summary', { hasText: 'Mine' }).click(); await it.page.locator('summary', { hasText: 'Accusative' }).click();
@@ -128,14 +128,15 @@ test('lessons added around yours, a corrected one and a broken one change nothin
   const item = (id, q) => ({ id, q, a: ['ano'] }), hub = github(repository()), it = await phone(t, hub);
   await connect(it);
   await it.press(/^Start/); await it.press('ano'); await it.press('Next'); await it.press('Stop');
-  hub.files.set('courses/c/course.json', JSON.stringify({ format: 1, id: 'c', title: 'My course', language: 'cs', lessons: ['l0', 'l1', 'l2', 'l3', 'l4'].map(id => ({ id, file: `${id}/lesson.json` })) }));
+  hub.files.set('courses/c/course.json', JSON.stringify({ format: 1, id: 'c', title: 'My course', language: 'cs', lessons: ['l0', 'l1', 'l2', 'l3', 'l4', 'l5'].map(id => ({ id, file: `${id}/lesson.json` })) }));
   hub.files.set('courses/c/l0/lesson.json', make('l0', 'Earlier', [item('1', 'Nula')]));
   hub.files.set('courses/c/l1/lesson.json', make('l1', 'First', [item('0', 'New one'), item('1', 'Jedna, corrected'), item('2', 'Dva')]));
   hub.files.set('courses/c/l2/lesson.json', '{ broken');
-  hub.files.set('courses/c/l3/lesson.json', make('l3', 'Future', [item('1', 'Tři')], { format: 2 }));  // and l4 isn't there at all
+  hub.files.set('courses/c/l3/lesson.json', make('l3', 'Future', [item('1', 'Tři')], { format: 2 }));
+  hub.files.set('courses/c/l5/lesson.json', make('l5', 'Mistake', [{ id: '1', q: 'Without an answer' }]));  // and l4 isn't there at all
   await it.press('Settings'); await it.press('Sync now'); await it.page.getByText(/Last sync/).waitFor(); await it.press('Back');
   await sees(it.page, '.lesson h3', /First.*1\/3/); await sees(it.page, '.lesson h3', /Earlier.*0\/1/);
-  await sees(it.page, '[role=status]', /l2/); await sees(it.page, '[role=status]', /l3/);
+  await sees(it.page, '[role=status]', /l2/); await sees(it.page, '[role=status]', /l3/); await sees(it.page, '[role=status]', /l5/);
   assert.equal(await it.page.locator('.lesson').count(), 2);
   await it.press(/^Continue/); await sees(it.page, '.sentence', 'New one'); await it.press('Stop');
   await it.page.locator('summary', { hasText: 'Earlier' }).click(); await it.press('Mix this lesson'); await sees(it.page, '.sentence', 'Nula');
@@ -251,16 +252,19 @@ test('coming back on another day shows what is due', async t => {
   await sees(it.page, '.start', /2 questions to see again/);
 });
 
-test('an answer that the database doesn’t take is kept, and saved with the next one', async t => {
+test('an answer that the database doesn’t take is kept, also when you close the app', async t => {
   const hub = github(repository()), it = await phone(t, hub);
   await connect(it); await it.press(/^Start/);
-  await it.page.evaluate(() => { const real = IDBDatabase.prototype.transaction; IDBDatabase.prototype.transaction = () => { throw new DOMException('gone', 'InvalidStateError'); }; window.repair = () => { IDBDatabase.prototype.transaction = real; }; });
+  await it.page.evaluate(() => { IDBDatabase.prototype.transaction = () => { throw new DOMException('gone', 'InvalidStateError'); }; });
   await it.press('ano'); await it.press('Next');
   await sees(it.page, '[role=status]', /aren’t saved yet/); await sees(it.page, '.sentence', 'Dva');
-  await it.page.evaluate(() => window.repair());
-  await it.press('ne'); await it.press('Next'); await it.press('Done');
-  await sees(it.page, '.lesson h3', /2\/2/);
-  await it.page.reload(); await sees(it.page, '.lesson h3', /2\/2/);
+  await it.page.reload();  // closed before the next answer
+  await sees(it.page, '.lesson h3', /1\/2/);
+  await until('the answer on GitHub', () => answersIn(hub).length === 1);
+  await until('nothing left aside', () => it.page.evaluate(() => localStorage.getItem('ferlessons-unsaved') === '[]'));
+  await it.page.reload(); await sees(it.page, '.lesson h3', /1\/2/);
+  await it.press('Settings'); await it.press('Sync now'); await it.page.getByText(/Last sync/).waitFor();
+  assert.equal(answersIn(hub).length, 1);
 });
 
 test('two tabs on one device lose nothing', async t => {

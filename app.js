@@ -17,7 +17,7 @@ async function refresh() {
   try {
     const courses = await store.courses(problems), states = statesOf(await store.allAnswers(problems));
     Object.assign(state, { courses, states, unsent: await store.unsent(sync.mine) });
-  } catch { problems.push('Can’t read what is stored on this device. Close the app and open it again.'); }
+  } catch { problems.push('Can’t read what is stored on this device. Close the app and open it again. Your answers are kept.'); }
   state.problems = problems;
 }
 
@@ -50,9 +50,10 @@ sync.watch(() => { if (current === 'settings') draw(); }, news);
 
 // Goes over to a new version, but never in the middle of something.
 function update() { if (newVersion && current === 'home' && store.allSaved()) location.reload(); }
-const worker = navigator.serviceWorker, hadOne = Boolean(worker?.controller);
+const worker = navigator.serviceWorker;
+let installed = Boolean(worker?.controller);  // the first one that comes is not a new version
 worker?.register('sw.js').catch(() => {});
-worker?.addEventListener('controllerchange', () => { if (hadOne) { newVersion = true; update(); } });
+worker?.addEventListener('controllerchange', () => { if (installed) { newVersion = true; update(); } installed = true; });
 
 go('home').finally(() => sync.sync());
 // A Home Screen app is rarely started and mostly comes back, perhaps on another day.

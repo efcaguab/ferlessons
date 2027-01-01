@@ -18,7 +18,7 @@ export function startPractice(screen, state, go, questions) {
   const mine = ++round, queue = [...questions], missed = new Set(), total = queue.length;
   let shown = null;  // the exercise that is on the screen
   const context = el('div', { id: 'context' }), body = el('div', { id: 'question' }), foot = el('footer');
-  const notice = el('p', { class: 'soft', role: 'status', hidden: true }, 'Your last answers aren’t saved yet. Keep the app open. It tries again with the next answer.');
+  const notice = el('p', { class: 'soft', role: 'status', hidden: true }, 'Your last answers aren’t saved yet. They are kept aside, and the app tries again with the next one.');
   screen.replaceChildren(el('header', {}, el('button', { class: 'round', 'aria-label': 'Stop', onclick: () => go('home') }, icon('close'))), notice, context, body, foot);
   next();
 

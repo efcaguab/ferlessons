@@ -67,7 +67,7 @@ A new lesson is content only, and needs no change in the app:
 2. Add it to `lessons` in `course.json`, in its place in the book. The app shows the lessons in this order.
 3. Run the check, and push.
 
-Lessons can come in any order, also an earlier one later on. The app stays in the lesson of the last question that was new to you, and goes to another one when you open it or when the first one is done. Another book or language is another folder in `courses/`, with its own `course.json`. A lesson with a mistake in its file is left out, and the first screen says so, while the others go on working.
+Lessons can come in any order, also an earlier one later on. The app stays in the lesson of the last question that was new to you, and goes to another one when you open it or when the first one is done. Another book or language is another folder in `courses/`, with its own `course.json`. A lesson with a mistake that the check would find is left out, and the first screen says so, while the others go on working.
 
 Correcting a lesson keeps its answers, as long as the ids stay. New questions in it show up as new, and answers to questions that are gone are ignored.
 

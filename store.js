@@ -1,6 +1,6 @@
 // Keeps everything on the device, in the browser's database (IndexedDB): the answers given here, and a copy of the files
 // in the private repository (lessons, pictures, sound, and the answers from other devices).
-import { FORMAT, problemsInCourse, questionsIn, readAnswers, together } from './format.js';
+import { KINDS, problemsIn, problemsInCourse, questionsIn, readAnswers, together } from './format.js';
 
 const DEVICE = 'ferlessons-device';
 export const device = localStorage.getItem(DEVICE) ?? crypto.getRandomValues(new Uint32Array(1))[0].toString(16).padStart(8, '0');
@@ -25,7 +25,7 @@ async function run(names, mode, action, again = true) {
     return await new Promise((done, failed) => {
       const t = db.transaction(names, mode), request = action(...[names].flat().map(n => t.objectStore(n)));
       t.oncomplete = () => done(request?.result);
-      t.onerror = t.onabort = () => failed(t.error ?? new Error('The database stopped.'));
+      t.onerror = t.onabort = e => failed(t.error ?? e.target.error ?? new Error('The database stopped.'));
     });
   } catch (e) {
     if (opening === mine) { opening = null; mine.then(db => db.close(), () => {}); }
@@ -36,14 +36,23 @@ async function run(names, mode, action, again = true) {
 
 // ---- Answers
 const idOf = a => `${a.t} ${a.q}`;
-const unsaved = new Map();  // answers that the database didn't take yet. They go along with the next one
+// Answers that the database didn't take yet. They go along with the next one, and with the next sync. Until then they are
+// also in localStorage, so that closing the app doesn't lose them.
+const UNSAVED = 'ferlessons-unsaved';
+const unsaved = new Map(JSON.parse(localStorage.getItem(UNSAVED) ?? '[]').map(a => [idOf(a), a]));
+let aside = unsaved.size > 0;  // whether localStorage has any
 export const allSaved = () => !unsaved.size;
 export const myAnswers = async () => together([...unsaved.values()], await run('answers', 'readonly', s => s.getAll()));
 export async function saveAnswers(list) {
   for (const a of list) unsaved.set(idOf(a), a);
   const now = [...unsaved.values()];
-  await run('answers', 'readwrite', s => { for (const a of now) s.put(a); });
-  for (const a of now) if (unsaved.get(idOf(a)) === a) unsaved.delete(idOf(a));
+  try {
+    await run('answers', 'readwrite', s => { for (const a of now) s.put(a); });
+    for (const a of now) if (unsaved.get(idOf(a)) === a) unsaved.delete(idOf(a));
+  } catch (e) { aside = true; throw e; } finally {
+    if (aside) localStorage.setItem(UNSAVED, JSON.stringify([...unsaved.values()]));
+    aside = unsaved.size > 0 && aside;
+  }
 }
 // Adds only the answers that aren't here yet, and leaves the others as they are.
 export const addAnswers = list => run('answers', 'readwrite', s => {
@@ -54,8 +63,9 @@ export const addAnswers = list => run('answers', 'readwrite', s => {
 export async function allAnswers(problems = []) {
   const lists = [await myAnswers()];
   for (const { path } of await files()) if (path.startsWith('progress/')) {
+    const text = !parsed.has(path) && await textOf(path);
     try {
-      if (!parsed.has(path)) parsed.set(path, readAnswers(await textOf(path)));
+      if (!parsed.has(path)) parsed.set(path, readAnswers(text));
       lists.push(parsed.get(path));
     } catch { problems.push(`Can’t read the answers in ${path}.`); }
   }
@@ -76,7 +86,8 @@ let known = null;  // path → sha, so that not every look needs the database
 // With `again` it looks in the database, because another tab can have changed the files.
 export async function files(again) {
   if (!known || again) {
-    const [paths, shas] = await Promise.all([run('shas', 'readonly', s => s.getAllKeys()), run('shas', 'readonly', s => s.getAll())]);
+    let keys;
+    const shas = await run('shas', 'readonly', s => { keys = s.getAllKeys(); return s.getAll(); }), paths = keys.result;
     const before = known ?? new Map();
     known = new Map(paths.map((path, i) => [path, shas[i]]));
     for (const [path, sha] of before) if (known.get(path) !== sha) forget(path);
@@ -117,25 +128,27 @@ const OWN = 'own/lesson.json';
 // A lesson that isn't here yet is left out. One that can't be read is left out too, and named in `problems`.
 export async function courses(problems = []) {
   const found = (await files()).map(f => f.path).filter(p => /^courses\/[^/]+\/course\.json$/.test(p)).sort();
-  if (!found.length) return [await load('sample/course.json', async path => (await fetch(path)).text(), [], problems)];
+  if (!found.length) return [await load('sample/course.json', async path => (await fetch(path)).text(), [], problems)].filter(Boolean);
   // Your own questions are a lesson like the others. Their file isn't in the list, so that new lessons never touch it.
   return (await Promise.all(found.map(path => load(path, textOf, [{ file: OWN }], problems)))).filter(Boolean);
 }
 
 async function load(path, read, more, problems) {
-  let course;
+  let course = await read(path);
   try {
-    course = JSON.parse(await read(path));
+    course = JSON.parse(course);
     if (problemsInCourse(course).length) throw new Error();
   } catch { problems.push(`Can’t read ${path}. It has a mistake, or needs a newer version of the app.`); return; }
   const folder = path.replace(/[^/]+$/, ''), lessons = [];
   for (const { file } of [...course.lessons, ...more]) {
+    const text = !parsed.has(folder + file) && await read(folder + file);
     try {
       if (!parsed.has(folder + file)) {
-        const text = await read(folder + file);
         if (!text) continue;
         const lesson = { ...JSON.parse(text), language: course.language, folder: (folder + file).replace(/[^/]+$/, '') };
-        if (lesson.format !== FORMAT) throw new Error();
+        // Exercises of a kind from a newer version are left out, and don't count as a mistake.
+        const known = { ...lesson, sections: lesson.sections.map(s => ({ ...s, exercises: s.exercises.filter(e => KINDS.includes(e.kind)) })) };
+        if (problemsIn(known).length) throw new Error();
         parsed.set(folder + file, { ...lesson, questions: questionsIn(course, lesson) });
       }
       lessons.push(parsed.get(folder + file));

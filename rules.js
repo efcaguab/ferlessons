@@ -34,7 +34,8 @@ export const dayOf = time => { const d = new Date(time); return Math.round(Date.
 // From all answers to one question, oldest first, to { level, due, first }. `due` is the number of a day, `first` the time of
 // the first answer.
 // Only the first answer of a day moves the level: getting it right a minute after a miss proves little.
-// Practising before the question is due doesn't move it up either, but a miss then does count.
+// Practising before the question is due doesn't move it up either, but a miss then does count, when it is the first answer
+// of that day or isn't put right.
 export function stateOf(answers) {
   let level = null, due = null, last = null;
   for (const { t, r } of answers) {

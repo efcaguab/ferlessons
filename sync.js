@@ -7,6 +7,7 @@ import { readAnswers, typeOf, writeAnswers } from './format.js';
 const KEY = 'ferlessons-sync';
 let settings = JSON.parse(localStorage.getItem(KEY) || 'null');  // { repo, token }
 let running = null, timer, longest;
+let failures = 0;  // in a row
 let pending = false;  // whether there are answers that no sync has looked at yet
 
 export const status = { on: Boolean(settings), repo: settings?.repo ?? '', busy: false, problem: '', passing: false, left: 0, last: Number(localStorage.getItem(KEY + '-last')) || 0 };
@@ -89,6 +90,7 @@ async function sendAnswers(head) {
   pending = false;
   clearTimeout(longest);
   longest = null;
+  await store.saveAnswers([]).catch(() => {});  // what the database didn't take before
   const answers = store.forRepository(await store.myAnswers()), text = writeAnswers(store.device, answers);
   // The copy here is the file as it is in the repository.
   const sha = (await store.files()).find(f => f.path === mine)?.sha;
@@ -96,7 +98,7 @@ async function sendAnswers(head) {
     const reply = await call(`contents/${mine}`, { method: 'PUT', body: JSON.stringify({ message: 'Save answers', content: toBase64(text), ...(sha && { sha }) }) });
     await store.saveFile(mine, reply.content.sha, new Blob([text], { type: typeOf(mine) }));
     // Nothing else changed in the meantime, so there is nothing to get next time.
-    if (head && reply.commit.parents[0]?.sha === head) localStorage.setItem(KEY + '-head', reply.commit.sha);
+    if (head && reply.commit?.parents?.[0]?.sha === head) localStorage.setItem(KEY + '-head', reply.commit.sha);
   }
 }
 
@@ -104,14 +106,17 @@ export function sync() {
   if (!settings) return Promise.resolve();
   if (running) return running;
   clearTimeout(timer);
+  clearTimeout(longest);
+  longest = null;
   tell({ busy: true });
   running = once().then(
-    () => { localStorage.setItem(KEY + '-last', status.last = Date.now()); Object.assign(status, { problem: '', passing: false }); },
+    () => { failures = 0; localStorage.setItem(KEY + '-last', status.last = Date.now()); Object.assign(status, { problem: '', passing: false }); },
     e => {
       pending = true;
       localStorage.removeItem(KEY + '-head');  // look at everything again
       status.passing = ['offline', 'wait', 409].includes(e.code);
-      if (e.code === 'wait' || e.code === 409) timer = setTimeout(sync, 5 * 60000);
+      // The first time soon, because it may be a hiccup.
+      if (status.passing) timer = setTimeout(() => { if (document.visibilityState === 'visible') sync(); }, e.code === 'offline' && !failures++ ? 30000 : 5 * 60000);
       status.problem = REASONS[e.code] ?? `Sync failed${e.code ? ` (GitHub error ${e.code})` : `: ${e.message}`}.`;
     },
   ).then(() => { running = null; tell({ busy: false, left: 0 }); onNews(); });
