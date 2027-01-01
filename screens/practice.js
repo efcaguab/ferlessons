@@ -7,6 +7,7 @@ import * as store from '../store.js';
 import { soon } from '../sync.js';
 import * as voice from '../voice.js';
 import { el, icon, plural } from './dom.js';
+import { celebrate, countAnswers, goalLine } from './goal.js';
 import { askTogether } from './together.js';
 
 const MARIMBA = 450;  // the voice waits this long after a right answer, in milliseconds, so that the two don't mix
@@ -40,9 +41,9 @@ export function startPractice(screen, state, go, questions, { review = false } =
   const scored = new Set(), skipped = new Set();
   const inSet = q => !review && !q.section.test && isSet(q.exercise);  // a review mixes exercises, so there it is always one at a time
   let shown = null;  // the exercise that is on the screen
-  const context = el('div', { id: 'context' }), body = el('div', { id: 'question' }), foot = el('footer');
+  const goal = goalLine(state), context = el('div', { id: 'context' }), body = el('div', { id: 'question' }), foot = el('footer');
   const notice = el('p', { class: 'soft', role: 'status', hidden: true }, 'Your last answers aren’t saved yet. They are kept aside, and the app tries again with the next one.');
-  screen.replaceChildren(el('header', {}, el('button', { class: 'round', 'aria-label': 'Stop', onclick: async () => { body.inert = true; await settle?.(); if (mine === round) go('home'); } }, icon('close'))), notice, context, body, foot);
+  screen.replaceChildren(el('header', {}, el('button', { class: 'round', 'aria-label': 'Stop', onclick: async () => { body.inert = true; await settle?.(); if (mine === round) go('home'); } }, icon('close')), goal), notice, context, body, foot);
   // The second tap of a double tap would land on what has just come in the same place: “Count as right” instead of “Check”,
   // or “Skip these” instead of “Next”. The same choice can go in two gaps, so there
   // a quick second tap counts. A key press has no place, and its `detail` is 0.
@@ -61,6 +62,8 @@ export function startPractice(screen, state, go, questions, { review = false } =
     foot.replaceChildren();
     voice.prepare();
     if (test && queue[0]?.section !== test) return showResults();
+    // Not in the middle of a test, and without the tune over a recording that plays on.
+    if (!test) celebrate(state, { stop: () => go('home'), quiet: player && !player.paused && queue[0]?.exercise === shown });
     if (!queue.length) return finish();
     const question = queue[0];
     if (question.exercise !== shown) showContext(question); else foldContext();
@@ -105,6 +108,8 @@ export function startPractice(screen, state, go, questions, { review = false } =
   async function save(...answers) {
     const saving = store.saveAnswers(answers);
     soon();  // before the wait, so that a sync when you leave the app takes these along
+    countAnswers(state, answers);
+    goal.update();
     try { await saving; notice.hidden = true; } catch { notice.hidden = false; }
   }
 

@@ -12,16 +12,17 @@ Plain JavaScript, no framework, no build step.
 | `format.js` | The format of lessons and saved answers, and a check for mistakes. [FORMAT.md](FORMAT.md) explains it. |
 | `store.js` | Keeps the answers and a copy of the lessons in the browser's database (IndexedDB). |
 | `sync.js` | Gets lessons from the private repository, and saves answers there. |
-| `sound.js` | Makes the short sound for a right answer. |
+| `sound.js` | Makes the short sound for a right answer, and the one for the goal of the day. |
 | `voice.js` | Says the answer after you have answered, when the question has a recording of it. |
 | `app.js` | Starts the app, and switches between the screens. |
-| `screens/` | One file for each screen, and `dom.js` with what they share. `practice.js` has the four kinds of questions, and `together.js` shows several on one screen. |
+| `screens/` | One file for each screen, and `dom.js` with what they share. `goal.js` shows the goal for the day. `practice.js` has the four kinds of questions, and `together.js` shows several on one screen. |
 | `sw.js` | Keeps a copy of the app's files on the device, so it opens offline. |
 | `tools/check.js` | Checks lessons for mistakes before they go to the private repository. |
 
 ## The rules
 
 - There are no rounds: questions go on until you stop. Every answer is saved at once, so you can stop anywhere. Tests are a little different, see below.
+- The goal for a day is 20 different questions (`GOAL` in `rules.js`), right or wrong, and speaking counts too. It is worked out from the answers, so after a sync it is the same on every device in the same time zone. The device where you meet it says so once: before the next question, after a test, or on the first screen when you had stopped or closed the app. Then you can go on for as long as you like. The first screen shows the week. There is no streak to lose, and a day without practice isn't marked.
 - “Continue” follows the book, from the first question without an answer. An exercise that you choose yourself goes on into the next ones. “Continue” stays in the lesson of the last question that was new to you, until it is done. To change, open another lesson. A review doesn't change it.
 - A question that you miss comes back after four others, until you get it right.
 - Questions come one at a time, and after the first one the instructions of the exercise fold to one line. An exercise with at least four short questions (`isSet` in `rules.js`) has them all on one screen instead. There the misses come back together, right after the others, and what you skip stays without an answer. A test and a review are always one at a time.
@@ -37,7 +38,7 @@ The app stores your answers, and works out everything else from them when it ope
 
 ## The sound and the colours
 
-A right answer is green and plays two short notes, like a marimba. A miss is red, without notes. “Check the accents” has no colour and no sound, because it is neither. Speaking and writing exercises have none either. The notes stay silent while a recording of the lesson plays. The app makes them itself, so there is no audio file. To change them, edit the numbers at the top of `sound.js`. On an iPhone, silent mode should mute them, but not the recordings. Once you have played a recording, it may no longer mute the notes either, because an iPhone has one setting for all sound of the app.
+A right answer is green and plays two short notes, like a marimba. A miss is red, without notes. “Check the accents” has no colour and no sound, because it is neither. Speaking and writing exercises have none either. The notes stay silent while a recording of the lesson plays. When you meet the goal for the day, four notes play, but not over a recording. The app makes them itself, so there is no audio file. To change them, edit the numbers at the top of `sound.js`. On an iPhone, silent mode should mute them, but not the recordings. Once you have played a recording, it may no longer mute the notes either, because an iPhone has one setting for all sound of the app.
 
 A question can have a recording that says the answer (`voice` in [FORMAT.md](FORMAT.md)). It plays after you answer, never before, because it would give the answer away. After a right answer it waits for the two notes. It stays silent in a test until the results, and while a recording of the lesson plays, and “Hear it” plays it again. Silent mode may not mute it.
 

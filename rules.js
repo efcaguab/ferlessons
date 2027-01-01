@@ -60,6 +60,21 @@ export function statesOf(answers) {
   return new Map([...byQuestion].map(([q, list]) => [q, stateOf(list.sort((a, b) => a.t - b.t))]));
 }
 
+// ---- The goal for a day
+
+// So many different questions, right or wrong: a miss is practice too, and one that comes back counts once. Speaking counts
+// as well. It is worked out from the answers, so it is the same on every device after a sync (in the same time zone).
+export const GOAL = 20;
+// The number of a day → the questions with an answer on it.
+export function daysOf(answers) {
+  const days = new Map();
+  for (const { q, t } of answers) { const day = dayOf(t); if (!days.has(day)) days.set(day, new Set()); days.get(day).add(q); }
+  return days;
+}
+export const doneOn = (days, day) => days.get(day)?.size ?? 0;
+// The days of the week around a day, from Monday. Day 4 was a Monday.
+export const weekOf = day => { const monday = day - (day + 3) % 7; return [0, 1, 2, 3, 4, 5, 6].map(i => monday + i); };
+
 // ---- Which questions are next
 
 export const unanswered = (questions, states) => questions.filter(q => !states.has(q.key));

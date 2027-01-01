@@ -1,6 +1,8 @@
 // The short sound for a right answer, the same as in Fercards: two rising notes, like a marimba. The browser makes it
 // from sine waves, so there is no audio file, and it works offline.
 const NOTES = [[784, 0], [1175, 0.085]];  // pitch in Hz (G5, then D6), and when it starts, in seconds
+// For the goal of the day: the same wood, four notes up.
+const GOAL_NOTES = [[784, 0], [988, 0.11], [1175, 0.22], [1568, 0.36]];
 // Every note is three waves: a multiple of its pitch, how loud, and the seconds to fade out.
 // The two high ones that fade at once are what makes it sound like wood.
 const WAVES = [[1, 0.34, 0.26], [3.93, 0.095, 0.07], [9.2, 0.027, 0.03]];
@@ -32,11 +34,13 @@ window.addEventListener('click', () => { try { ready(); } catch {} }, true);
 
 // Can be called from anywhere, such as after a question or at the end of a test. Never throws: without the sound, the
 // answer still counts.
-export function playRight() {
+export const playRight = () => play(NOTES);
+export const playGoal = () => play(GOAL_NOTES);
+function play(notes) {
   try {
     ready();
     if (!audio) return;
-    for (const [pitch, start] of NOTES) for (const [multiple, loud, fade] of WAVES) {
+    for (const [pitch, start] of notes) for (const [multiple, loud, fade] of WAVES) {
       const wave = audio.createOscillator(), volume = audio.createGain(), at = audio.currentTime + start;
       wave.frequency.value = pitch * multiple;
       volume.gain.setValueAtTime(0, at);
