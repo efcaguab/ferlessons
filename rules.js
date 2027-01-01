@@ -92,14 +92,40 @@ export const COMES_BACK = 4;
 
 // ---- Choices
 
-// A phone has little room. With one gap and a long list, show the right choice and a few others, in the order of the book.
-export const MOST_CHOICES = 6;
+// With one gap, show the whole list of the book when it fits on a phone below the question: in at most MOST_ROWS rows.
+// A longer list is cut to MOST_CHOICES: what is right, and the wrong choices that look most like it, in the order of the book.
+export const MOST_CHOICES = 6, MOST_ROWS = 7;
 export function choicesFor(question, random = Math.random) {
   const { options, a } = question;
-  if (a.length > 1 || options.length <= MOST_CHOICES) return options;
-  const right = [a[0]].flat(), others = options.filter(o => !right.includes(o));
-  while (others.length + right.length > MOST_CHOICES) others.splice(Math.floor(random() * others.length), 1);
+  if (a.length > 1 || options.length <= MOST_CHOICES || rowsOf(options) <= MOST_ROWS) return options;
+  const right = [a[0]].flat();
+  const likeness = o => Math.max(...right.map(r => alike(o, r)));
+  // At least three, also when much is right. Shuffled first, so that chance decides between choices that are equally alike.
+  const others = shuffled(options.filter(o => !right.includes(o)), random).sort((x, y) => likeness(y) - likeness(x)).slice(0, Math.max(3, MOST_CHOICES - right.length));
   return options.filter(o => right.includes(o) || others.includes(o));
+}
+
+// About how many rows the choices take next to each other on an iPhone (358 points wide, in the font of the app).
+// The same sizes as .choices.short in style.css.
+const ROW = 358, LETTER = 8, AROUND = 34, NARROWEST = 64, BETWEEN = 8;
+export function rowsOf(options) {
+  let rows = 1, used = 0;
+  for (const o of options) {
+    const width = Math.max(NARROWEST, o.length * LETTER + AROUND);
+    if (used && used + width > ROW) { rows++; used = 0; }
+    if (width > ROW) rows += Math.ceil(width / ROW) - 1;
+    used += width + BETWEEN;
+  }
+  return rows;
+}
+
+// How much two texts look alike, from 0 to 1: the part of their pairs of letters that they share. Spaces count as letters, so
+// the same beginning or ending of a word counts too, and with it the same case or gender.
+export function alike(x, y) {
+  const pairs = text => { const t = ` ${bare(text)} `; return [...t].slice(1).map((c, i) => t[i] + c); };
+  const one = pairs(x), two = pairs(y), all = one.length + two.length;
+  const shared = one.filter(p => { const i = two.indexOf(p); if (i >= 0) two.splice(i, 1); return i >= 0; }).length;
+  return 2 * shared / all;
 }
 
 export function shuffled(list, random = Math.random) {
