@@ -2,8 +2,7 @@
 // only values in and values out. Start reading here.
 
 // An answer is { q: key of the question, t: time in ms, r: result, a: what was typed or chosen, if it was not right }.
-// The results: 'right', 'accents' (right apart from the accents), 'wrong', and 'paper' (done in the book, not in the app).
-export const BITE = 10;  // questions in one go
+// The results: 'right', 'accents' (right apart from the accents) and 'wrong'.
 
 // ---- Checking
 
@@ -27,7 +26,7 @@ export function grade(given, answers) {
 
 // Days to wait at each level. A right answer goes one level up, and a miss goes back to the first.
 export const WAITS = [1, 3, 7, 21, 60];
-const FIRST_TIME_RIGHT = 2, PAPER = 1;  // levels to start at
+const FIRST_TIME_RIGHT = 2;  // the level to start at
 
 // The number of the day on this device's calendar.
 export const dayOf = time => { const d = new Date(time); return Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5); };
@@ -42,7 +41,7 @@ export function stateOf(answers) {
     last = { t, r };
     if (again && level !== null) continue;
     if (r === 'wrong' || r === 'accents') level = 0;
-    else if (level === null) level = r === 'paper' ? PAPER : FIRST_TIME_RIGHT;
+    else if (level === null) level = FIRST_TIME_RIGHT;
     else if (day >= due) level = Math.min(level + 1, WAITS.length - 1);
     else continue;
     due = day + WAITS[level];
@@ -68,8 +67,24 @@ export const dueOn = (questions, states, day) => questions.filter(q => states.ge
 // An exercise that you choose yourself: what is left of it, or else the questions that you know least well.
 export function fromExercise(questions, states) {
   const left = unanswered(questions, states);
-  return (left.length ? left : [...questions].sort((a, b) => states.get(a.key).level - states.get(b.key).level || states.get(a.key).due - states.get(b.key).due)).slice(0, BITE);
+  return (left.length ? left : [...questions].sort((a, b) => states.get(a.key).level - states.get(b.key).level || states.get(a.key).due - states.get(b.key).due));
 }
+
+// A mix: random questions, where the next one looks as different as possible. Questions that look alike go into one pile
+// (same kind, and the same parts: picture, sound, one gap or more), and the mix takes one from each pile in turn.
+export function mixed(questions, random = Math.random) {
+  const piles = new Map();
+  for (const q of shuffled(questions, random)) {
+    const look = [q.exercise.kind, Boolean(q.image), Boolean(q.exercise.audio), q.a?.length > 1].join();
+    piles.set(look, [...(piles.get(look) ?? []), q]);
+  }
+  const mix = [];
+  for (let left = shuffled([...piles.values()], random); left.length; left = left.filter(p => p.length)) for (const pile of left) mix.push(pile.pop());
+  return mix;
+}
+
+// In one go, a missed question comes back after this many others.
+export const COMES_BACK = 4;
 
 // ---- Choices
 

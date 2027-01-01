@@ -63,13 +63,15 @@ export async function urlOf(path) {
 }
 
 // ---- Courses
+const OWN = 'own/lesson.json';
 // The courses on the device: [{ id, title, language, lessons: [{ id, title, folder, sections, questions }] }].
 // Without any, the sample that comes with the app.
 export async function courses() {
   const found = (await files()).map(f => f.path).filter(p => /^courses\/[^/]+\/course\.json$/.test(p)).sort();
-  const load = async (path, read) => {
+  const load = async (path, read, more = []) => {
     const folder = path.replace(/[^/]+$/, ''), course = JSON.parse(await read(path)), lessons = [];
-    for (const { file } of course.lessons) {
+    // Your own questions are a lesson like the others. Their file isn't in the list, so that new lessons never touch it.
+    for (const { file } of [...course.lessons, ...more]) {
       const text = await read(folder + file);
       if (!text) continue;  // not here yet
       const lesson = { ...JSON.parse(text), language: course.language, folder: (folder + file).replace(/[^/]+$/, '') };
@@ -78,5 +80,5 @@ export async function courses() {
     return { ...course, lessons };
   };
   if (!found.length) return [await load('sample/course.json', async path => (await fetch(path)).text())];
-  return Promise.all(found.map(path => load(path, textOf)));
+  return Promise.all(found.map(path => load(path, textOf, [{ file: OWN }])));
 }

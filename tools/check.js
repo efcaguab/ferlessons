@@ -7,7 +7,8 @@ const root = join(process.argv[2] ?? '.', 'courses'), read = path => JSON.parse(
 let problems = 0;
 for (const name of readdirSync(root)) {
   const course = read(join(root, name, 'course.json'));
-  for (const { file } of course.lessons) {
+  const own = 'own/lesson.json';
+  for (const { file } of [...course.lessons, ...(existsSync(join(root, name, own)) ? [{ file: own }] : [])]) {
     const path = join(root, name, file), lesson = read(path), found = problemsIn(lesson, f => existsSync(join(dirname(path), f)));
     for (const p of found) console.log(`${path}: ${p}`);
     problems += found.length;

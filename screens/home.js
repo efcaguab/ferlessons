@@ -1,5 +1,5 @@
-// The first screen: go on where you were, practise what has come back, or choose an exercise.
-import { BITE, dayOf, dueOn, fromExercise, unanswered } from '../rules.js';
+// The first screen: a random mix, go on where you were, practise what has come back, or choose an exercise.
+import { dayOf, dueOn, fromExercise, mixed, unanswered } from '../rules.js';
 import { el, icon, plural } from './dom.js';
 
 const open = new Map();  // section → whether it is unfolded, for as long as the app is open
@@ -9,9 +9,11 @@ export function showHome(screen, { courses, states }, go) {
   const fresh = unanswered(all, states), due = dueOn(all, states, dayOf(Date.now())), next = fresh[0];
 
   const start = [];
-  if (next) start.push(el('button', { class: 'main big', onclick: () => go('practice', fresh.slice(0, BITE)) },
+  if (next) start.push(el('button', { class: 'main big', onclick: () => go('practice', mixed(fresh)) },
+    el('b', {}, 'Mix'), el('span', {}, 'New questions of all kinds, in random order')));
+  if (next) start.push(el('button', { class: 'big', onclick: () => go('practice', fresh) },
     el('b', {}, fresh.length < all.length ? 'Continue' : 'Start'), el('span', {}, `${next.lesson.title} · ${next.section.title}`)));
-  if (due.length) start.push(el('button', { class: 'big', onclick: () => go('practice', due.slice(0, BITE)) },
+  if (due.length) start.push(el('button', { class: 'big', onclick: () => go('practice', due) },
     el('b', {}, 'Review'), el('span', {}, `${plural(due.length, 'question')} to see again`)));
   if (!start.length) start.push(el('p', { class: 'soft' }, 'All done for today. Questions come back in the next days.'));
 

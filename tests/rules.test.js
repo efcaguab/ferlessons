@@ -1,7 +1,7 @@
 // The rules without a browser: checking, when a question comes back, and the format.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { choicesFor, dayOf, dueOn, grade, stateOf, unanswered } from '../rules.js';
+import { choicesFor, dayOf, dueOn, grade, mixed, stateOf, unanswered } from '../rules.js';
 import { problemsIn, readAnswers, together, writeAnswers } from '../format.js';
 
 const at = (day, hour = 12) => new Date(2027, 0, day, hour).getTime();
@@ -23,7 +23,6 @@ test('a question comes back later each time you know it, and soon after a miss',
   assert.equal(after([1, 'right'], [8, 'right']), 21);
   assert.equal(after([1, 'right'], [8, 'right'], [29, 'right']), 60);
   assert.equal(after([1, 'accents']), 1);
-  assert.equal(after([1, 'paper']), 3);
   assert.equal(after([1, 'wrong', 9], [1, 'right', 10]), 1, 'put right the same day');
   assert.equal(after([1, 'wrong', 9], [1, 'right', 10], [2, 'right']), 3);
   assert.equal(after([1, 'right'], [8, 'wrong', 9], [8, 'right', 10]), 1);
@@ -40,6 +39,14 @@ test('new questions keep the order of the book, and the longest overdue come fir
   assert.deepEqual(unanswered(questions, states).map(q => q.key), ['b']);
   assert.deepEqual(dueOn(questions, states, 9).map(q => q.key), ['c', 'a']);
   assert.deepEqual(dueOn(questions, states, 8).map(q => q.key), ['c']);
+});
+
+test('a mix has every question once, and starts with one of each look', () => {
+  const some = (kind, n, more = {}) => Array.from({ length: n }, (_, i) => ({ key: `${kind}${JSON.stringify(more)}${i}`, a: ['x'], exercise: { kind }, ...more }));
+  const all = [...some('pick', 30), ...some('pick', 5, { image: 'i' }), ...some('type', 9), ...some('order', 1), ...some('self', 4)];
+  const mix = mixed(all);
+  assert.deepEqual(mix.map(q => q.key).sort(), all.map(q => q.key).sort());
+  assert.equal(new Set(mix.slice(0, 5).map(q => q.exercise.kind + q.image)).size, 5);
 });
 
 test('a long list of choices is cut, and always has the right one', () => {

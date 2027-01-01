@@ -1,12 +1,11 @@
-// Up to ten questions, one on the screen at a time. Every answer is saved at once, so you can stop anywhere. A question
-// that you miss comes back at the end, until you get it right.
-import { BITE, choicesFor, grade, shuffled, unanswered } from '../rules.js';
+// One question on the screen at a time, for as long as you like. Every answer is saved at once, so you can stop anywhere.
+// A question that you miss comes back a few questions later, until you get it right.
+import { choicesFor, COMES_BACK, grade, shuffled } from '../rules.js';
 import * as store from '../store.js';
 import { soon } from '../sync.js';
-import { el, icon, plural } from './dom.js';
+import { el, icon } from './dom.js';
 
-const ACCENTS = { cs: 'áčďéěíňóřšťúůýž' };
-const NO_KEY = 'The book has no key for this one. Claude wrote the answer.';
+const NO_KEY = 'There is no key for this one. Claude wrote the answer.';
 const VERDICTS = { right: 'Right', accents: 'Check the accents', wrong: 'Not yet' };
 
 let round = 0;  // another number for each start, so that a slow picture can't end up in a later question
@@ -14,18 +13,15 @@ let player;
 
 export function leavePractice() { round++; player?.pause(); player = null; }
 
-// `questions` is what to practise. `chosen` is the key of an exercise that you chose yourself: then it goes on with that one.
-export function startPractice(screen, state, go, questions, chosen) {
+// `questions` is what to practise, in this order.
+export function startPractice(screen, state, go, questions) {
   const mine = ++round, queue = [...questions], missed = new Set(), total = queue.length;
-  let done = 0, shown = null;  // shown: the exercise that is on the screen
-  const everything = () => state.courses.flatMap(c => c.lessons.flatMap(l => l.questions));
-  const bar = el('progress', { max: total, value: 0, 'aria-label': 'Progress' });
+  let shown = null;  // the exercise that is on the screen
   const context = el('div', { id: 'context' }), body = el('div', { id: 'question' }), foot = el('footer');
-  screen.replaceChildren(el('header', {}, el('button', { class: 'round', 'aria-label': 'Stop', onclick: () => go('home') }, icon('close')), bar), context, body, foot);
+  screen.replaceChildren(el('header', {}, el('button', { class: 'round', 'aria-label': 'Stop', onclick: () => go('home') }, icon('close'))), context, body, foot);
   next();
 
   function next() {
-    bar.value = done;
     foot.replaceChildren();
     if (!queue.length) return finish();
     const question = queue[0];
@@ -35,30 +31,19 @@ export function startPractice(screen, state, go, questions, chosen) {
   }
 
   // What belongs to the whole exercise. It stays as it is from question to question, so that the sound plays on.
-  function showContext({ exercise: e, lesson, inExercise }) {
+  function showContext({ exercise: e, lesson }) {
     shown = e;
     player?.pause();
     player = null;
     const fold = (title, text) => text && el('details', { class: 'fold' }, el('summary', {}, title), el('p', {}, text));
     context.replaceChildren(
-      el('p', { class: 'source' }, el('small', {}, e.source), e.kind !== 'self' && el('button', { class: 'link', onclick: e => onPaper(inExercise, e.currentTarget) }, 'Done on paper')),
-      el('h2', {}, e.task),
+      el('small', {}, e.added ? `${e.source} · not an exercise in the book` : e.source),
+      el('h2', { lang: lesson.language }, e.task),
       ...[e.example && el('p', { class: 'example' }, e.example), fold('Grammar', e.note), fold('Read the text', e.text)].filter(Boolean));
     if (!e.audio) return;
     const audio = player = el('audio', { controls: true, preload: 'metadata' });
     context.append(audio);
     store.urlOf(lesson.folder + e.audio).then(url => { if (url) audio.src = url; else audio.replaceWith(el('p', { class: 'soft' }, 'The sound isn’t on this device yet. It comes with the next sync.')); });
-  }
-
-  // Everything in this exercise that has no answer yet counts as done in the book. It comes back in a few days.
-  // The first tap only asks: the button then says what a second tap will do.
-  async function onPaper(exercise, button) {
-    const left = unanswered(everything().filter(q => q.inExercise === exercise), state.states).filter(q => !answered.has(q.key)), t = Date.now();
-    const ask = `Mark ${plural(left.length, 'question')} as done?`;
-    if (left.length && button.textContent !== ask) { button.textContent = ask; return; }
-    await store.saveAnswers(left.map(q => ({ q: q.key, t, r: 'paper' })));
-    soon();
-    go('home');
   }
 
   const answered = new Set();
@@ -69,7 +54,6 @@ export function startPractice(screen, state, go, questions, chosen) {
     if (picture) store.urlOf(lesson.folder + question.image).then(url => { if (url && mine === round) picture.src = url; });
     const parts = { pick, type, order, self }[kind](question, answer);
     body.replaceChildren(...[picture, ...parts].filter(Boolean));
-    body.querySelector('input')?.focus();
 
     // `given` is what was typed or chosen, one text for each gap.
     async function answer(result, given) {
@@ -77,8 +61,8 @@ export function startPractice(screen, state, go, questions, chosen) {
       const first = !answered.has(question.key);
       answered.add(question.key);
       queue.shift();
-      if (result === 'wrong') { missed.add(question); queue.push(question); } else { if (result === 'accents') missed.add(question); done++; }
-      bar.value = done;
+      if (result !== 'right') missed.add(question);
+      if (result === 'wrong') queue.splice(COMES_BACK, 0, question);
       const write = store.saveAnswers([saved]).then(soon);
       if (kind === 'self') { await write; if (mine === round) next(); return; }
 
@@ -91,7 +75,7 @@ export function startPractice(screen, state, go, questions, chosen) {
       if (kind === 'type' && result !== 'right') verdict.append(el('button', { class: 'link', onclick: async () => {
         await write;
         await store.saveAnswers([{ q: saved.q, t: saved.t, r: 'right' }]);
-        if (result === 'wrong') { queue.splice(queue.lastIndexOf(question), 1); done++; }
+        if (result === 'wrong') queue.splice(queue.indexOf(question), 1);
         if (first) missed.delete(question);
         next();
       } }, 'Count as right'));
@@ -109,18 +93,13 @@ export function startPractice(screen, state, go, questions, chosen) {
     const well = total - missed.size;
     context.replaceChildren(el('h1', {}, `${well} of ${total}`), el('p', {}, 'right the first time'));
     body.replaceChildren(...[...missed].map(q => el('p', { class: 'missed' }, ...solution(q))));
-    // The states from before this round, and what was answered since.
-    const left = unanswered(everything().filter(q => !chosen || q.inExercise === chosen), state.states).filter(q => !answered.has(q.key));
-    const more = left.slice(0, BITE);
-    foot.replaceChildren(...[
-      more.length && el('button', { class: 'main', onclick: () => go('practice', more, chosen) }, `Next ${plural(more.length, 'question')}`),
-      el('button', { class: more.length ? '' : 'main', onclick: () => go('home') }, 'Done for now')].filter(Boolean));
+    foot.replaceChildren(el('button', { class: 'main', onclick: () => go('home') }, 'Done'));
   }
 }
 
 // The whole sentence with the right answers in bold.
 function solution({ q, a, exercise }) {
-  if (exercise.kind === 'self') return [q];
+  if (exercise.kind === 'self') return [q || exercise.task];
   if (exercise.kind === 'order') return a.flatMap(line => [line, el('br')]);
   const first = a.map(x => el('b', {}, [x].flat()[0])), parts = q.split('{}');
   return parts.length === 1 ? [q, ' → ', first[0]] : parts.flatMap((text, i) => i ? [first[i - 1], text] : [text]);
@@ -162,27 +141,21 @@ function pick(question, answer) {
   return [...sentence(q, showGaps ? gaps : []), el('div', { class: short ? 'choices short' : 'choices' }, choices), a.length > 1 && check];
 }
 
-function type(question, answer) {
-  const { q, a, lesson } = question;
+function type({ q, a }, answer) {
   const size = x => Math.max(...[x].flat().map(t => t.length));
   const inputs = a.map((x, i) => el('input', { 'aria-label': `Gap ${i + 1}`, size: Math.min(size(x) + 2, 26), autocomplete: 'off', autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false', enterkeyhint: i < a.length - 1 ? 'next' : 'go',
-    onfocus: () => { last = inputs[i]; },
     onkeydown: e => { if (e.key !== 'Enter' || e.isComposing) return; e.preventDefault(); if (inputs[i + 1]) inputs[i + 1].focus(); else finish(); } }));
-  let last = inputs[0], finished = false;
-  // Keeps the keyboard open, because the field keeps the focus.
-  const keys = [...ACCENTS[lesson.language] ?? ''].map(letter => el('button', { tabindex: -1, onpointerdown: e => e.preventDefault(), onclick: () => { last.setRangeText(letter, last.selectionStart, last.selectionEnd, 'end'); last.focus(); } }, letter));
+  let finished = false;
   const check = el('button', { class: 'main', onclick: finish }, 'Check');
   function finish() {
     if (finished) return;
     finished = true;
     const given = inputs.map(i => i.value.trim());
     for (const i of inputs) i.disabled = true;
-    board.remove();
     check.remove();
     answer(grade(given, a), given);
   }
-  const board = el('div', { class: 'keys' }, keys);
-  return [...sentence(q, inputs), board, check];
+  return [...sentence(q, inputs), check];
 }
 
 // Tap the lines in the right order. A tap on a placed line takes it back.
@@ -206,6 +179,6 @@ function self({ q, a, exercise }, answer) {
     show.replaceWith(el('p', { class: 'model' }, a[0]), ...[exercise.unkeyed && el('p', { class: 'soft' }, NO_KEY)].filter(Boolean), buttons);
   } }, 'Show an answer');
   const buttons = el('div', { class: 'two' }, el('button', { onclick: () => answer('wrong') }, 'Again'), el('button', { class: 'main', onclick: () => answer('right') }, 'Done'));
-  return [el('p', { class: 'sentence' }, q), a ? show : buttons];
+  return [q && el('p', { class: 'sentence' }, q), a ? show : buttons];
 }
 

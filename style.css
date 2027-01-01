@@ -58,9 +58,6 @@ summary::-webkit-details-marker { display: none }
 /* Practice */
 #practice header { gap: 16px }
 #context, #question { display: grid; gap: 12px }
-.source { display: flex; align-items: center; justify-content: space-between; margin: -14px 0 -14px }
-.source small { flex: 1 }
-.source .link { font-size: 15px; color: var(--soft) }
 .example { padding: 6px 12px; border-radius: 8px; background: var(--blank) }
 .fold { border: 1.5px solid var(--line); border-radius: 10px; padding: 0 12px }
 .fold summary { min-height: 44px }
@@ -80,8 +77,6 @@ audio { width: 100%; height: 48px }
 .choices button { text-align: left; line-height: 1.3 }
 .choices.short { display: flex; flex-wrap: wrap }
 .choices.short button { min-width: 64px; text-align: center }
-.keys { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px }
-.keys button { min-height: 42px; padding: 0; border-color: var(--line); font-size: 20px }
 .placed { list-style: none; display: grid; gap: 6px }
 .placed button { width: 100%; text-align: left; line-height: 1.3; background: var(--blank); border-color: transparent }
 .placed button:disabled { opacity: 1 }

@@ -7,10 +7,11 @@ courses/<course>/course.json            the list of lessons
 courses/<course>/<lesson>/lesson.json   one lesson
 courses/<course>/<lesson>/images/…      its pictures
 courses/<course>/<lesson>/audio/…       its sound
+courses/<course>/own/lesson.json        your own questions (optional)
 progress/<device>.json                  the answers from one device, written by the app
 ```
 
-`course.json` has `format` (1), `id`, `title`, `language` (such as `cs`, for the accent keys) and `lessons`, a list of `{ "id", "file" }`.
+`course.json` has `format` (1), `id`, `title`, `language` (such as `cs`) and `lessons`, a list of `{ "id", "file" }`.
 
 ## A lesson
 
@@ -36,6 +37,7 @@ A lesson has `format` (1), `id`, `title`, an optional `number`, and `sections`. 
 | `id`, `source`, `kind`, `task`, `items` | Always there |
 | `options` | The choices, for `pick`. A question can have its own `options` instead |
 | `example`, `note`, `text` | Optional: an example, a grammar rule, a text or dialogue to read |
+| `added` | `true` when this is not an exercise in the book, such as one made from a word list. The app says so |
 | `audio` | Optional: a file, from the folder of the lesson |
 | `unkeyed` | `true` when the book has no key, so the answers were not checked against one. The app says so |
 
@@ -57,10 +59,14 @@ A lesson has `format` (1), `id`, `title`, an optional `number`, and `sections`. 
 
 Check a lesson with `node tools/check.js <folder of the private repository>`.
 
+## Your own questions
+
+For a topic that needs more practice, put questions in `own/lesson.json` in the folder of the course. It is a lesson like the others, with the `id` `own` and one section for each topic. The app finds it by itself, so it is not in `course.json`, and adding or changing a lesson of the book never touches it. The answers and “Review” work as for all other questions.
+
 ## Saved answers
 
 ```json
 { "q": "czech/l03/wb-15/2", "t": 1798778400000, "r": "accents", "a": "cernou kavu" }
 ```
 
-`q` is the question, `t` the time in milliseconds, `r` the result (`right`, `accents`, `wrong`, or `paper` for done in the book), and `a` what you answered when it wasn't right. Nothing else is saved. Levels and dates are worked out from these, see `rules.js`.
+`q` is the question, `t` the time in milliseconds, `r` the result (`right`, `accents` or `wrong`), and `a` what you answered when it wasn't right. Nothing else is saved. Levels and dates are worked out from these, see `rules.js`.

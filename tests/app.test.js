@@ -63,7 +63,7 @@ async function connect({ page, press }, token = 'good') {
   await press('Connect');
 }
 
-test('a round: choose, miss, type with accents, put in order, and check yourself', async t => {
+test('all kinds: choose, miss, type with accents, put in order, and check yourself', async t => {
   const { page, press, verdict } = await phone(t);
   await press(/^Start/);
   await press('green');
@@ -72,24 +72,21 @@ test('a round: choose, miss, type with accents, put in order, and check yourself
   await press('Next'); await page.getByLabel('Gap 1').fill('jsme'); await page.keyboard.press('Enter'); assert.equal(await verdict(), 'Right');
   await press('Next'); await page.getByLabel('Gap 1').fill('je'); await page.keyboard.press('Enter'); await page.keyboard.type('jsou'); await press('Check'); assert.equal(await verdict(), 'Right');
   await press('Next'); await page.getByLabel('Gap 1').fill('dobry den'); await press('Check'); assert.equal(await verdict(), 'Check the accents');
+  // The missed one is back, after four others.
+  await press('Next'); await press('red'); assert.equal(await verdict(), 'Right');
   await press('Next');
   for (const line of ['– Ahoj, jak se máš?', '– Dobře, a ty?', '– Taky dobře, díky.']) await press(line);
   await press('Check'); assert.equal(await verdict(), 'Right');
   await press('Next'); await press('Show an answer'); await sees(page, '#question', /no key/); await press('Done');
-  // The missed one is back.
-  await press('red'); assert.equal(await verdict(), 'Right');
-  await press('Next');
   await sees(page, '#context h1', '5 of 7');
-  await press('Done for now');
+  await press('Done');
   await sees(page, '.start', /All done for today/);
 });
 
-test('the accent keys write where the cursor is', async t => {
+test('an answer that is fine but not in the key can count as right', async t => {
   const { page, press, verdict } = await phone(t);
-  await press(/^Start/); await press('red'); await press('Next'); await press('green'); await press('Next');
-  await page.getByLabel('Gap 1').fill('jsm'); await press('ě');
-  assert.equal(await page.getByLabel('Gap 1').inputValue(), 'jsmě');
-  await press('Check'); assert.equal(await verdict(), 'Check the accents');
+  await press(/^Write the verb/);
+  await page.getByLabel('Gap 1').fill('my jsme'); await press('Check'); assert.equal(await verdict(), 'Not yet');
   await press('Count as right');
   await sees(page, '.sentence', /Vlak/);
 });
@@ -105,21 +102,21 @@ test('you can stop anywhere, and go on after closing the app, also without a con
   await sees(page, '.sentence', 'zelený');
 });
 
-test('an exercise that you chose goes on with its own questions', async t => {
-  const items = Array.from({ length: 12 }, (_, i) => ({ id: `${i}`, q: `Q${i}`, a: ['ano'] }));
-  const long = JSON.stringify({ format: 1, id: 'l1', title: 'First', sections: [{ title: 'S', exercises: [{ id: 'a', source: 'p. 1', kind: 'pick', task: 'Another', options: ['ano'], items: [{ id: '1', q: 'No', a: ['ano'] }] }, { id: 'e', source: 'p. 2', kind: 'pick', task: 'Long', options: ['ano'], items }] }] });
-  const it = await phone(t, github(new Map([...repository(), ['courses/c/l1/lesson.json', long]])));
+test('your own questions are there without being in the list of lessons', async t => {
+  const own = JSON.stringify({ format: 1, id: 'own', title: 'Mine', sections: [{ title: 'Accusative', exercises: [{ id: 'a', source: 'Own', kind: 'pick', task: 'Choose mine', options: ['ano'], items: [{ id: '1', q: 'Moje', a: ['ano'] }] }] }] });
+  const it = await phone(t, github(new Map([...repository(), ['courses/c/own/lesson.json', own]])));
   await connect(it);
-  await it.press(/^Long/);
-  for (let i = 0; i < 10; i++) { await it.press('ano'); await it.press('Next'); }
-  await it.press('Next 2 questions');
-  await sees(it.page, '.sentence', 'Q10');
+  await it.page.locator('summary', { hasText: 'Accusative' }).click();
+  await it.press(/^Choose mine/); await it.press('ano'); await it.press('Next'); await it.press('Done');
+  await sees(it.page, '.lesson h3', /Mine.*1\/1/);
 });
 
-test('an exercise that you did in the book is skipped', async t => {
-  const { page, press } = await phone(t);
-  await press(/^Write the verb/); await press('Done on paper'); await press(/^Mark \d+ questions? as done\?$/);
-  await sees(page, '.lesson h3', /3\/7/);
+test('a mix goes through all new questions', async t => {
+  const it = await phone(t, github(repository()));
+  await connect(it);
+  await it.press(/^Mix/);
+  for (let i = 0; i < 2; i++) { const q = await it.page.locator('.sentence').textContent(); await it.press(q === 'Jedna' ? 'ano' : 'ne'); await it.press('Next'); }
+  await sees(it.page, '#context h1', '2 of 2');
 });
 
 const course = JSON.stringify({ format: 1, id: 'c', title: 'My course', language: 'cs', lessons: [{ id: 'l1', file: 'l1/lesson.json' }] });
@@ -141,7 +138,7 @@ test('lessons come from GitHub, answers go there, and another device goes on fro
   await connect(second);
   await second.press(/^Continue/);
   await sees(second.page, '.sentence', 'Dva');
-  await second.press('ne'); await second.press('Next'); await second.press('Done for now'); await second.press('Settings'); await second.press('Sync now');
+  await second.press('ne'); await second.press('Next'); await second.press('Done'); await second.press('Settings'); await second.press('Sync now');
   await second.page.getByText(/Last sync/).waitFor();
   assert.equal([...hub.files.keys()].filter(p => p.startsWith('progress/')).length, 2, 'each device has its own file');
 });

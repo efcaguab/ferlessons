@@ -19,12 +19,12 @@ Plain JavaScript, no framework, no build step.
 
 ## The rules
 
-- A round is 10 questions. Every answer is saved at once, so you can stop anywhere, and “Continue” goes on at the first question without an answer.
-- A question that you miss comes back at the end of the round, until you get it right.
+- There are no rounds: questions go on until you stop. Every answer is saved at once, so you can stop anywhere.
+- “Mix” gives new questions of all kinds in random order. “Continue” follows the book, from the first question without an answer.
+- A question that you miss comes back after four others, until you get it right.
 - Later it comes back on another day, under “Review”. The waits are 1, 3, 7, 21 and 60 days. Right the first time starts at 7 days, a miss goes back to 1 day, and each right answer after the wait goes one step up.
 - Only the first answer of a day counts for the waits.
 - With typing, capitals and punctuation make no difference. An answer that is right apart from its accents shows “Check the accents”, and comes back the next day.
-- “Done on paper” marks an exercise that you did in the book. It comes back after 3 days.
 - “Count as right” is for an answer that is fine but not in the key.
 
 The app stores your answers, and works out everything else from them when it opens. So after changing a rule, such as `WAITS`, all questions follow it at once.
