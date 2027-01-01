@@ -1,7 +1,7 @@
 // The rules without a browser: checking, when a question comes back, and the format.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { choicesFor, dayOf, dueOn, fromExercise, grade, lessonNow, stateOf, statesOf, unanswered } from '../rules.js';
+import { alike, choicesFor, dayOf, dueOn, fromExercise, grade, lessonNow, MOST_CHOICES, MOST_ROWS, rowsOf, stateOf, statesOf, unanswered } from '../rules.js';
 import { problemsIn, problemsInCourse, readAnswers, together, writeAnswers } from '../format.js';
 
 const at = (day, hour = 12) => new Date(2027, 0, day, hour).getTime();
@@ -72,10 +72,34 @@ test('a test stays out of the review until it is finished, and keeps its order w
   assert.deepEqual(fromExercise([...questions].reverse(), questions, done).map(q => q.key), ['b', 'a']);
 });
 
-test('a long list of choices is cut, and always has the right one', () => {
-  const options = [...'abcdefghijkl'];
-  for (let i = 0; i < 50; i++) { const c = choicesFor({ options, a: ['k'] }); assert.equal(c.length, 6); assert(c.includes('k')); assert.deepEqual(c, [...c].sort()); }
-  assert.equal(choicesFor({ options, a: ['k', 'a'] }).length, 12);
+test('the whole list of choices is there when it fits', () => {
+  const words = ['jablko', 'hruška', 'švestka', 'třešeň', 'malina', 'jahoda', 'meruňka', 'broskev', 'rybíz', 'angrešt', 'ostružina', 'borůvka'];
+  assert(rowsOf(words) <= MOST_ROWS);
+  assert.deepEqual(choicesFor({ options: words, a: ['malina'] }), words);
+  assert.equal(rowsOf(['a']), 1);
+  assert.equal(rowsOf(['x'.repeat(60)]), 2);
+  assert.equal(rowsOf(['a', 'x'.repeat(60), 'a']), 4);
+});
+
+test('a longer list is cut to what is right and the choices most like it', () => {
+  const near = ['Vidím starou ženu.', 'Vidím starou školu.', 'Vidím starého muže.', 'Vidím starou knihu.', 'Vidím novou ženu.'];
+  const far = Array.from({ length: 12 }, (_, i) => `${i} krát bych chtěl jet do Brna`);
+  const options = [...far.slice(0, 6), ...near, 'Vidím mladou ženu.', ...far.slice(6)], question = { options, a: ['Vidím mladou ženu.'] };
+  assert(rowsOf(options) > MOST_ROWS);
+  for (let i = 0; i < 20; i++) assert.deepEqual(choicesFor(question), [...near, 'Vidím mladou ženu.']);  // in the order of the book
+  // All that is right stays, and with more than one gap the whole list.
+  const two = choicesFor({ options, a: [[far[11], near[0]]] });
+  assert.equal(two.length, MOST_CHOICES);
+  assert(two.includes(far[11]) && two.includes(near[0]));
+  assert.equal(choicesFor({ options, a: [far] }).length, far.length + 3);
+  assert.equal(choicesFor({ options, a: [near[0], near[1]] }).length, options.length);
+});
+
+test('choices look alike by their letters, also at the beginning and the end of a word', () => {
+  assert.equal(alike('Káva', 'kava'), 1);
+  assert.equal(alike('pes', 'dům'), 0);
+  assert(alike('nová', 'stará') > alike('nová', 'starý'));
+  assert(alike('nový', 'nové') > alike('nový', 'mladé'));
 });
 
 test('answers survive a file, and two devices go together', () => {
