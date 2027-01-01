@@ -203,10 +203,10 @@ test('a test that you stop half way goes on later, and its misses wait until the
   await sees(page, '#context h1', '2 of 3'); await sees(page, '.missed', /Jedna → ano.*You chose: ne/); await press('Stop');
   await press(/^Review/); await sees(page, '.sentence', 'Jedna'); await press('ano'); await sees(page, '#verdict', 'Right'); await press('Next'); await press('Done');
   // Taking it again leaves no trace until its end.
-  await sees(page, '.lesson', /First/); await press(/^Task t/);
+  await sees(page, '.lesson', /First/); await press(/Task t/);
   await press('ne'); await press('Next'); await sees(page, '.sentence', 'Dva'); await press('Stop');
   await sees(page, '.lesson', /First/); assert.equal(await page.getByRole('button', { name: /^Review/ }).count(), 0);
-  await press(/^Task t/); await press('ne'); await press('Next'); await press('ano'); await press('Next'); await press('ne'); await press('Next');
+  await press(/Task t/); await press('ne'); await press('Next'); await press('ano'); await press('Next'); await press('ne'); await press('Next');
   await sees(page, '#context h1', '2 of 3'); await press('Count as right'); await sees(page, '#context h1', '3 of 3');
 });
 
