@@ -121,8 +121,8 @@ export function rowsOf(options) {
 
 // ---- Several questions on one screen
 
-// An exercise whose questions all go on one screen: at least four, and each one short enough to see a few at a time. So no
-// pictures, and choices in at most two rows. A text to look back at would be out of sight, unless there is a recording of
+// An exercise whose questions all go on one screen: at least four, without what makes a question tall: no
+// pictures, and choices that fit in two rows side by side (.rows .choices in style.css). A text to look back at would be out of sight, unless there is a recording of
 // it, because the player stays at the top.
 export const FEWEST = 4, SET_ROWS = 2;
 export function isSet({ kind, items, options = [], text, audio, write = [''] }) {

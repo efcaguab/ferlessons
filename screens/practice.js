@@ -36,29 +36,39 @@ export function startPractice(screen, state, go, questions, { review = false } =
   const partOf = section => state.courses.flatMap(c => c.lessons).flatMap(l => l.questions).filter(q => q.section === section);
   const takenBefore = section => { const all = partOf(section); return all.length > 0 && all.every(q => states.has(q.key)); };
   const inTest = q => Boolean(q.section.test) && !review, held = q => inTest(q) && !reported.has(q.section);
-  // The questions in the score at the end. Speaking and writing have no right answer, so they don't count, and a test has its own score.
+  // `skipped`: left without an answer on a screen with several. `scored`: the questions in the score at the end. Speaking and writing have no right answer, so they don't count, and a test has its own score.
   const scored = new Set(), skipped = new Set();
   const inSet = q => !review && !q.section.test && isSet(q.exercise);  // a review mixes exercises, so there it is always one at a time
   let shown = null;  // the exercise that is on the screen
   const context = el('div', { id: 'context' }), body = el('div', { id: 'question' }), foot = el('footer');
   const notice = el('p', { class: 'soft', role: 'status', hidden: true }, 'Your last answers aren’t saved yet. They are kept aside, and the app tries again with the next one.');
-  screen.replaceChildren(el('header', {}, el('button', { class: 'round', 'aria-label': 'Stop', onclick: async () => { await settle?.(); if (mine === round) go('home'); } }, icon('close'))), notice, context, body, foot);
+  screen.replaceChildren(el('header', {}, el('button', { class: 'round', 'aria-label': 'Stop', onclick: async () => { body.inert = true; await settle?.(); if (mine === round) go('home'); } }, icon('close'))), notice, context, body, foot);
+  // The second tap of a double tap would land on what has just come in the same place: “Count as right” instead of “Check”,
+  // or “Skip these” instead of “Next”. The same choice can go in two gaps, so there
+  // a quick second tap counts. A key press has no place, and its `detail` is 0.
+  let tap = { at: -Infinity };
+  for (const part of [body, foot]) part.addEventListener('click', e => {
+    if (!e.detail) return;
+    const before = tap;
+    tap = { at: e.timeStamp, x: e.clientX, y: e.clientY };
+    if (settle && !e.target.closest('.choices') && tap.at - before.at < 400 && Math.hypot(tap.x - before.x, tap.y - before.y) < 30) { e.preventDefault(); e.stopPropagation(); }
+  }, true);
   next();
 
   function next() {
+    settle = null;
+    context.classList.remove('set');
     foot.replaceChildren();
     voice.prepare();
     if (test && queue[0]?.section !== test) return showResults();
     if (!queue.length) return finish();
     const question = queue[0];
     if (question.exercise !== shown) showContext(question); else foldContext();
-    settle = null;
-    context.classList.toggle('set', inSet(question));
     if (inSet(question)) showSet(question.exercise); else showQuestion(question);
     screen.scrollTop = 0;
   }
 
-  // What belongs to the whole exercise. It stays as it is from question to question, so that the sound plays on.
+  // What belongs to the whole exercise. After the first question it folds (foldContext), but the sound stays and plays on.
   function showContext({ exercise: e, lesson }) {
     shown = e;
     player?.pause();
@@ -93,8 +103,9 @@ export function startPractice(screen, state, go, questions, { review = false } =
 
   // Never stands in the way of the next question. An answer that can't be saved now is kept, and goes with the next one.
   async function save(...answers) {
-    try { await store.saveAnswers(answers); notice.hidden = true; } catch { notice.hidden = false; }
-    soon();
+    const saving = store.saveAnswers(answers);
+    soon();  // before the wait, so that a sync when you leave the app takes these along
+    try { await saving; notice.hidden = true; } catch { notice.hidden = false; }
   }
 
   // `before` is an answer in a test that you want to change: what was given, and the choices that were shown.
@@ -169,7 +180,7 @@ export function startPractice(screen, state, go, questions, { review = false } =
   function showSet(exercise) {
     const end = queue.findIndex(q => q.exercise !== exercise), questions = queue.splice(0, end < 0 ? queue.length : end);
     const set = askTogether(questions, {
-      save, marimba: MARIMBA, player: () => player,
+      save, marimba: MARIMBA, kinds: { pick, type }, player: () => player,
       urlOf: q => store.urlOf(q.lesson.folder + q.voice),
       answered: tally, forgive: q => missed.delete(q),
       next: (again, left) => {
@@ -180,6 +191,7 @@ export function startPractice(screen, state, go, questions, { review = false } =
       },
     });
     settle = set.settle;
+    context.classList.add('set');
     body.replaceChildren(...[hint(questions[0]), set.page].filter(Boolean));
     foot.replaceChildren(...set.footer);
   }
@@ -282,7 +294,7 @@ function sentence(q, gaps) {
 // change an answer in a test.
 
 // Tap the answers into the gaps, from the first to the last. With one gap, the tap is the answer.
-export function pick(question, answer, before, options) {
+function pick(question, answer, before, options) {
   const { q, a } = question, given = a.map((_, i) => a.length > 1 ? before?.[i] ?? null : null);
   // Every choice is in each gap, unseen, so that a gap has room for any of them and nothing moves when you choose.
   const gaps = a.map((_, i) => el('button', { class: 'gap', 'aria-label': `Gap ${i + 1}`, onclick: () => { given[i] = null; draw(); } }, options.map(text => el('span', { 'aria-hidden': 'true' }, text)), el('b')));
@@ -310,7 +322,7 @@ export function pick(question, answer, before, options) {
   return [...sentence(q, showGaps ? gaps : []), el('div', { class: short ? 'choices short' : 'choices' }, choices), a.length > 1 && check];
 }
 
-export function type({ q, a }, answer, before) {
+function type({ q, a }, answer, before) {
   const size = x => Math.max(...[x].flat().map(t => t.length));
   const inputs = a.map((x, i) => el('input', { 'aria-label': `Gap ${i + 1}`, size: Math.min(size(x) + 2, 26), autocomplete: 'off', autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false', enterkeyhint: i < a.length - 1 ? 'next' : 'go',
     onkeydown: e => { if (e.key !== 'Enter' || e.isComposing) return; e.preventDefault(); if (inputs[i + 1]) inputs[i + 1].focus(); else finish(); } }));

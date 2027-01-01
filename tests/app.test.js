@@ -373,12 +373,12 @@ test('short questions share a screen: nothing moves, the misses come back togeth
   await sees(page, '#context h2', 'Write');
   await page.keyboard.press('Tab'); await row(1).locator('input').fill('čaj'); await page.keyboard.press('Enter');
   assert(await row(2).locator('input').evaluate(e => e === document.activeElement), 'Enter goes on'); await page.keyboard.type('caj'); await page.keyboard.press('Enter'); await sees(page, '.result.accents', 'Check the accents: čaj');
-  for (const n of [3, 4]) { await row(n).locator('input').fill('čaj'); await row(n).getByText('Check', { exact: true }).click(); }
+  for (const n of [3, 4]) { await row(n).locator('input').fill('čaj'); await row(n).getByText('Check', { exact: true }).click(); await page.waitForTimeout(450); }  // not a double tap
   await foot.getByText('Next').click();
   await sees(page, '#context h2', 'Say it');
   await row(1).getByLabel('Your answer').fill('sto'); await page.keyboard.press('Enter'); await row(1).getByText('sto korun').waitFor();
   for (const n of [2, 3, 4]) await tap(n, 'Show');
-  await tap(2, 'Ask again'); await tap(3, 'Ask again'); await tap(3, 'Ask again'); await foot.getByText('Ask me 1 again').click();
+  await tap(2, 'Ask again'); await tap(3, 'Ask again'); await page.waitForTimeout(450); await tap(3, 'Ask again'); await foot.getByText('Ask me 1 again').click();
   await sees(page, '.rows', 'Cena 2'); await tap(1, 'Show'); await foot.getByText('Next').click();
   await sees(page, '#context h1', '6 of 9'); await sees(page, '#context', 'You skipped 1 question.'); await press('Done');
   await sees(page, '.start', 'Continue'); assert.equal(await page.getByRole('button', { name: /^Review/ }).count(), 0);
@@ -387,13 +387,30 @@ test('short questions share a screen: nothing moves, the misses come back togeth
   assert.deepEqual(['c/2', 'c/3', 'c/4', 's/1', 's/2', 's/3'].map(last), ['wrong,right', 'right', '', 'right', 'wrong,right', 'right']); assert.equal(answersIn(hub).find(a => a.q === 'c/l1/s/1').a, 'sto');
 });
 
+test('a double tap or a double Enter on a shared screen answers and skips nothing by accident', async t => {
+  const it = await phone(t, withSets()), { page, press } = it, row = n => page.locator('.rows li').nth(n - 1);
+  await connect(it); await press(/Choose/);
+  for (const n of [1, 2, 3, 4]) { await row(n).getByRole('button', { name: 'ano', exact: true }).click(); await row(n).locator('.result.right').waitFor(); }
+  await page.locator('#practice footer button').dblclick();
+  await sees(page, '#context h2', 'Write');
+  await row(1).locator('input').fill('káva');
+  const check = row(1).getByText('Check', { exact: true }), { width } = await check.boundingBox();
+  await check.click({ clickCount: 2, position: { x: width - 60, y: 20 } }); await row(1).locator('.result.wrong').waitFor();
+  await row(2).locator('input').fill('čaj'); await page.keyboard.press('Enter'); await page.keyboard.press('Enter');
+  await row(2).locator('.result.right').waitFor(); assert.equal(await page.locator('.result.shown').count(), 2);
+});
+
 test('speaking questions on one screen are kept when you stop or leave the app, and a review goes one by one', async t => {
   const hub = withSets(), it = await phone(t, hub), { page, press } = it, row = n => page.locator('.rows li').nth(n - 1);
-  await connect(it); await press(/Say it/); await row(1).getByText('Show').click(); await row(2).getByText('Show').click(); await row(1).getByText('Ask again').click();
+  await page.clock.install(); await connect(it); await press(/Say it/); await row(1).getByText('Show').click(); await row(2).getByText('Show').click(); await row(1).getByText('Ask again').click();
   await turnTo(page, 'hidden'); await until('the answers on GitHub', () => answersIn(hub).length === 2);
   assert.deepEqual(answersIn(hub).map(a => a.r).sort(), ['right', 'wrong']); await turnTo(page, 'visible');
   await row(2).getByText('Ask again').click();  // after it was kept as right
-  await row(3).getByText('Show').click(); await press('Stop');
+  // Also when a sync had taken them before they were settled.
+  await row(3).getByText('Show').click(); await page.clock.runFor(16000);
+  const third = () => answersIn(hub).find(a => a.q === 'c/l1/s/3')?.r;
+  await until('the sync while you go on', () => third() === 'wrong'); await turnTo(page, 'hidden'); await until('the sync when you leave', () => third() === 'right'); await turnTo(page, 'visible');
+  await press('Stop');
   await press(/^Review.*2 questions/); await sees(page, '.sentence', 'Cena'); assert.equal(await page.locator('.rows').count(), 0);
 });
 
