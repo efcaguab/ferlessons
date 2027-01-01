@@ -20,7 +20,7 @@ export function showSettings(screen, go) {
       !matchMedia('(display-mode: standalone)').matches && el('p', { class: 'soft' }, 'On an iPhone, first put the app on your Home Screen (Share, then Add to Home Screen) and connect there. Safari and the Home Screen app keep separate copies.'),
       el('p', {}, out('https://github.com/settings/personal-access-tokens/new?name=Ferlessons&contents=write&expires_in=366', 'Create a token'), '. Choose “Only select repositories”, then the one with your lessons.'),
       el('form', { onsubmit: async e => { e.preventDefault(); if (await connect(typed.repo, typed.token)) { typed.token = ''; go('home'); } } },
-        el('label', {}, 'Repository', field('repo', { placeholder: 'your-name/ferlessons-data' })),
+        el('label', {}, 'Repository', field('repo', { placeholder: 'your-name/your-lessons' })),
         el('label', {}, 'Token', field('token', { type: 'password', placeholder: 'github_pat_…', autocomplete: 'off' })),
         el('button', { class: 'main', disabled: status.busy }, 'Connect')),
       el('p', { role: 'status' }, line),

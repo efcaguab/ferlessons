@@ -47,7 +47,6 @@ async function phone(t, hub) {
   const page = await context.newPage(), errors = [];
   page.setDefaultTimeout(5000);
   page.on('pageerror', e => errors.push(e.message));
-  page.on('dialog', d => d.accept());
   await context.route('https://api.github.com/**', hub ? hub.route : route => route.abort());
   await page.goto(url);
   t.after(async () => { await context.close(); assert.deepEqual(errors, []); });
@@ -119,7 +118,7 @@ test('an exercise that you chose goes on with its own questions', async t => {
 
 test('an exercise that you did in the book is skipped', async t => {
   const { page, press } = await phone(t);
-  await press(/^Write the verb/); await press('Done on paper');
+  await press(/^Write the verb/); await press('Done on paper'); await press(/^Mark \d+ questions? as done\?$/);
   await sees(page, '.lesson h3', /3\/7/);
 });
 

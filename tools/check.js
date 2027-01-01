@@ -1,4 +1,4 @@
-// Checks lessons before they go to the private repository: node tools/check.js ../ferlessons-data
+// Checks lessons before they go to the private repository: node tools/check.js ../your-lessons
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { problemsIn, questionsIn } from '../format.js';

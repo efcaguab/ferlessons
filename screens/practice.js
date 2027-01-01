@@ -41,7 +41,7 @@ export function startPractice(screen, state, go, questions, chosen) {
     player = null;
     const fold = (title, text) => text && el('details', { class: 'fold' }, el('summary', {}, title), el('p', {}, text));
     context.replaceChildren(
-      el('p', { class: 'source' }, el('small', {}, e.source), e.kind !== 'self' && el('button', { class: 'link', onclick: () => onPaper(inExercise) }, 'Done on paper')),
+      el('p', { class: 'source' }, el('small', {}, e.source), e.kind !== 'self' && el('button', { class: 'link', onclick: e => onPaper(inExercise, e.currentTarget) }, 'Done on paper')),
       el('h2', {}, e.task),
       ...[e.example && el('p', { class: 'example' }, e.example), fold('Grammar', e.note), fold('Read the text', e.text)].filter(Boolean));
     if (!e.audio) return;
@@ -51,9 +51,11 @@ export function startPractice(screen, state, go, questions, chosen) {
   }
 
   // Everything in this exercise that has no answer yet counts as done in the book. It comes back in a few days.
-  async function onPaper(exercise) {
+  // The first tap only asks: the button then says what a second tap will do.
+  async function onPaper(exercise, button) {
     const left = unanswered(everything().filter(q => q.inExercise === exercise), state.states).filter(q => !answered.has(q.key)), t = Date.now();
-    if (left.length && !confirm(`Mark ${plural(left.length, 'question')} as done on paper?`)) return;
+    const ask = `Mark ${plural(left.length, 'question')} as done?`;
+    if (left.length && button.textContent !== ask) { button.textContent = ask; return; }
     await store.saveAnswers(left.map(q => ({ q: q.key, t, r: 'paper' })));
     soon();
     go('home');
