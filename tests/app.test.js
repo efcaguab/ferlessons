@@ -172,7 +172,7 @@ test('a speaking exercise: write, compare, and see it again later instead of ove
   await it.press(/Mluvte/);
   await sees(it.page, '.hint', 'Name some food.');
   await it.page.getByLabel('jídlo').fill('guláš'); await it.press('Show an example answer');
-  await sees(it.page, '.model', 'knedlíky');
+  await sees(it.page, '.model', 'knedlíky'); assert.equal(await it.page.getByText('From the manual.').count(), 0);
   assert.equal(await it.page.getByLabel('jídlo').inputValue(), 'guláš', 'yours stays, to compare');
   assert.equal(await it.page.getByLabel('pití').count(), 0);
   await it.press('Ask me again');
@@ -185,7 +185,7 @@ test('a speaking exercise: write, compare, and see it again later instead of ove
 
 // A lesson with a question before the test, a test of three questions, and one after it.
 const withTest = () => {
-  const ask = (id, q, a) => ({ id, q, a: [a] }), part = (title, id, items, more) => ({ title, ...more, exercises: [{ id, source: 'p. 1', kind: 'pick', task: `Task ${id}`, options: ['ano', 'ne'], note: `Rule ${id}`, items }] });
+  const ask = (id, q, a) => ({ id, q, a: [a] }), part = (title, id, items, more) => ({ title, ...more, exercises: [{ id, source: 'p. 1', kind: 'pick', task: `Task ${id}`, options: ['ano', 'ne'], note: `Rule ${id}`, unkeyed: true, from: 'Who wrote it.', items }] });
   return github(new Map([...repository(), ['courses/c/l1/lesson.json', JSON.stringify({ format: 1, id: 'l1', title: 'First', sections: [
     part('Before', 'a', [ask('1', 'Před', 'ano')]), part('The test', 't', [ask('1', 'Jedna', 'ano'), ask('2', 'Dva', 'ano'), ask('3', 'Tři', 'ne')], { test: true }), part('After', 'z', [ask('1', 'Po', 'ano')])] })]]));
 };
@@ -195,6 +195,7 @@ test('a test gives nothing away until the end, then asks the misses again', asyn
   await page.evaluate(() => { window.notes = 0; const start = OscillatorNode.prototype.start; OscillatorNode.prototype.start = function (at) { window.notes++; return start.call(this, at); }; });
   await connect(it); await press(/^Start/);
   await press('ne'); assert.equal(await verdict(), 'Not yet'); await sees(page, '#verdict .rule', 'Rule a');
+  const nobody = async () => assert.doesNotMatch(await page.locator('#practice').innerText(), /Who wrote it/); await nobody();
   await press('Next'); await sees(page, '.sentence', 'Před'); await press('ano'); await press('Next');  // put right before the test, not in it
   const notes = await page.evaluate(() => window.notes);
   await sees(page, '#context', /results at the end/);
@@ -204,7 +205,7 @@ test('a test gives nothing away until the end, then asks the misses again', asyn
   await sees(page, '.sentence', 'Tři'); await press('ano'); await quiet('You chose: ano');
   assert.equal(await page.evaluate(() => window.notes), notes, 'no sound');
   await press('Next'); await sees(page, '#context h1', '1 of 3');
-  assert.deepEqual(await page.locator('.missed .solution').allTextContents(), ['Dva → ano', 'Tři → ne']);
+  assert.deepEqual(await page.locator('.missed .solution').allTextContents(), ['Dva → ano', 'Tři → ne']); await nobody();
   await page.getByRole('button', { name: 'Count as right' }).last().click(); await sees(page, '#context h1', '2 of 3');
   await press('Practise the misses'); await sees(page, '.sentence', 'Dva'); await press('ne'); assert.equal(await verdict(), 'Not yet'); await sees(page, '#verdict .rule', 'Rule t');
   await press('Next'); await sees(page, '.sentence', 'Po'); await press('ano'); await press('Next');
