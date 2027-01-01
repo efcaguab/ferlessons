@@ -84,6 +84,12 @@ test('mistakes in a lesson are found', () => {
   const self = a => problemsIn({ ...lesson([]), sections: [{ title: 's', exercises: [{ id: 'e', source: 's', task: 't', kind: 'self', items: [{ id: '1', q: 'x', a }] }] }] });
   assert.deepEqual([self(['text']), self(undefined)], [[], []]);
   assert.equal(self('text').length, 1);
+  assert.equal(problemsIn({ ...lesson([{ id: '1', q: 'x', a: ['a'] }]), about: 5 }).length, 1);
+  for (const more of [{ hint: 5 }, { tip: ['a'] }, { from: {} }, { write: ['a'] }, { kind: 'self', write: 'a' }, { kind: 'self', write: [1] }]) {
+    const wrong = lesson([{ id: '1', q: 'x', a: ['a'] }]);
+    Object.assign(wrong.sections[0].exercises[0], more);
+    assert.equal(problemsIn(wrong).length, 1, JSON.stringify(more));
+  }
   assert.equal(problemsIn({ format: 1, id: 'l', title: 'L' }).length, 1);
   assert.equal(problemsIn(lesson([{ id: '1', q: 'x', a: ['a'], image: 'no.jpg' }]), () => false).length, 1);
   const course = { format: 1, id: 'c', title: 'C', language: 'cs', lessons: [{ id: 'l', file: 'l/lesson.json' }] };

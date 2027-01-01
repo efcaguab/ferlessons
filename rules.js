@@ -1,7 +1,8 @@
 // What counts as right, when a question comes back, and which questions are next. No screens and no storage here,
 // only values in and values out. Start reading here.
 
-// An answer is { q: key of the question, t: time in ms, r: result, a: what was typed or chosen, if it was not right }.
+// An answer is { q: key of the question, t: time in ms, r: result, a: what was typed or chosen if it was not right, or
+// what was written in a speaking or writing exercise }.
 // The results: 'right', 'accents' (right apart from the accents) and 'wrong'.
 
 // ---- Checking
