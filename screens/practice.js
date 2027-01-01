@@ -93,8 +93,6 @@ export function startPractice(screen, state, go, questions, { review = false } =
       const write = save(saved);
       if (kind === 'self') { await write; if (mine === round) next(); return; }
 
-      // Not through a recording that is playing. A miss is silent, and so is an answer with the wrong accents.
-      if (result === 'right' && (!player || player.paused)) playRight();
       const on = el('button', { class: 'main', 'aria-describedby': 'said', onclick: async () => { on.disabled = true; await write; if (mine === round) next(); } }, 'Next');
       const said = el('div', { id: 'said', role: 'status' }, el('p', {}, icon(result), el('b', {}, VERDICTS[result]))), verdict = el('div', { id: 'verdict', class: result, lang: 'en' }, said);
       if (result !== 'right') {
@@ -114,6 +112,8 @@ export function startPractice(screen, state, go, questions, { review = false } =
       // After a miss, the rule is there without a tap.
       if (result === 'wrong' && question.exercise.note) verdict.append(el('div', { class: 'rule' }, el('small', {}, 'Grammar from the book'), el('p', {}, question.exercise.note)));
       foot.replaceChildren(verdict, on);  // together at the bottom, so that it shows however long the page is
+      // Not through a recording that is playing. A miss is silent, and so is an answer with the wrong accents.
+      if (result === 'right' && (!player || player.paused)) playRight();
       on.focus({ preventScroll: true });
       // Keep the sentence in sight, above the verdict.
       const hidden = (body.querySelector('.sentence, .placed') ?? body).getBoundingClientRect().bottom + 8 - foot.getBoundingClientRect().top;

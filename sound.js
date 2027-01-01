@@ -8,7 +8,7 @@ const WAVES = [[1, 0.34, 0.26], [3.93, 0.095, 0.07], [9.2, 0.027, 0.03]];
 // Fercards also sets navigator.audioSession.type to 'ambient'. Not here: that would let the silent mode of an iPhone mute
 // the recordings of the lessons too.
 
-let audio = null;
+let audio = null, made = 0;  // `made`: when, in milliseconds
 
 function drop() {
   audio?.close().catch(() => {});
@@ -23,8 +23,9 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) drop(
 function ready() {
   if (!window.AudioContext) return;
   // Notes given to a paused one, after a call for example, would all play at once later.
-  if (audio?.state !== 'running') drop();
-  audio ??= new AudioContext();
+  // One that was only just made may still be starting, which takes Safari a moment.
+  if (audio && audio.state !== 'running' && performance.now() - made > 1000) drop();
+  if (!audio) { audio = new AudioContext(); made = performance.now(); }
   if (audio.state !== 'running') audio.resume().catch(() => {});
 }
 window.addEventListener('click', () => { try { ready(); } catch {} }, true);

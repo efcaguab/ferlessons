@@ -50,8 +50,8 @@ function github(files, { isPrivate = true } = {}) {
   } });
 }
 
-async function phone(t, hub) {
-  const context = await browser.newContext({ viewport: { width: 390, height: 760 }, hasTouch: true, isMobile: true });
+async function phone(t, hub, more) {
+  const context = await browser.newContext({ viewport: { width: 390, height: 760 }, hasTouch: true, isMobile: true, ...more });
   const page = await context.newPage(), errors = [];
   page.setDefaultTimeout(5000);
   page.on('pageerror', e => errors.push(e.message));
@@ -253,6 +253,32 @@ test('only a right answer makes a sound, and not through a recording or in a spe
     if (await it.page.getByLabel('Gap 1').count()) { await write('modré'); await it.press('Next'); } else { const before = await sounds(); await it.press('Show an example answer'); await it.press('Got it'); assert.equal(await sounds(), before); }
   }
   await sees(it.page, '#context h1', '3 of 5');
+});
+
+test('the sound waits for a slow start as in Safari, and works again after another app', async t => {
+  const it = await phone(t, undefined, { colorScheme: 'dark' });
+  // Safari says “suspended” for a moment after a new one is made. `heard` has the ones that got notes, `gone` the closed ones.
+  await it.page.evaluate(() => {
+    window.made = []; window.gone = []; window.heard = [];
+    window.AudioContext = class extends AudioContext {
+      constructor() { super(); this.at = performance.now(); window.made.push(this); }
+      get state() { return performance.now() - this.at < 300 ? 'suspended' : super.state; }
+      createOscillator() { window.heard.push(this); return super.createOscillator(); }
+      close() { window.gone.push(this); return super.close(); }
+    };
+  });
+  const look = () => it.page.evaluate(() => [window.made.length, window.gone.length, window.heard.length > 0 && !window.gone.includes(window.heard.at(-1))]);
+  const colour = () => it.page.locator('#verdict b').first().evaluate(e => getComputedStyle(e).color);
+  await it.press(/^Start/); await it.press('red'); assert.equal(await colour(), 'rgb(99, 201, 138)');
+  await it.press('Next'); assert.deepEqual(await look(), [1, 0, true]);
+  await it.press('black'); assert.equal(await colour(), 'rgb(255, 138, 122)'); await it.press('Next');
+  await it.page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { configurable: true, value: true }); document.dispatchEvent(new Event('visibilitychange'));
+    Object.defineProperty(document, 'hidden', { configurable: true, value: false }); document.dispatchEvent(new Event('visibilitychange'));
+  });
+  assert.deepEqual(await look(), [1, 1, false]);
+  await it.page.getByLabel('Gap 1').fill('jsme'); await it.press('Check'); await it.page.locator('#verdict.right').waitFor();
+  await it.press('Next'); assert.deepEqual(await look(), [2, 1, true]);
 });
 
 test('without sound on the device, answers still count', async t => {
