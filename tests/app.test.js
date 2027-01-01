@@ -93,7 +93,7 @@ test('all kinds: choose, miss, type with accents, put in order, and check yourse
 
 test('an answer that is fine but not in the key can count as right', async t => {
   const { page, press, verdict } = await phone(t);
-  await press(/^Write the verb/);
+  await press(/Write the verb/);
   await page.getByLabel('Gap 1').fill('my jsme'); await press('Check'); assert.equal(await verdict(), 'Not yet');
   await page.getByRole('button', { name: 'Count as right' }).dblclick();
   await sees(page, '.sentence', /Vlak/);
@@ -122,7 +122,7 @@ test('your own questions are there without being in the list of lessons', async 
   const it = await phone(t, github(new Map([...repository(), ['courses/c/own/lesson.json', own]])));
   await connect(it);
   await it.page.locator('summary', { hasText: 'Mine' }).click(); await it.page.locator('summary', { hasText: 'Accusative' }).click();
-  await it.press(/^Choose mine/); await it.press('ano'); await it.press('Next'); await it.press('Done');
+  await it.press(/Choose mine/); await it.press('ano'); await it.press('Next'); await it.press('Done');
   await sees(it.page, '.lesson h3', /Mine.*1\/1/);
 });
 
@@ -150,7 +150,7 @@ test('a speaking exercise: write, compare, and see it again later instead of ove
     { id: 'e', source: 'p. 1', kind: 'self', task: 'Mluvte', unkeyed: true, from: 'From the manual.', hint: 'Name some food.', write: ['jídlo', 'pití'], items: [{ id: '1', q: '', a: ['knedlíky'] }] },
     { id: 'f', source: 'p. 2', kind: 'self', task: 'Opakujte', write: [], items: [{ id: '1', q: 'Dobrý den' }] }] }] });
   const hub = github(new Map([...repository(), ['courses/c/l1/lesson.json', talk]])), it = await phone(t, hub);
-  await connect(it); await it.press(/^Mluvte/);
+  await connect(it); await it.press(/Mluvte/);
   await sees(it.page, '.hint', 'Name some food.');
   await it.page.getByLabel('jídlo').fill('guláš'); await it.press('Show an example answer');
   await sees(it.page, '.model', /knedlíky.*From the manual/);
