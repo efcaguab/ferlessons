@@ -15,7 +15,7 @@ progress/<device>.json                  the answers from one device, written by 
 
 ## A lesson
 
-A lesson has `format` (1), `id`, `title`, an optional `number`, an optional `about` (what the lesson is for), and `sections`. A section has a `title` and `exercises`. Exercises follow the order of the book.
+A lesson has `format` (1), `id`, `title`, an optional `number`, an optional `about` (what the lesson is for), and `sections`. A section has a `title` and `exercises`. Exercises follow the order of the book. A section with `"test": true` is a test: the app shows its results only at the end of the section.
 
 ```json
 {
@@ -36,11 +36,11 @@ A lesson has `format` (1), `id`, `title`, an optional `number`, an optional `abo
 | --- | --- |
 | `id`, `source`, `kind`, `task`, `items` | Always there |
 | `options` | The choices, for `pick`. A question can have its own `options` instead |
-| `example`, `note`, `text` | Optional: an example, a grammar box of the book, a text or dialogue to read |
+| `example`, `note`, `text` | Optional: an example, a grammar box of the book, a text or dialogue to read. The app opens the grammar box after a miss |
 | `added` | `true` when this is not an exercise in the book, such as one made from a word list. The app says so |
 | `tip` | Optional: something from the teacher's guide of the book, such as what the exercise is for |
 | `hint` | Optional: what to do, in the app's own words. The app shows it apart from the words of the book, and has a general one for each kind |
-| `write` | Optional, for `self`: the headings of the boxes to write in, such as `["food", "drink"]`. One box without a heading when left out, and none with `[]` |
+| `write` | Optional, for `self`: the headings of the boxes to write in, in the language of the lesson, such as `["jídlo", "pití"]`. One box without a heading when left out, and none with `[]` |
 | `audio` | Optional: a file, from the folder of the lesson |
 | `unkeyed` | `true` when the book has no key, so the answers were not checked against one. The app says so |
 | `from` | Optional, with `unkeyed`: where the answers come from, when that isn't only Claude |
@@ -58,6 +58,8 @@ A lesson has `format` (1), `id`, `title`, an optional `number`, an optional `abo
 | `type` | Write | |
 | `order` | Put lines in order | The lines in the right order |
 | `self` | Speak or write, compare, and say how it went | A list with one text to compare with, or leave it out |
+
+A `pick` question with one gap shows all its `options` when they fit on a phone, in about seven rows. Of a longer list it shows about six: all that is right, and the wrong ones with the most similar spelling. To choose them yourself, give the question its own, shorter `options`. Every choice that also makes sense belongs in `a`, because the app calls all others wrong.
 
 **Don't change an `id` after you have answered questions.** Saved answers point to course/lesson/exercise/question. Everything else can change: fixing a typo keeps your progress.
 

@@ -1,7 +1,8 @@
 // What counts as right, when a question comes back, and which questions are next. No screens and no storage here,
 // only values in and values out. Start reading here.
 
-// An answer is { q: key of the question, t: time in ms, r: result, a: what was typed or chosen, if it was not right }.
+// An answer is { q: key of the question, t: time in ms, r: result, a: what was typed or chosen if it was not right, or
+// what was written in a speaking or writing exercise }.
 // The results: 'right', 'accents' (right apart from the accents) and 'wrong'.
 
 // ---- Checking
@@ -31,8 +32,8 @@ const FIRST_TIME_RIGHT = 2;  // the level to start at
 // The number of the day on this device's calendar.
 export const dayOf = time => { const d = new Date(time); return Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5); };
 
-// From all answers to one question, oldest first, to { level, due, first }. `due` is the number of a day, `first` the time of
-// the first answer.
+// From all answers to one question, oldest first, to { level, due, first, last }. `due` is the number of a day, `first` the
+// time of the first answer, and `last` the whole last answer.
 // Only the first answer of a day moves the level: getting it right a minute after a miss proves little.
 // Practising before the question is due doesn't move it up either, but a miss then does count, when it is the first answer
 // of that day or isn't put right.
@@ -50,7 +51,7 @@ export function stateOf(answers) {
   }
   // Missed, and never put right that day, for example because the app was closed: it can come back at once.
   if (last?.r === 'wrong') due = dayOf(last.t);
-  return last && { level, due, first: answers[0].t };
+  return last && { level, due, first: answers[0].t, last: answers.at(-1) };
 }
 
 // Key of a question → its state, for the questions that have answers.
@@ -71,13 +72,18 @@ export function lessonNow(lessons, states) {
   return [...lessons.slice(at), ...lessons.slice(0, at)].find(l => unanswered(l.questions, states).length);
 }
 
-// The longest overdue first.
-export const dueOn = (questions, states, day) => questions.filter(q => states.get(q.key)?.due <= day).sort((a, b) => states.get(a.key).due - states.get(b.key).due);
+// The longest overdue first. A test that isn't finished stays out, because its misses would give results away.
+export function dueOn(questions, states, day) {
+  const unfinished = new Set(unanswered(questions, states).map(q => q.section).filter(s => s?.test));
+  return questions.filter(q => states.get(q.key)?.due <= day && !unfinished.has(q.section)).sort((a, b) => states.get(a.key).due - states.get(b.key).due);
+}
 
-// An exercise that you choose yourself: what is left of it, or else the questions that you know least well. After it come
+// An exercise that you choose yourself: what is left of it, or else the questions that you know least well. A test that you
+// take again keeps its order. After it come
 // the new questions of the next exercises, so that it never just stops. `all` has the questions of the whole lesson.
 export function fromExercise(questions, all, states) {
   const left = unanswered(questions, states), next = unanswered(all.slice(all.indexOf(questions.at(-1)) + 1), states);
+  if (!left.length && questions[0].section?.test) return [...questions, ...next];
   return [...(left.length ? left : [...questions].sort((a, b) => states.get(a.key).level - states.get(b.key).level || states.get(a.key).due - states.get(b.key).due)), ...next];
 }
 
@@ -86,14 +92,40 @@ export const COMES_BACK = 4;
 
 // ---- Choices
 
-// A phone has little room. With one gap and a long list, show the right choice and a few others, in the order of the book.
-export const MOST_CHOICES = 6;
+// With one gap, show the whole list of the book when it fits on a phone below the question: in at most MOST_ROWS rows.
+// A longer list is cut to MOST_CHOICES: what is right, and the wrong choices that look most like it, in the order of the book.
+export const MOST_CHOICES = 6, MOST_ROWS = 7;
 export function choicesFor(question, random = Math.random) {
   const { options, a } = question;
-  if (a.length > 1 || options.length <= MOST_CHOICES) return options;
-  const right = [a[0]].flat(), others = options.filter(o => !right.includes(o));
-  while (others.length + right.length > MOST_CHOICES) others.splice(Math.floor(random() * others.length), 1);
+  if (a.length > 1 || options.length <= MOST_CHOICES || rowsOf(options) <= MOST_ROWS) return options;
+  const right = [a[0]].flat();
+  const likeness = o => Math.max(...right.map(r => alike(o, r)));
+  // At least three, also when much is right. Shuffled first, so that chance decides between choices that are equally alike.
+  const others = shuffled(options.filter(o => !right.includes(o)), random).sort((x, y) => likeness(y) - likeness(x)).slice(0, Math.max(3, MOST_CHOICES - right.length));
   return options.filter(o => right.includes(o) || others.includes(o));
+}
+
+// About how many rows the choices take next to each other on an iPhone (358 points wide, in the font of the app).
+// The same sizes as .choices.short in style.css.
+const ROW = 358, LETTER = 8, AROUND = 34, NARROWEST = 64, BETWEEN = 8;
+export function rowsOf(options) {
+  let rows = 1, used = 0;
+  for (const o of options) {
+    const width = Math.max(NARROWEST, o.length * LETTER + AROUND);
+    if (used && used + width > ROW) { rows++; used = 0; }
+    if (width > ROW) rows += Math.ceil(width / ROW) - 1;
+    used += width + BETWEEN;
+  }
+  return rows;
+}
+
+// How much two texts look alike, from 0 to 1: the part of their pairs of letters that they share. Spaces count as letters, so
+// the same beginning or ending of a word counts too, and with it the same case or gender.
+export function alike(x, y) {
+  const pairs = text => { const t = ` ${bare(text)} `; return [...t].slice(1).map((c, i) => t[i] + c); };
+  const one = pairs(x), two = pairs(y), all = one.length + two.length;
+  const shared = one.filter(p => { const i = two.indexOf(p); if (i >= 0) two.splice(i, 1); return i >= 0; }).length;
+  return 2 * shared / all;
 }
 
 export function shuffled(list, random = Math.random) {

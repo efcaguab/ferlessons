@@ -12,6 +12,7 @@ Plain JavaScript, no framework, no build step.
 | `format.js` | The format of lessons and saved answers, and a check for mistakes. [FORMAT.md](FORMAT.md) explains it. |
 | `store.js` | Keeps the answers and a copy of the lessons in the browser's database (IndexedDB). |
 | `sync.js` | Gets lessons from the private repository, and saves answers there. |
+| `sound.js` | Makes the short sound for a right answer. |
 | `app.js` | Starts the app, and switches between the screens. |
 | `screens/` | One file for each screen, and `dom.js` with what they share. `practice.js` has the four kinds of questions. |
 | `sw.js` | Keeps a copy of the app's files on the device, so it opens offline. |
@@ -19,16 +20,22 @@ Plain JavaScript, no framework, no build step.
 
 ## The rules
 
-- There are no rounds: questions go on until you stop. Every answer is saved at once, so you can stop anywhere.
+- There are no rounds: questions go on until you stop. Every answer is saved at once, so you can stop anywhere. Tests are a little different, see below.
 - “Continue” follows the book, from the first question without an answer. An exercise that you choose yourself goes on into the next ones. “Continue” stays in the lesson of the last question that was new to you, until it is done. To change, open another lesson. A review doesn't change it.
 - A question that you miss comes back after four others, until you get it right.
-- Speaking and writing exercises are not checked. You can write in a box, compare with an example, and choose “Ask me again” (like a miss) or “Got it”. They don't count in the score at the end.
+- After a miss, the grammar box of the exercise shows with the right answer.
+- A test shows nothing about right or wrong until its end. You can change an answer until you tap “Next”, and only then it is saved. Then come the score and the misses, and the misses are asked again like other questions. If you stop half way, “Continue” goes on, and the misses stay out of “Review” until the test is finished. When you take a finished test again, its answers are saved together at the end, so stopping half way drops them. In “Review”, they are like all other questions.
+- Speaking and writing exercises are not checked. You can write in a box, compare with an example, and choose “Ask me again” (like a miss) or “Got it”. When it is the only question left, “Ask me again” ends the session and leaves it under “Review”. They don't count in the score at the end.
 - Later it comes back on another day, under “Review”. The waits are 1, 3, 7, 21 and 60 days. Right the first time starts at 7 days, a miss goes back to 1 day, and each right answer after the wait goes one step up.
 - Only the first answer of a day counts for the waits.
 - With typing, capitals and punctuation make no difference. An answer that is right apart from its accents shows “Check the accents”, and comes back the next day.
 - “Count as right” is for an answer that is fine but not in the key, or a tap on the wrong choice.
 
 The app stores your answers, and works out everything else from them when it opens. So after changing a rule, such as `WAITS`, all questions follow it at once.
+
+## The sound and the colours
+
+A right answer is green and plays two short notes, like a marimba. A miss is red and silent. “Check the accents” has no colour and no sound, because it is neither. Speaking and writing exercises have none either. The notes stay silent while a recording of the lesson plays. The app makes them itself, so there is no audio file. To change them, edit the numbers at the top of `sound.js`. On an iPhone, silent mode should mute them, but not the recordings. Once you have played a recording, it may no longer mute the notes either, because an iPhone has one setting for all sound of the app.
 
 ## The sync
 

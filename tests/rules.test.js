@@ -1,7 +1,7 @@
 // The rules without a browser: checking, when a question comes back, and the format.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { choicesFor, dayOf, dueOn, fromExercise, grade, lessonNow, stateOf, unanswered } from '../rules.js';
+import { alike, choicesFor, dayOf, dueOn, fromExercise, grade, lessonNow, MOST_CHOICES, MOST_ROWS, rowsOf, stateOf, statesOf, unanswered } from '../rules.js';
 import { problemsIn, problemsInCourse, readAnswers, together, writeAnswers } from '../format.js';
 
 const at = (day, hour = 12) => new Date(2027, 0, day, hour).getTime();
@@ -63,10 +63,43 @@ test('an exercise that you choose goes on into the next ones', () => {
   assert.equal(keys(all.slice(4), all, known('a1')), 'c1');
 });
 
-test('a long list of choices is cut, and always has the right one', () => {
-  const options = [...'abcdefghijkl'];
-  for (let i = 0; i < 50; i++) { const c = choicesFor({ options, a: ['k'] }); assert.equal(c.length, 6); assert(c.includes('k')); assert.deepEqual(c, [...c].sort()); }
-  assert.equal(choicesFor({ options, a: ['k', 'a'] }).length, 12);
+test('a test stays out of the review until it is finished, and keeps its order when you take it again', () => {
+  const section = { title: 'Test', test: true }, questions = ['a', 'b'].map(key => ({ key, section }));
+  const miss = { q: 'a', t: Date.now(), r: 'wrong', a: 'x' }, half = statesOf([miss]), done = statesOf([miss, { q: 'b', t: Date.now(), r: 'right' }]), today = dayOf(Date.now());
+  assert.deepEqual(dueOn(questions, half, today), []);
+  assert.deepEqual(dueOn(questions, done, today), [questions[0]]);
+  assert.deepEqual(half.get('a').last, miss);
+  assert.deepEqual(fromExercise([...questions].reverse(), questions, done).map(q => q.key), ['b', 'a']);
+});
+
+test('the whole list of choices is there when it fits', () => {
+  const words = ['jablko', 'hruška', 'švestka', 'třešeň', 'malina', 'jahoda', 'meruňka', 'broskev', 'rybíz', 'angrešt', 'ostružina', 'borůvka'];
+  assert(rowsOf(words) <= MOST_ROWS);
+  assert.deepEqual(choicesFor({ options: words, a: ['malina'] }), words);
+  assert.equal(rowsOf(['a']), 1);
+  assert.equal(rowsOf(['x'.repeat(60)]), 2);
+  assert.equal(rowsOf(['a', 'x'.repeat(60), 'a']), 4);
+});
+
+test('a longer list is cut to what is right and the choices most like it', () => {
+  const near = ['Vidím starou ženu.', 'Vidím starou školu.', 'Vidím starého muže.', 'Vidím starou knihu.', 'Vidím novou ženu.'];
+  const far = Array.from({ length: 12 }, (_, i) => `${i} krát bych chtěl jet do Brna`);
+  const options = [...far.slice(0, 6), ...near, 'Vidím mladou ženu.', ...far.slice(6)], question = { options, a: ['Vidím mladou ženu.'] };
+  assert(rowsOf(options) > MOST_ROWS);
+  for (let i = 0; i < 20; i++) assert.deepEqual(choicesFor(question), [...near, 'Vidím mladou ženu.']);  // in the order of the book
+  // All that is right stays, and with more than one gap the whole list.
+  const two = choicesFor({ options, a: [[far[11], near[0]]] });
+  assert.equal(two.length, MOST_CHOICES);
+  assert(two.includes(far[11]) && two.includes(near[0]));
+  assert.equal(choicesFor({ options, a: [far] }).length, far.length + 3);
+  assert.equal(choicesFor({ options, a: [near[0], near[1]] }).length, options.length);
+});
+
+test('choices look alike by their letters, also at the beginning and the end of a word', () => {
+  assert.equal(alike('Káva', 'kava'), 1);
+  assert.equal(alike('pes', 'dům'), 0);
+  assert(alike('nová', 'stará') > alike('nová', 'starý'));
+  assert(alike('nový', 'nové') > alike('nový', 'mladé'));
 });
 
 test('answers survive a file, and two devices go together', () => {
@@ -74,6 +107,11 @@ test('answers survive a file, and two devices go together', () => {
   assert.deepEqual(readAnswers(writeAnswers('d', two)), two);
   assert.deepEqual(readAnswers(writeAnswers('d', [])), []);
   assert.deepEqual(together(one, two), [two[1], one[0]]);
+});
+
+test('an answer that was counted as right on another device is right here too', () => {
+  const miss = { q: 'a', t: 1, r: 'wrong' }, right = { q: 'a', t: 1, r: 'right' };
+  for (const lists of [[[miss], [right]], [[right], [miss]]]) assert.deepEqual(together(...lists), [right]);
 });
 
 test('mistakes in a lesson are found', () => {
@@ -84,6 +122,12 @@ test('mistakes in a lesson are found', () => {
   const self = a => problemsIn({ ...lesson([]), sections: [{ title: 's', exercises: [{ id: 'e', source: 's', task: 't', kind: 'self', items: [{ id: '1', q: 'x', a }] }] }] });
   assert.deepEqual([self(['text']), self(undefined)], [[], []]);
   assert.equal(self('text').length, 1);
+  assert.equal(problemsIn({ ...lesson([{ id: '1', q: 'x', a: ['a'] }]), about: 5 }).length, 1);
+  for (const more of [{ hint: 5 }, { tip: ['a'] }, { from: {} }, { write: ['a'] }, { kind: 'self', write: 'a' }, { kind: 'self', write: [1] }]) {
+    const wrong = lesson([{ id: '1', q: 'x', a: ['a'] }]);
+    Object.assign(wrong.sections[0].exercises[0], more);
+    assert.equal(problemsIn(wrong).length, 1, JSON.stringify(more));
+  }
   assert.equal(problemsIn({ format: 1, id: 'l', title: 'L' }).length, 1);
   assert.equal(problemsIn(lesson([{ id: '1', q: 'x', a: ['a'], image: 'no.jpg' }]), () => false).length, 1);
   const course = { format: 1, id: 'c', title: 'C', language: 'cs', lessons: [{ id: 'l', file: 'l/lesson.json' }] };

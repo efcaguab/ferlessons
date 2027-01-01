@@ -13,7 +13,7 @@ export function showHome(screen, { courses, states, problems, unsent }, sync, go
   const start = [];
   if (next) start.push(el('button', { class: 'main big', onclick: () => go('practice', fresh) },
     el('b', {}, fresh.length < now.questions.length ? 'Continue' : 'Start'), el('span', {}, `${nameOf(now)} · ${next.section.title}`)));
-  if (due.length) start.push(el('button', { class: 'big', onclick: () => go('practice', due) },
+  if (due.length) start.push(el('button', { class: 'big', onclick: () => go('practice', due, { review: true }) },
     el('b', {}, 'Review'), el('span', {}, `${plural(due.length, 'question')} to see again`)));
   if (!start.length) start.push(el('p', { class: 'soft' }, lessons.length ? 'All done for today. Questions come back in the next days.' : 'No lessons here yet.'));
 
@@ -47,7 +47,7 @@ function lessonBlock(lesson, isNow, next, states, go) {
     [el('h3', {}, el('span', {}, nameOf(lesson)), el('small', {}, count(lesson.questions))),
       el('progress', { max: lesson.questions.length, value: done(lesson.questions), 'aria-label': 'Progress in this lesson' })],
     () => [
-      lesson.about && el('details', { class: 'fold' }, el('summary', {}, 'About this lesson'), el('p', {}, lesson.about)),
+      lesson.about && fold(`${lesson.folder}about`, false, { class: 'fold' }, 'About this lesson', () => [el('p', {}, lesson.about)]),
       !isNow && fresh.length && el('button', { class: 'open', onclick: () => go('practice', fresh) }, `${fresh.length < lesson.questions.length ? 'Continue' : 'Start'} this lesson`),
       ...lesson.sections.map(section => {
         const mine = lesson.questions.filter(q => q.section === section);

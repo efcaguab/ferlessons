@@ -6,6 +6,7 @@ import { createRequire } from 'node:module';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { extname } from 'node:path';
+import { rowsOf } from '../rules.js';
 
 let chromium;
 try { ({ chromium } = createRequire(import.meta.url)('playwright')); } catch {
@@ -50,8 +51,8 @@ function github(files, { isPrivate = true } = {}) {
   } });
 }
 
-async function phone(t, hub) {
-  const context = await browser.newContext({ viewport: { width: 390, height: 760 }, hasTouch: true, isMobile: true });
+async function phone(t, hub, more) {
+  const context = await browser.newContext({ viewport: { width: 390, height: 760 }, hasTouch: true, isMobile: true, ...more });
   const page = await context.newPage(), errors = [];
   page.setDefaultTimeout(5000);
   page.on('pageerror', e => errors.push(e.message));
@@ -126,6 +127,23 @@ test('your own questions are there without being in the list of lessons', async 
   await sees(it.page, '.lesson h3', /Mine.*1\/1/);
 });
 
+test('all choices are there, side by side, in the rows that they were counted for', async t => {
+  const lists = [['jablko', 'hruška', 'švestka', 'třešeň', 'malina', 'jahoda', 'meruňka', 'broskev', 'angrešt', 'borůvka'], ['Vidím starou ženu.', 'Vidím starou školu.', 'Vidím psa.', 'Jedu vlakem do Brna za babičkou a dědou.', 'Jedu domů.', 'Nevím.', 'Vidím novou ženu.'], [...'abcdefghijklmnopqrst']];
+  const own = JSON.stringify({ format: 1, id: 'own', title: 'Mine', sections: [{ title: 'S', exercises: lists.map((options, i) => ({ id: `e${i}`, source: 'Own', kind: 'pick', task: `List ${i}`, options, items: [{ id: '1', q: 'Co?', a: [options[0]] }] })) }] });
+  const course = JSON.stringify({ format: 1, id: 'c', title: 'C', language: 'cs', lessons: [] });
+  const it = await phone(t, github(new Map([['courses/c/course.json', course], ['courses/c/own/lesson.json', own]]))), { page, press } = it;
+  await connect(it); await sees(page, '.lesson h3', /Mine/); await press(/^Start/);
+  for (const options of lists) {
+    await sees(page, '#context h2', `List ${lists.indexOf(options)}`); await page.evaluate(() => document.fonts.ready);
+    const buttons = page.locator('.choices.short button');
+    assert.deepEqual(await buttons.allTextContents(), options);
+    const box = await page.locator('.choices').boundingBox();
+    // A row is 48 high, with 8 between two rows.
+    assert(Math.round((box.height + 8) / 56) <= rowsOf(options));
+    await press(options[0]); await press('Next');
+  }
+});
+
 test('lessons added around yours, a corrected one and a broken one change nothing in your progress', async t => {
   const make = (id, title, items, more = {}) => JSON.stringify({ format: 1, id, title, sections: [{ title: 'S', exercises: [{ id: 'e', source: 'p. 1', kind: 'pick', task: `Task ${title}`, options: ['ano', 'ne'], items }] }], ...more });
   const item = (id, q) => ({ id, q, a: ['ano'] }), hub = github(repository()), it = await phone(t, hub);
@@ -164,25 +182,161 @@ test('a speaking exercise: write, compare, and see it again later instead of ove
   await until('the text on GitHub', () => answersIn(hub).some(a => a.a === 'jídlo: guláš'));
 });
 
+// A lesson with a question before the test, a test of three questions, and one after it.
+const withTest = () => {
+  const ask = (id, q, a) => ({ id, q, a: [a] }), part = (title, id, items, more) => ({ title, ...more, exercises: [{ id, source: 'p. 1', kind: 'pick', task: `Task ${id}`, options: ['ano', 'ne'], note: `Rule ${id}`, items }] });
+  return github(new Map([...repository(), ['courses/c/l1/lesson.json', JSON.stringify({ format: 1, id: 'l1', title: 'First', sections: [
+    part('Before', 'a', [ask('1', 'Před', 'ano')]), part('The test', 't', [ask('1', 'Jedna', 'ano'), ask('2', 'Dva', 'ano'), ask('3', 'Tři', 'ne')], { test: true }), part('After', 'z', [ask('1', 'Po', 'ano')])] })]]));
+};
+
+test('a test gives nothing away until the end, then asks the misses again', async t => {
+  const hub = withTest(), it = await phone(t, hub), { page, press, verdict } = it;
+  await page.evaluate(() => { window.notes = 0; const start = OscillatorNode.prototype.start; OscillatorNode.prototype.start = function (at) { window.notes++; return start.call(this, at); }; });
+  await connect(it); await press(/^Start/);
+  await press('ne'); assert.equal(await verdict(), 'Not yet'); await sees(page, '#verdict .rule', 'Rule a');
+  await press('Next'); await sees(page, '.sentence', 'Před'); await press('ano'); await press('Next');  // put right before the test, not in it
+  const notes = await page.evaluate(() => window.notes);
+  await sees(page, '#context', /results at the end/);
+  const quiet = async said => { await sees(page, '#verdict', said); assert.equal(await page.locator('#verdict').getAttribute('class'), null); assert.doesNotMatch(await page.locator('#practice').innerText(), /Right|Not yet|Rule t/); };
+  await press('ne'); await quiet('You chose: ne'); await press('Change my answer'); await press('ano'); await quiet('You chose: ano'); await press('Next');
+  await sees(page, '.sentence', 'Dva'); await press('ne'); await press('Next');
+  await sees(page, '.sentence', 'Tři'); await press('ano'); await quiet('You chose: ano');
+  assert.equal(await page.evaluate(() => window.notes), notes, 'no sound');
+  await press('Next'); await sees(page, '#context h1', '1 of 3');
+  assert.deepEqual(await page.locator('.missed .solution').allTextContents(), ['Dva → ano', 'Tři → ne']);
+  await page.getByRole('button', { name: 'Count as right' }).last().click(); await sees(page, '#context h1', '2 of 3');
+  await press('Practise the misses'); await sees(page, '.sentence', 'Dva'); await press('ne'); assert.equal(await verdict(), 'Not yet'); await sees(page, '#verdict .rule', 'Rule t');
+  await press('Next'); await sees(page, '.sentence', 'Po'); await press('ano'); await press('Next');
+  await sees(page, '.sentence', 'Dva'); await press('ano'); assert.equal(await verdict(), 'Right'); await press('Next');
+  await sees(page, '#context h1', '1 of 2'); await press('Done');
+  await until('the answers on GitHub', () => answersIn(hub).filter(a => a.q === 'c/l1/t/3').map(a => a.r).join() === 'right');
+});
+
+test('a test that you stop half way goes on later, and its misses wait until the end', async t => {
+  const it = await phone(t, withTest()), { page, press } = it;
+  await connect(it); await press(/^Start/); await press('ano'); await press('Next');
+  await press('ne'); await press('Next'); await sees(page, '.sentence', 'Dva'); await press('Stop');
+  await sees(page, '.start', 'The test'); assert.equal(await page.getByRole('button', { name: /^Review/ }).count(), 0);
+  await press(/^Continue/); await sees(page, '.sentence', 'Dva'); await press('ano'); await press('Next'); await press('ne'); await press('Next');
+  await sees(page, '#context h1', '2 of 3'); await sees(page, '.missed', /Jedna → ano.*You chose: ne/); await press('Stop');
+  await press(/^Review/); await sees(page, '.sentence', 'Jedna'); await press('ano'); await sees(page, '#verdict', 'Right'); await press('Next'); await press('Done');
+  // Taking it again leaves no trace until its end.
+  await sees(page, '.lesson', /First/); await press(/^Task t/);
+  await press('ne'); await press('Next'); await sees(page, '.sentence', 'Dva'); await press('Stop');
+  await sees(page, '.lesson', /First/); assert.equal(await page.getByRole('button', { name: /^Review/ }).count(), 0);
+  await press(/^Task t/); await press('ne'); await press('Next'); await press('ano'); await press('Next'); await press('ne'); await press('Next');
+  await sees(page, '#context h1', '2 of 3'); await press('Count as right'); await sees(page, '#context h1', '3 of 3');
+});
+
+test('a test with all kinds: answers can be changed, and speaking can be last', async t => {
+  const many = Array.from({ length: 14 }, (_, i) => `slovo ${i}`), exercise = (id, kind, items, more) => ({ id, source: 'p. 1', kind, task: `Task ${id}`, items, ...more });
+  const hub = github(new Map([...repository(), ['courses/c/l1/lesson.json', JSON.stringify({ format: 1, id: 'l1', title: 'First', sections: [{ title: 'The test', test: true, exercises: [
+    exercise('p', 'pick', [{ id: '1', q: 'Jedna', a: ['slovo 3'] }], { options: many }), exercise('w', 'type', [{ id: '1', q: '{} a {}', a: ['káva', 'čaj'] }]),
+    exercise('o', 'order', [{ id: '1', q: '', a: ['– A', '– B'] }]), exercise('s', 'self', [{ id: '1', q: 'Mluvte' }])] }] })]]));
+  const it = await phone(t, hub), { page, press } = it, choices = () => page.locator('.choices button').allTextContents();
+  await connect(it); await press(/^Start/);
+  await sees(page, '.sentence', 'Jedna');
+  const shown = await choices(); await press('slovo 3'); await press('Change my answer'); assert.deepEqual(await choices(), shown, 'the same choices');
+  await press('slovo 3'); await press('Next');
+  await page.getByLabel('Gap 1').fill('kava'); await page.getByLabel('Gap 2').fill('caj'); await press('Check'); await press('Change my answer');
+  assert.equal(await page.getByLabel('Gap 1').inputValue(), 'kava'); await page.getByLabel('Gap 2').fill('čaj'); await press('Check'); await press('Next');
+  await press('– B'); await press('– A'); await press('Check'); await press('Change my answer'); assert.deepEqual(await page.locator('.placed button').allTextContents(), ['– B', '– A']);
+  await press('Check'); await press('Next'); await sees(page, '.sentence', 'Mluvte'); await press('Stop');
+  await press(/^Continue/); await press('Got it');  // only the speaking question was left
+  await sees(page, '#context h1', '1 of 3'); await sees(page, '.missed', /káva.*Check the accents/); await press('Practise the misses');
+  await press('– A'); await press('– B'); await press('Check'); await press('Next'); await sees(page, '#context h1', 'All done'); await press('Done');
+});
+
+test('only a right answer makes a sound, and not through a recording or in a speaking exercise', async t => {
+  const exercise = (id, kind, items, more) => ({ id, source: 'p. 1', kind, task: `Task ${id}`, items, ...more }), sky = [{ id: '1', q: 'Nebe', a: ['modré'] }];
+  const talk = JSON.stringify({ format: 1, id: 'l1', title: 'First', sections: [{ title: 'S', exercises: [
+    exercise('a', 'type', [...sky, { ...sky[0], id: '2' }, { ...sky[0], id: '3' }]), exercise('b', 'pick', [...sky, { ...sky[0], id: '2' }], { options: ['modré', 'bílé'], audio: 'a.mp3' }), exercise('c', 'self', sky)] }] });
+  const it = await phone(t, github(new Map([...repository(), ['courses/c/l1/lesson.json', talk]])));
+  await it.page.evaluate(() => {
+    window.notes = 0;
+    const start = OscillatorNode.prototype.start;
+    OscillatorNode.prototype.start = function (at) { window.notes++; return start.call(this, at); };
+  });
+  const sounds = () => it.page.evaluate(() => window.notes), colour = () => it.page.locator('#verdict').evaluate(e => getComputedStyle(e.querySelector('b')).color);
+  await connect(it); await it.press(/^Start/);
+  const write = async text => { await it.page.getByLabel('Gap 1').fill(text); await it.press('Check'); await it.page.locator('#verdict').waitFor(); };
+  await write('bílé'); assert.deepEqual([await sounds(), await colour()], [0, 'rgb(179, 39, 24)']); await it.press('Next');
+  await write('modre'); assert.deepEqual([await sounds(), await colour()], [0, 'rgb(22, 22, 24)']); await it.press('Next');
+  await write('modré'); const one = await sounds(); assert(one > 0); assert.equal(await colour(), 'rgb(31, 122, 63)'); await it.press('Next');
+  const playing = on => it.page.locator('audio').evaluate((e, on) => Object.defineProperty(e, 'paused', { configurable: true, value: !on }), on);
+  await playing(true); await it.press('modré'); assert.equal(await it.verdict(), 'Right'); assert.equal(await sounds(), one); await it.press('Next');
+  await playing(false); await it.press('modré'); assert.equal(await sounds(), 2 * one); await it.press('Next');
+  // The missed one comes back after four others, or at the end.
+  for (let i = 0; i < 2; i++) {
+    if (await it.page.getByLabel('Gap 1').count()) { await write('modré'); await it.press('Next'); } else { const before = await sounds(); await it.press('Show an example answer'); await it.press('Got it'); assert.equal(await sounds(), before); }
+  }
+  await sees(it.page, '#context h1', '3 of 5');
+});
+
+test('the sound waits for a slow start as in Safari, and works again after another app', async t => {
+  const it = await phone(t, undefined, { colorScheme: 'dark' });
+  // Safari says “suspended” for a moment after a new one is made. `heard` has the ones that got notes, `gone` the closed ones.
+  await it.page.evaluate(() => {
+    window.made = []; window.gone = []; window.heard = [];
+    window.AudioContext = class extends AudioContext {
+      constructor() { super(); this.at = performance.now(); window.made.push(this); }
+      get state() { return performance.now() - this.at < 300 ? 'suspended' : super.state; }
+      createOscillator() { window.heard.push(this); return super.createOscillator(); }
+      close() { window.gone.push(this); return super.close(); }
+    };
+  });
+  const look = () => it.page.evaluate(() => [window.made.length, window.gone.length, window.heard.length > 0 && !window.gone.includes(window.heard.at(-1))]);
+  const colour = () => it.page.locator('#verdict b').first().evaluate(e => getComputedStyle(e).color);
+  await it.press(/^Start/); await it.press('red'); assert.equal(await colour(), 'rgb(99, 201, 138)');
+  await it.press('Next'); assert.deepEqual(await look(), [1, 0, true]);
+  await it.press('black'); assert.equal(await colour(), 'rgb(255, 138, 122)'); await it.press('Next');
+  await it.page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { configurable: true, value: true }); document.dispatchEvent(new Event('visibilitychange'));
+    Object.defineProperty(document, 'hidden', { configurable: true, value: false }); document.dispatchEvent(new Event('visibilitychange'));
+  });
+  assert.deepEqual(await look(), [1, 1, false]);
+  await it.page.getByLabel('Gap 1').fill('jsme'); await it.press('Check'); await it.page.locator('#verdict.right').waitFor();
+  await it.press('Next'); assert.deepEqual(await look(), [2, 1, true]);
+});
+
+test('without sound on the device, answers still count', async t => {
+  const it = await phone(t);
+  await it.page.evaluate(() => { window.AudioContext = class { constructor() { throw new Error('no sound'); } }; });
+  await it.press(/^Start/); await it.press('red'); assert.equal(await it.verdict(), 'Right');
+});
+
 const course = JSON.stringify({ format: 1, id: 'c', title: 'My course', language: 'cs', lessons: [{ id: 'l1', file: 'l1/lesson.json' }] });
 const lesson = JSON.stringify({ format: 1, id: 'l1', title: 'First', sections: [{ title: 'S', exercises: [{ id: 'e', source: 'p. 1', kind: 'pick', task: 'Choose', options: ['ano', 'ne'], audio: 'a.mp3', items: [{ id: '1', q: 'Jedna', a: ['ano'] }, { id: '2', q: 'Dva', a: ['ne'] }] }] }] });
 const repository = () => new Map([['courses/c/course.json', course], ['courses/c/l1/lesson.json', lesson], ['courses/c/l1/a.mp3', 'x'], ['README.md', 'hello']]);
 
-test('the verdict shows above Next, however long the page is', async t => {
-  const files = repository(), long = JSON.parse(lesson);
-  Object.assign(long.sections[0].exercises[0], { note: 'A rule.\n'.repeat(40), options: Array.from({ length: 6 }, (_, i) => `a long choice of words, number ${i}`).concat('ano', 'ne') });
+test('what matters stays in sight, however long the page is', async t => {
+  const files = repository(), long = JSON.parse(lesson), [e] = long.sections[0].exercises;
+  const lines = Array.from({ length: 12 }, (_, i) => `A line of a long dialogue, number ${i}, that needs more than one row on a phone`);
+  Object.assign(e, { note: 'A rule.\n'.repeat(40), options: lines.slice(0, 6).concat('ano', 'ne') });
+  long.sections[0].exercises.push({ id: 'o', source: 'p. 2', kind: 'order', task: 'Order', items: [{ id: '1', q: '', a: lines }] },
+    { id: 's', source: 'p. 3', kind: 'self', task: 'Speak', note: 'A rule.', items: [{ id: '1', q: lines.join(' '), a: ['An example'] }] });
   files.set('courses/c/l1/lesson.json', JSON.stringify(long));
-  const it = await phone(t, github(files));
-  await it.page.setViewportSize({ width: 320, height: 520 });
-  await connect(it); await it.press(/^Start/); await it.page.getByText('Grammar from the book').click();
-  await it.press('ano');
-  const seen = () => it.page.evaluate(() => {
-    const box = document.querySelector('#verdict').getBoundingClientRect(), next = document.querySelector('#practice footer > button').getBoundingClientRect();
-    const top = document.elementFromPoint(box.x + box.width / 2, box.y + 20);
-    return box.top >= 0 && box.bottom <= next.top && next.bottom <= innerHeight && Boolean(top.closest('#verdict'));
-  });
-  assert(await seen());
-  await it.page.locator('#practice').evaluate(e => { e.scrollTop = 0; }); assert(await seen(), 'also after scrolling up');
+  const hub = github(files), it = await phone(t, hub), { page, press } = it;
+  await page.setViewportSize({ width: 320, height: 520 });
+  await connect(it); await press(/^Start/); await page.getByText('Grammar from the book').click();
+  // Whether all of it can be seen: on the screen, and with nothing in front of it.
+  const seen = selector => page.evaluate(selector => {
+    const r = document.querySelector(selector).getBoundingClientRect(), x = r.x + Math.min(r.width / 2, 40);
+    return [r.top + 2, r.bottom - 2].every(y => document.elementFromPoint(x, y)?.closest(selector));
+  }, selector);
+  await page.locator('.choices button').first().click();
+  await sees(page, '#verdict', /You chose: A line/);
+  for (const part of ['#verdict', '#verdict .link', '#practice footer > button', '.solution']) assert(await seen(part), part);
+  await page.locator('#practice').evaluate(e => { e.scrollTop = 0; }); assert(await seen('#verdict'), 'also after scrolling up');
+  await press('Next'); await press('ne'); await press('Next');
+  while (await page.locator('.choices button').count()) await page.locator('.choices button').last().click();
+  await press('Check'); await sees(page, '#verdict', /Not yet/);
+  for (const part of ['#verdict', '#verdict .link', '#practice footer > button']) assert(await seen(part), part);
+  assert(await page.locator('.solution.more').count(), 'shows that there is more');
+  await press('Next'); await page.locator('textarea').fill('mine'); await press('Show an example answer');
+  assert(await seen('.two'), 'the buttons after the example');
+  await press('Got it'); await press('Stop');
+  await until('the text on GitHub', () => answersIn(hub).some(a => a.q === 'c/l1/s/1' && a.r === 'right' && a.a === 'mine'));
 });
 
 test('nothing moves when a picture comes in, or when you choose, take back or check an answer', async t => {
@@ -191,6 +345,7 @@ test('nothing moves when a picture comes in, or when you choose, take back or ch
   files.set('courses/c/l1/lesson.json', JSON.stringify({ format: 1, id: 'l1', title: 'First', sections: [{ title: 'S', exercises: [
     { ...e, id: 'e', task: 'Several', options: ['a', 'dobrý', long], items: [{ id: '1', q: 'Ten {} čaj je {}, a káva je taky {}.', a: ['dobrý', 'a', long] }] },
     { ...e, id: 'f', task: 'Photo', options: ['ano', long], items: [{ id: '1', q: 'Je to {}?', a: ['ano'], image: 'p.svg' }] },
+    { ...e, id: 'h', task: 'No photo yet', options: ['ano', long], items: [{ id: '1', q: 'Co {}?', a: ['ano'], image: 'gone.svg' }] },
     { ...e, id: 'g', task: 'Low', options: ['ano', 'ne'], items: [{ id: '1', q: `${'Jedna\n'.repeat(9)}{}`, a: ['ano'] }] }] }] }));
   const it = await phone(t, github(files));
   await connect(it);
@@ -211,7 +366,9 @@ test('nothing moves when a picture comes in, or when you choose, take back or ch
   const photo = await places();
   assert.equal(await it.page.evaluate(() => window.early), photo, 'the picture');
   await tap('ano'); assert.equal(await places(), photo, 'the only gap');
-  await it.press('Next'); await sees(it.page, '#context', 'Low');
+  await it.press('Next'); await sees(it.page, '.picture', /isn’t on this device yet/);
+  assert.equal(await places(), await it.page.evaluate(() => window.early), 'a picture that isn’t there');
+  await tap('ano'); await it.press('Next'); await sees(it.page, '#context', 'Low');
   await it.page.setViewportSize({ width: 390, height: 640 });
   const low = await places();
   await tap('ne'); assert.equal(await it.verdict(), 'Not yet'); assert.equal(await places(), low, 'the verdict');
@@ -289,8 +446,9 @@ test('a token that stops working shows on the first screen, with what is not sav
   assert.equal(answersIn(hub).length, 0);
   hub.fail = () => 0;
   await turnTo(it.page, 'visible');
+  // The notice also goes away while a sync is busy, so wait for the answer itself.
+  await until('the answer on GitHub', () => answersIn(hub).length === 1);
   await it.page.locator('.notice').waitFor({ state: 'detached' });
-  assert.equal(answersIn(hub).length, 1);
 });
 
 test('answers go to GitHub when you stop and when you leave the app, and only then is the list of files read again', async t => {
