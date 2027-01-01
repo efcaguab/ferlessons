@@ -16,6 +16,7 @@ const SHAPES = {
   wrong: 'M6 6l12 12M18 6L6 18',
   accents: 'M7 19h10M12 5l4-2M12 9v6',
   close: 'M6 6l12 12M18 6L6 18',
+  hear: 'M5 9.500v5h3.500l4.500 4v-13l-4.500 4zM16.500 9a4.200 4.200 0 0 1 0 6M19 6.500a7.800 7.800 0 0 1 0 11',
 };
 export function icon(name) {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), path = document.createElementNS(svg.namespaceURI, 'path');

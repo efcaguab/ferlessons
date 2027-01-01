@@ -46,6 +46,7 @@ export function problemsIn(lesson, has = () => true) {
       ids.add(item.id);
       if (typeof item.q !== 'string') say('has no q', item);
       if (item.image && file(item.image, 'image/')) say(file(item.image, 'image/'), item);
+      if (item.voice !== undefined && (typeof item.voice !== 'string' || file(item.voice, 'audio/'))) say(typeof item.voice !== 'string' ? 'voice should be a file' : file(item.voice, 'audio/'), item);
       if (e.kind === 'self' && item.a === undefined) continue;
       if (!Array.isArray(item.a) || !item.a.length) { say('a should be a list with an answer for each gap', item); continue; }
       if (item.a.some(a => ![a].flat().length || [a].flat().some(text => typeof text !== 'string' || !text))) { say('each answer should be a text, or a list of texts', item); continue; }
