@@ -166,9 +166,10 @@ test('lessons added around yours, a corrected one and a broken one change nothin
 test('a speaking exercise: write, compare, and see it again later instead of over and over', async t => {
   const talk = JSON.stringify({ format: 1, id: 'l1', title: 'First', sections: [{ title: 'S', exercises: [
     { id: 'e', source: 'p. 1', kind: 'self', task: 'Mluvte', unkeyed: true, from: 'From the manual.', hint: 'Name some food.', write: ['jídlo', 'pití'], items: [{ id: '1', q: '', a: ['knedlíky'] }] },
-    { id: 'f', source: 'p. 2', kind: 'self', task: 'Opakujte', write: [], items: [{ id: '1', q: 'Dobrý den' }] }] }] });
+    { id: 'f', source: 'p. 2', kind: 'self', task: 'Opakujte', with: true, write: [], items: [{ id: '1', q: 'Dobrý den' }] }] }] });
   const hub = github(new Map([...repository(), ['courses/c/l1/lesson.json', talk]])), it = await phone(t, hub);
-  await connect(it); await it.press(/Mluvte/);
+  await connect(it); await sees(it.page, '.exercise:not(.with)', /^p\. 1\s*Mluvte/); await sees(it.page, '.exercise.with', /^p\. 2\s*Opakujte/);
+  await it.press(/Mluvte/);
   await sees(it.page, '.hint', 'Name some food.');
   await it.page.getByLabel('jídlo').fill('guláš'); await it.press('Show an example answer');
   await sees(it.page, '.model', /knedlíky.*From the manual/);
