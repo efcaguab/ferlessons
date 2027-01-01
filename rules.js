@@ -31,8 +31,8 @@ const FIRST_TIME_RIGHT = 2;  // the level to start at
 // The number of the day on this device's calendar.
 export const dayOf = time => { const d = new Date(time); return Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5); };
 
-// From all answers to one question, oldest first, to { level, due, first }. `due` is the number of a day, `first` the time of
-// the first answer.
+// From all answers to one question, oldest first, to { level, due, first, last }. `due` is the number of a day, `first` the
+// time of the first answer, and `last` the whole last answer.
 // Only the first answer of a day moves the level: getting it right a minute after a miss proves little.
 // Practising before the question is due doesn't move it up either, but a miss then does count, when it is the first answer
 // of that day or isn't put right.
@@ -50,7 +50,7 @@ export function stateOf(answers) {
   }
   // Missed, and never put right that day, for example because the app was closed: it can come back at once.
   if (last?.r === 'wrong') due = dayOf(last.t);
-  return last && { level, due, first: answers[0].t };
+  return last && { level, due, first: answers[0].t, last: answers.at(-1) };
 }
 
 // Key of a question → its state, for the questions that have answers.
@@ -71,13 +71,18 @@ export function lessonNow(lessons, states) {
   return [...lessons.slice(at), ...lessons.slice(0, at)].find(l => unanswered(l.questions, states).length);
 }
 
-// The longest overdue first.
-export const dueOn = (questions, states, day) => questions.filter(q => states.get(q.key)?.due <= day).sort((a, b) => states.get(a.key).due - states.get(b.key).due);
+// The longest overdue first. A test that isn't finished stays out, because its misses would give results away.
+export function dueOn(questions, states, day) {
+  const unfinished = new Set(unanswered(questions, states).map(q => q.section).filter(s => s?.test));
+  return questions.filter(q => states.get(q.key)?.due <= day && !unfinished.has(q.section)).sort((a, b) => states.get(a.key).due - states.get(b.key).due);
+}
 
-// An exercise that you choose yourself: what is left of it, or else the questions that you know least well. After it come
+// An exercise that you choose yourself: what is left of it, or else the questions that you know least well. A test that you
+// take again keeps its order. After it come
 // the new questions of the next exercises, so that it never just stops. `all` has the questions of the whole lesson.
 export function fromExercise(questions, all, states) {
   const left = unanswered(questions, states), next = unanswered(all.slice(all.indexOf(questions.at(-1)) + 1), states);
+  if (!left.length && questions[0].section?.test) return [...questions, ...next];
   return [...(left.length ? left : [...questions].sort((a, b) => states.get(a.key).level - states.get(b.key).level || states.get(a.key).due - states.get(b.key).due)), ...next];
 }
 

@@ -1,7 +1,7 @@
 // The rules without a browser: checking, when a question comes back, and the format.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { choicesFor, dayOf, dueOn, fromExercise, grade, lessonNow, stateOf, unanswered } from '../rules.js';
+import { choicesFor, dayOf, dueOn, fromExercise, grade, lessonNow, stateOf, statesOf, unanswered } from '../rules.js';
 import { problemsIn, problemsInCourse, readAnswers, together, writeAnswers } from '../format.js';
 
 const at = (day, hour = 12) => new Date(2027, 0, day, hour).getTime();
@@ -61,6 +61,15 @@ test('an exercise that you choose goes on into the next ones', () => {
   assert.equal(keys(a, all, known('a1', 'b1')), 'a2 b2 c1');
   assert.equal(keys(a, all, known('a1', 'a2')), 'a1 a2 b1 b2 c1', 'all known, so again');
   assert.equal(keys(all.slice(4), all, known('a1')), 'c1');
+});
+
+test('a test stays out of the review until it is finished, and keeps its order when you take it again', () => {
+  const section = { title: 'Test', test: true }, questions = ['a', 'b'].map(key => ({ key, section }));
+  const miss = { q: 'a', t: Date.now(), r: 'wrong', a: 'x' }, half = statesOf([miss]), done = statesOf([miss, { q: 'b', t: Date.now(), r: 'right' }]), today = dayOf(Date.now());
+  assert.deepEqual(dueOn(questions, half, today), []);
+  assert.deepEqual(dueOn(questions, done, today), [questions[0]]);
+  assert.deepEqual(half.get('a').last, miss);
+  assert.deepEqual(fromExercise([...questions].reverse(), questions, done).map(q => q.key), ['b', 'a']);
 });
 
 test('a long list of choices is cut, and always has the right one', () => {

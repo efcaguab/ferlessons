@@ -1,5 +1,5 @@
 // One question on the screen at a time, for as long as you like. Every answer is saved at once, so you can stop anywhere.
-// A question that you miss comes back a few questions later, until you get it right.
+// A question that you miss comes back a few questions later, until you get it right. A test shows its results only at the end.
 import { choicesFor, COMES_BACK, grade, shuffled } from '../rules.js';
 import { playRight } from '../sound.js';
 import * as store from '../store.js';
@@ -14,11 +14,13 @@ let player;
 
 export function leavePractice() { round++; player?.pause(); player = null; }
 
-// `questions` is what to practise, in this order.
-export function startPractice(screen, state, go, questions) {
-  const mine = ++round, queue = [...questions], missed = new Set();
-  // Speaking and writing have no right answer, so they don't count in the score at the end.
-  const total = queue.filter(q => q.exercise.kind !== 'self').length;
+// `questions` is what to practise, in this order. In a review, questions from a test are like all others.
+export function startPractice(screen, state, go, questions, { review = false } = {}) {
+  const mine = ++round, queue = [...questions], missed = new Set(), { states } = state;
+  const sitting = new Map(), reported = new Set();  // the test you are in: question → answer. And the tests whose results you have seen
+  const inTest = q => Boolean(q.section.test) && !review, held = q => inTest(q) && !reported.has(q.section);
+  // Speaking and writing have no right answer, so they don't count in the score at the end. A test has its own score.
+  const total = queue.filter(q => q.exercise.kind !== 'self' && !inTest(q)).length;
   let shown = null;  // the exercise that is on the screen
   const context = el('div', { id: 'context' }), body = el('div', { id: 'question' }), foot = el('footer');
   const notice = el('p', { class: 'soft', role: 'status', hidden: true }, 'Your last answers aren’t saved yet. They are kept aside, and the app tries again with the next one.');
@@ -27,6 +29,8 @@ export function startPractice(screen, state, go, questions) {
 
   function next() {
     foot.replaceChildren();
+    const test = [...sitting.keys()][0]?.section;
+    if (test && queue[0]?.section !== test) return showResults(test);
     if (!queue.length) return finish();
     const question = queue[0];
     if (question.exercise !== shown) showContext(question);
@@ -43,6 +47,7 @@ export function startPractice(screen, state, go, questions) {
     context.replaceChildren(
       el('small', {}, e.added ? `${e.source} · not an exercise in the book` : e.source),
       el('h2', { lang: lesson.language }, e.task),
+      ...(held(queue[0]) ? [el('p', { class: 'hint' }, 'This is a test. You see the results at the end.')] : []),
       ...[e.example && el('p', { class: 'example' }, e.example), fold('Grammar from the book', e.note), fold('From the teacher’s guide', e.tip), fold('Read the text', e.text)].filter(Boolean));
     if (!e.audio) return;
     const audio = player = el('audio', { controls: true, preload: 'metadata' });
@@ -72,12 +77,13 @@ export function startPractice(screen, state, go, questions) {
       if (answeredNow) return;  // a double tap
       answeredNow = true;
       const saved = { q: question.key, t: Date.now(), r: result, ...((result !== 'right' || kind === 'self') && given && { a: given.join(' / ') }) };
+      if (held(question) && kind !== 'self') return hold(question, saved, given);
       const first = !answered.has(question.key);
       answered.add(question.key);
       queue.shift();
-      if (result !== 'right' && kind !== 'self') missed.add(question);
+      if (result !== 'right' && kind !== 'self' && !inTest(question)) missed.add(question);
       // There is nothing to get right in a speaking exercise, so it doesn't come back when it is the only one left.
-      if (result === 'wrong' && (kind !== 'self' || queue.length)) queue.splice(COMES_BACK, 0, question);
+      if (result === 'wrong' && (kind !== 'self' || (queue.length && !held(question)))) comesBack(question);
       else if (result === 'wrong') later.add(question);
       const write = save(saved);
       if (kind === 'self') { await write; if (mine === round) next(); return; }
@@ -88,7 +94,7 @@ export function startPractice(screen, state, go, questions) {
       const verdict = el('div', { id: 'verdict', role: 'status', class: result, lang: 'en' }, el('p', {}, icon(result), el('b', {}, VERDICTS[result])));
       if (result !== 'right') {
         verdict.append(el('p', { class: 'solution', lang: lesson.language }, ...solution(question)));
-        if (kind !== 'order') verdict.append(el('p', { class: 'soft' }, kind === 'type' ? 'You wrote: ' : 'You chose: ', el('span', { lang: lesson.language }, given.join(' / ') || 'nothing')));
+        if (kind !== 'order') verdict.append(yours(question, saved));
       }
       if (unkeyed) verdict.append(el('p', { class: 'soft' }, question.exercise.from ?? NO_KEY));
       if (result !== 'right') verdict.append(el('button', { class: 'link', onclick: async () => {
@@ -100,11 +106,70 @@ export function startPractice(screen, state, go, questions) {
         if (first) missed.delete(question);
         next();
       } }, 'Count as right'));
+      // After a miss, the rule is there without a tap.
+      if (result === 'wrong' && question.exercise.note) verdict.append(el('div', { class: 'rule' }, el('small', {}, 'Grammar from the book'), el('p', {}, question.exercise.note)));
       foot.replaceChildren(verdict, on);  // together at the bottom, so that it shows however long the page is
       on.focus({ preventScroll: true });
       // Keep the sentence in sight, above the verdict.
       const hidden = (body.querySelector('.sentence, .placed') ?? body).getBoundingClientRect().bottom + 8 - foot.getBoundingClientRect().top;
       if (hidden > 0) screen.scrollTop += hidden;
+    }
+  }
+
+  // A miss comes back after a few others, but never in the middle of a test: then just before it.
+  function comesBack(question) {
+    const test = queue.findIndex(held);
+    queue.splice(test < 0 ? COMES_BACK : Math.min(COMES_BACK, test), 0, question);
+  }
+
+  // An answer in a test: nothing about right or wrong, and you can still change it. It is saved when you go on.
+  function hold(question, answer, given) {
+    const on = el('button', { class: 'main', onclick: async () => {
+      for (const b of foot.querySelectorAll('button')) b.disabled = true;
+      queue.shift();
+      answered.add(question.key);
+      sitting.set(question, answer);
+      await save(answer);
+      if (mine === round) next();
+    } }, 'Next');
+    const change = el('button', { class: 'link', onclick: () => { foot.replaceChildren(); showQuestion(question); } }, 'Change my answer');
+    foot.replaceChildren(el('div', { id: 'verdict', role: 'status', lang: 'en' }, question.exercise.kind === 'order' ? el('p', {}, 'Your order is noted.') : yours(question, { a: given.join(' / ') }), change), on);
+    on.focus({ preventScroll: true });
+  }
+
+  // The end of a test: the score, and every miss with the right answer. Then the misses are asked again, now like other questions.
+  function showResults(test) {
+    shown = null;
+    player?.pause();
+    // When you stopped half way, the answers from before count too.
+    const all = state.courses.flatMap(c => c.lessons).flatMap(l => l.questions).filter(q => q.section === test), halfWay = all.some(q => !states.has(q.key));
+    const results = new Map(all.filter(q => q.exercise.kind !== 'self').map(q => [q, sitting.get(q) ?? (halfWay && states.get(q.key)?.last)]).filter(([, answer]) => answer));
+    sitting.clear();
+    reported.add(test);
+    draw();
+    screen.scrollTop = 0;
+
+    function draw() {
+      const misses = [...results].filter(([, { r }]) => r !== 'right'), again = misses.filter(([, { r }]) => r === 'wrong').map(([q]) => q);
+      const from = new Set(misses.filter(([q]) => q.exercise.unkeyed).map(([q]) => q.exercise.from ?? NO_KEY));
+      context.replaceChildren(el('small', {}, test.title), el('h1', {}, `${results.size - misses.length} of ${results.size}`), el('p', {}, 'right in this test'), ...[...from].map(text => el('p', { class: 'soft' }, text)));
+      body.replaceChildren(...misses.map(([q, answer]) => el('div', { class: 'missed' },
+        el('p', { class: 'solution', lang: q.lesson.language }, ...solution(q)),
+        answer.r === 'accents' && el('p', { class: 'soft' }, VERDICTS.accents),
+        q.exercise.kind !== 'order' && yours(q, answer),
+        el('button', { class: 'link', onclick: async e => {
+          e.target.disabled = true;
+          const right = { q: answer.q, t: answer.t, r: 'right' };
+          await save(right);
+          if (mine !== round || !reported.has(test)) return;
+          results.set(q, right);
+          draw();
+        } }, 'Count as right'))));
+      foot.replaceChildren(el('button', { class: 'main', onclick: () => {
+        for (const b of screen.querySelectorAll('#question button, footer button')) b.disabled = true;
+        queue.unshift(...again);
+        if (queue.length) next(); else go('home');
+      } }, again.length ? 'Practise the misses' : queue.length ? 'Next' : 'Done'));
     }
   }
 
@@ -125,6 +190,9 @@ function solution({ q, a, exercise }) {
   const first = a.map(x => el('b', {}, [x].flat()[0])), parts = q.split('{}');
   return parts.length === 1 ? [q, ' → ', first[0]] : parts.flatMap((text, i) => i ? [first[i - 1], text] : [text]);
 }
+
+// What you answered, to compare.
+const yours = ({ exercise, lesson }, { a }) => el('p', { class: 'soft' }, exercise.kind === 'type' ? 'You wrote: ' : 'You chose: ', el('span', { lang: lesson.language }, a || 'nothing'));
 
 // The question as a line of text, with `gaps` (elements) in its gaps, or below it when it has none.
 function sentence(q, gaps) {

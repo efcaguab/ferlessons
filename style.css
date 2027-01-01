@@ -102,7 +102,11 @@ textarea:read-only { border-color: var(--line) }
 #verdict b { font-weight: 600 }
 #verdict .link { justify-self: start; margin: -4px 0 -8px -4px }
 .solution { font-size: 19px; white-space: pre-line }
+/* The grammar box, open after a miss */
+.rule { padding-top: 10px; border-top: 1.5px solid var(--line) }
+.rule p { white-space: pre-line }
 .missed { padding: 10px 0; border-top: 1.5px solid var(--line); white-space: pre-line }
+.missed .link { margin-left: -4px }
 /* The footer has the space at the bottom too, so that nothing shows below it */
 #practice { padding-bottom: 0 }
 #practice footer { position: sticky; bottom: 0; display: grid; gap: 10px; margin-top: auto; padding: 8px 0 max(16px, env(safe-area-inset-bottom)); background: var(--bg) }

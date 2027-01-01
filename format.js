@@ -26,6 +26,7 @@ export function problemsIn(lesson, has = () => true) {
   for (const field of ['id', 'title']) if (!lesson[field]) problems.push(`The lesson has no ${field}`);
   if (!Array.isArray(lesson.sections) || lesson.sections.some(s => !s?.title || !Array.isArray(s.exercises))) return [...problems, 'sections should be a list, and each section needs a title and exercises'];
   const file = (path, type) => !has(path) ? `no file ${path}` : !typeOf(path).startsWith(type) && `the app can't show or play ${path}`;
+  for (const section of lesson.sections) if (section.test !== undefined && typeof section.test !== 'boolean') problems.push(`${section.title}: test should be true or false`);
   for (const section of lesson.sections) for (const e of section.exercises) {
     const say = (text, item) => problems.push(`${e.id}${item ? ` question ${item.id}` : ''}: ${text}`);
     if (!/^[\w-]+$/.test(e.id ?? '')) say('the id may only have letters, digits, _ and -');
