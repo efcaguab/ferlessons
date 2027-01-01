@@ -36,7 +36,7 @@ A lesson has `format` (1), `id`, `title`, an optional `number`, an optional `abo
 | --- | --- |
 | `id`, `source`, `kind`, `task`, `items` | Always there |
 | `options` | The choices, for `pick`. A question can have its own `options` instead |
-| `example`, `note`, `text` | Optional: an example, a grammar rule, a text or dialogue to read |
+| `example`, `note`, `text` | Optional: an example, a grammar box of the book, a text or dialogue to read |
 | `added` | `true` when this is not an exercise in the book, such as one made from a word list. The app says so |
 | `tip` | Optional: something from the teacher's guide of the book, such as what the exercise is for |
 | `hint` | Optional: what to do, in the app's own words. The app shows it apart from the words of the book, and has a general one for each kind |

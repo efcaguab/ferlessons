@@ -168,6 +168,23 @@ const course = JSON.stringify({ format: 1, id: 'c', title: 'My course', language
 const lesson = JSON.stringify({ format: 1, id: 'l1', title: 'First', sections: [{ title: 'S', exercises: [{ id: 'e', source: 'p. 1', kind: 'pick', task: 'Choose', options: ['ano', 'ne'], audio: 'a.mp3', items: [{ id: '1', q: 'Jedna', a: ['ano'] }, { id: '2', q: 'Dva', a: ['ne'] }] }] }] });
 const repository = () => new Map([['courses/c/course.json', course], ['courses/c/l1/lesson.json', lesson], ['courses/c/l1/a.mp3', 'x'], ['README.md', 'hello']]);
 
+test('the verdict shows above Next, however long the page is', async t => {
+  const files = repository(), long = JSON.parse(lesson);
+  Object.assign(long.sections[0].exercises[0], { note: 'A rule.\n'.repeat(40), options: Array.from({ length: 6 }, (_, i) => `a long choice of words, number ${i}`).concat('ano', 'ne') });
+  files.set('courses/c/l1/lesson.json', JSON.stringify(long));
+  const it = await phone(t, github(files));
+  await it.page.setViewportSize({ width: 320, height: 520 });
+  await connect(it); await it.press(/^Start/); await it.page.getByText('Grammar from the book').click();
+  await it.press('ano');
+  const seen = () => it.page.evaluate(() => {
+    const box = document.querySelector('#verdict').getBoundingClientRect(), next = document.querySelector('#practice footer > button').getBoundingClientRect();
+    const top = document.elementFromPoint(box.x + box.width / 2, box.y + 20);
+    return box.top >= 0 && box.bottom <= next.top && next.bottom <= innerHeight && Boolean(top.closest('#verdict'));
+  });
+  assert(await seen());
+  await it.page.locator('#practice').evaluate(e => { e.scrollTop = 0; }); assert(await seen(), 'also after scrolling up');
+});
+
 test('lessons come from GitHub, answers go there, and another device goes on from them', async t => {
   const hub = github(repository()), first = await phone(t, hub);
   await connect(first);

@@ -42,7 +42,7 @@ export function startPractice(screen, state, go, questions) {
     context.replaceChildren(
       el('small', {}, e.added ? `${e.source} · not an exercise in the book` : e.source),
       el('h2', { lang: lesson.language }, e.task),
-      ...[e.example && el('p', { class: 'example' }, e.example), fold('Grammar', e.note), fold('From the teacher’s guide', e.tip), fold('Read the text', e.text)].filter(Boolean));
+      ...[e.example && el('p', { class: 'example' }, e.example), fold('Grammar from the book', e.note), fold('From the teacher’s guide', e.tip), fold('Read the text', e.text)].filter(Boolean));
     if (!e.audio) return;
     const audio = player = el('audio', { controls: true, preload: 'metadata' });
     context.append(audio);
@@ -85,7 +85,7 @@ export function startPractice(screen, state, go, questions) {
       const verdict = el('div', { id: 'verdict', role: 'status', class: result, lang: 'en' }, el('p', {}, icon(result), el('b', {}, VERDICTS[result])));
       if (result !== 'right') {
         verdict.append(el('p', { class: 'solution', lang: lesson.language }, ...solution(question)));
-        if (kind === 'type') verdict.append(el('p', { class: 'soft' }, 'You wrote: ', given.join(' / ') || 'nothing'));
+        if (kind !== 'order') verdict.append(el('p', { class: 'soft' }, kind === 'type' ? 'You wrote: ' : 'You chose: ', el('span', { lang: lesson.language }, given.join(' / ') || 'nothing')));
       }
       if (unkeyed) verdict.append(el('p', { class: 'soft' }, question.exercise.from ?? NO_KEY));
       if (result !== 'right') verdict.append(el('button', { class: 'link', onclick: async () => {
@@ -97,10 +97,11 @@ export function startPractice(screen, state, go, questions) {
         if (first) missed.delete(question);
         next();
       } }, 'Count as right'));
-      body.append(verdict);
-      foot.replaceChildren(on);
+      foot.replaceChildren(verdict, on);  // together at the bottom, so that it shows however long the page is
       on.focus({ preventScroll: true });
-      verdict.scrollIntoView({ block: 'nearest' });
+      // Keep the sentence in sight, above the verdict.
+      const hidden = (body.querySelector('.sentence, .placed') ?? body).getBoundingClientRect().bottom + 8 - foot.getBoundingClientRect().top;
+      if (hidden > 0) screen.scrollTop += hidden;
     }
   }
 
