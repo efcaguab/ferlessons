@@ -321,6 +321,34 @@ test('going on at once leaves the voice behind', async t => {
   await it.page.waitForTimeout(600); assert.equal(await it.page.evaluate(() => window.played), 0);
 });
 
+test('the voice stops when you stop, play the recording or leave the app, and a speaking question in a test has none', async t => {
+  const item = { id: '1', q: 'Nebe?', a: ['ano'], voice: 'v.mp3' }, e = { source: 'p. 1', kind: 'pick', options: ['ano', 'ne'] };
+  const talk = JSON.stringify({ format: 1, id: 'l1', title: 'First', sections: [{ title: 'S', exercises: [{ ...e, id: 'a', task: 'Alone', items: [item] }, { ...e, id: 'b', task: 'Sound', audio: 'a.mp3', items: [item] }] }, { title: 'T', test: true, exercises: [{ id: 's', source: 'p. 1', kind: 'self', task: 'Speak', items: [item] }] }] });
+  const it = await phone(t, github(new Map([...repository(), ['courses/c/l1/lesson.json', talk], ['courses/c/l1/v.mp3', 'v']]))), { page, press } = it;
+  await page.evaluate(() => {
+    window.played = 0; window.stopped = 0;
+    HTMLMediaElement.prototype.play = async function () { window.played++; };
+    HTMLMediaElement.prototype.pause = function () { if (!this.isConnected) window.stopped++; };
+  });
+  const played = () => page.evaluate(() => window.played), wait = () => page.waitForTimeout(600), tap = name => page.evaluate(name => [...document.querySelectorAll('#practice button')].find(b => (b.getAttribute('aria-label') ?? b.textContent) === name).click(), name);
+  await connect(it); await press(/Alone/); await wait();
+  await tap('ano'); await tap('Stop'); await wait(); assert.equal(await played(), 0, 'stopped while it waits');
+  await press(/Alone/); await wait(); await tap('ne'); assert.equal(await played(), 1, 'at once after a miss');
+  const stops = await page.evaluate(() => window.stopped);
+  await page.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, value: true }); document.dispatchEvent(new Event('visibilitychange')); delete document.hidden; });
+  assert(await page.evaluate(() => window.stopped) > stops, 'another app'); await tap('Hear it'); assert.equal(await played(), 2, 'works after that');
+  await tap('Stop'); await press(/Sound/); await wait(); await tap('ano'); await page.locator('audio').dispatchEvent('play'); await wait(); assert.equal(await played(), 2, 'the recording starts while it waits');
+  await tap('Stop'); await press(/Speak/); await wait(); await tap('Show an example answer'); await wait(); assert.equal(await played(), 2, 'in a test');
+});
+
+test('lessons come in before the sound, also when the sound is smaller', async t => {
+  const files = new Map([...repository(), ['courses/c/l1/v.mp3', 'v']]), hub = github(files), it = await phone(t, hub);
+  await connect(it); await sees(it.page, '.lesson h3', 'First');
+  const id = name => hub.log.indexOf(`GET git/blobs/${createHash('sha1').update(files.get(name)).digest('hex')}`);
+  for (let i = 0; i < 50 && id('courses/c/l1/v.mp3') < 0; i++) await it.page.waitForTimeout(50);
+  assert(id('courses/c/l1/lesson.json') < id('courses/c/l1/v.mp3'));
+});
+
 test('the sound waits for a slow start as in Safari, and works again after another app', async t => {
   const it = await phone(t, undefined, { colorScheme: 'dark' });
   // Safari says “suspended” for a moment after a new one is made. `heard` has the ones that got notes, `gone` the closed ones.

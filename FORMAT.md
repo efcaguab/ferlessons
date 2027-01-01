@@ -7,6 +7,7 @@ courses/<course>/course.json            the list of lessons
 courses/<course>/<lesson>/lesson.json   one lesson
 courses/<course>/<lesson>/images/…      its pictures
 courses/<course>/<lesson>/audio/…       its sound
+courses/<course>/<lesson>/voice/…       recordings that say the answers
 courses/<course>/own/lesson.json        your own questions (optional)
 progress/<device>.json                  the answers from one device, written by the app
 ```
@@ -52,7 +53,7 @@ A lesson has `format` (1), `id`, `title`, an optional `number`, an optional `abo
 | `q` | The text. Each `{}` is a gap. Without one, the answer goes below the text |
 | `a` | A list with one answer for each gap. An answer can be a list of texts that are all right, and the first one is shown |
 | `image` | Optional: a file, from the folder of the lesson. Pictures can be jpg, png, webp, gif or svg, and sound mp3, m4a or wav |
-| `voice` | Optional: a sound file, from the folder of the lesson, that says the answer. The app plays it after you answer, and never in a test. The best thing to say is the whole sentence with the answer in it |
+| `voice` | Optional: a sound file, from the folder of the lesson, that says the answer. The app plays it after you answer, or with the example answer of a `self` question, which then needs an `a`. In a test it is silent until the results. The best thing to say is the whole sentence with the answer in it |
 
 | Kind | What you do | `a` |
 | --- | --- | --- |
