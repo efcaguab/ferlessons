@@ -326,7 +326,7 @@ test('what matters stays in sight, however long the page is', async t => {
   }, selector);
   await page.locator('.choices button').first().click();
   await sees(page, '#verdict', /You chose: A line/);
-  for (const part of ['#verdict', '#verdict .link', '#practice footer > button', '.sentence']) assert(await seen(part), part);
+  for (const part of ['#verdict', '#verdict .link', '#practice footer > button', '.solution']) assert(await seen(part), part);
   await page.locator('#practice').evaluate(e => { e.scrollTop = 0; }); assert(await seen('#verdict'), 'also after scrolling up');
   await press('Next'); await press('ne'); await press('Next');
   while (await page.locator('.choices button').count()) await page.locator('.choices button').last().click();
@@ -337,6 +337,41 @@ test('what matters stays in sight, however long the page is', async t => {
   assert(await seen('.two'), 'the buttons after the example');
   await press('Got it'); await press('Stop');
   await until('the text on GitHub', () => answersIn(hub).some(a => a.q === 'c/l1/s/1' && a.r === 'right' && a.a === 'mine'));
+});
+
+test('nothing moves when a picture comes in, or when you choose, take back or check an answer', async t => {
+  const files = repository(), e = { source: 'p. 1', kind: 'pick' }, long = 'a choice that is so long that it needs two lines';
+  files.set('courses/c/l1/p.svg', '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="240"/>');
+  files.set('courses/c/l1/lesson.json', JSON.stringify({ format: 1, id: 'l1', title: 'First', sections: [{ title: 'S', exercises: [
+    { ...e, id: 'e', task: 'Several', options: ['a', 'dobrý', long], items: [{ id: '1', q: 'Ten {} čaj je {}, a káva je taky {}.', a: ['dobrý', 'a', long] }] },
+    { ...e, id: 'f', task: 'Photo', options: ['ano', long], items: [{ id: '1', q: 'Je to {}?', a: ['ano'], image: 'p.svg' }] },
+    { ...e, id: 'h', task: 'No photo yet', options: ['ano', long], items: [{ id: '1', q: 'Co {}?', a: ['ano'], image: 'gone.svg' }] },
+    { ...e, id: 'g', task: 'Low', options: ['ano', 'ne'], items: [{ id: '1', q: `${'Jedna\n'.repeat(9)}{}`, a: ['ano'] }] }] }] }));
+  const it = await phone(t, github(files));
+  await connect(it);
+  // Keeps the place of the text, the gaps and the choices at each step, from before the picture is there.
+  await it.page.evaluate(() => {
+    window.places = () => JSON.stringify([...document.querySelectorAll('#question .sentence, #question .gap, .choices button')].map(e => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round); }));
+    new MutationObserver(() => { if (document.querySelector('#question img:not([src])')) window.early = places(); }).observe(document.querySelector('#practice'), { childList: true, subtree: true });
+  });
+  const places = () => it.page.evaluate(() => window.places());
+  const tap = name => it.page.locator('#practice').getByRole('button', { name, exact: true }).dispatchEvent('click');  // without scrolling to it first
+  await it.press(/^Several/);
+  await sees(it.page, '.sentence', /Ten/);
+  const start = await places();
+  for (const name of ['dobrý', 'a', long]) { await tap(name); assert.equal(await places(), start, name); }
+  await tap('Gap 2: a'); assert.equal(await places(), start, 'taken back');
+  await tap('a'); await tap('Check'); assert.equal(await it.verdict(), 'Right'); assert.equal(await places(), start, 'checked');
+  await it.press('Next'); await it.page.waitForFunction(() => document.querySelector('#question img')?.naturalWidth);
+  const photo = await places();
+  assert.equal(await it.page.evaluate(() => window.early), photo, 'the picture');
+  await tap('ano'); assert.equal(await places(), photo, 'the only gap');
+  await it.press('Next'); await sees(it.page, '.picture', /isn’t on this device yet/);
+  assert.equal(await places(), await it.page.evaluate(() => window.early), 'a picture that isn’t there');
+  await tap('ano'); await it.press('Next'); await sees(it.page, '#context', 'Low');
+  await it.page.setViewportSize({ width: 390, height: 640 });
+  const low = await places();
+  await tap('ne'); assert.equal(await it.verdict(), 'Not yet'); assert.equal(await places(), low, 'the verdict');
 });
 
 test('lessons come from GitHub, answers go there, and another device goes on from them', async t => {

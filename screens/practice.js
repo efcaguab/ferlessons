@@ -73,7 +73,7 @@ export function startPractice(screen, state, go, questions, { review = false } =
     let answeredNow = false;
     const options = before?.options ?? (kind === 'pick' ? choicesFor(question) : []);
     const parts = { pick, type, order, self }[kind](question, answer, before?.given, options);
-    body.replaceChildren(...[el('p', { class: 'hint' }, hintFor(question)), picture, ...parts].filter(Boolean));
+    body.replaceChildren(...[el('p', { class: 'hint' }, hintFor(question)), picture && el('div', { class: 'picture' }, picture), ...parts].filter(Boolean));
     for (const e of body.querySelectorAll('.sentence, .choices, .placed, label, textarea')) e.lang = lesson.language;
 
     // `given` is what was typed or chosen, one text for each gap.
@@ -119,10 +119,7 @@ export function startPractice(screen, state, go, questions, { review = false } =
       // Not through a recording that is playing. A miss is silent, and so is an answer with the wrong accents.
       if (result === 'right' && (!player || player.paused)) playRight();
       on.focus({ preventScroll: true });
-      // Keep the sentence in sight, above the verdict.
-      const sentence = (body.querySelector(kind === 'order' ? '.placed' : '.sentence') ?? body).getBoundingClientRect(), space = foot.getBoundingClientRect().top - 8;
-      if (sentence.bottom > space) screen.scrollTop += sentence.bottom - space;
-      else if (sentence.top < 8) screen.scrollTop -= Math.min(8 - sentence.top, space - sentence.bottom);
+      // The page itself stays where it is: after a miss, the verdict has the whole sentence too.
     }
   }
 
@@ -224,7 +221,8 @@ function sentence(q, gaps) {
 // Tap the answers into the gaps, from the first to the last. With one gap, the tap is the answer.
 function pick(question, answer, before, options) {
   const { q, a } = question, given = a.map((_, i) => a.length > 1 ? before?.[i] ?? null : null);
-  const gaps = a.map((_, i) => el('button', { class: 'gap', 'aria-label': `Gap ${i + 1}`, onclick: () => { given[i] = null; draw(); } }));
+  // Every choice is in each gap, unseen, so that a gap has room for any of them and nothing moves when you choose.
+  const gaps = a.map((_, i) => el('button', { class: 'gap', 'aria-label': `Gap ${i + 1}`, onclick: () => { given[i] = null; draw(); } }, options.map(text => el('span', { 'aria-hidden': 'true' }, text)), el('b')));
   const choices = options.map(text => el('button', { onclick: () => {
     given[given.indexOf(null)] = text;
     draw();
@@ -232,7 +230,7 @@ function pick(question, answer, before, options) {
   } }, text));
   const check = el('button', { class: 'main', onclick: finish }, 'Check');
   function draw() {
-    gaps.forEach((g, i) => { g.textContent = given[i] ?? ''; g.setAttribute('aria-label', `Gap ${i + 1}${given[i] ? `: ${given[i]}` : ''}`); g.classList.toggle('next', given.indexOf(null) === i); });
+    gaps.forEach((g, i) => { g.lastChild.textContent = given[i] ?? ''; g.setAttribute('aria-label', `Gap ${i + 1}${given[i] ? `: ${given[i]}` : ''}`); g.classList.toggle('next', given.indexOf(null) === i); });
     for (const c of choices) c.disabled = !given.includes(null);
     check.disabled = given.includes(null);
   }
