@@ -1,7 +1,7 @@
 // The goal for the day: how far you are, the week, and a moment when you get there. A day that you skipped is never shown as a miss.
 import { dayOf, doneOn, GOAL, weekOf } from '../rules.js';
 import { playGoal } from '../sound.js';
-import { el, fill, icon } from './dom.js';
+import { el, fill, icon, plural } from './dom.js';
 
 const today = () => dayOf(Date.now());
 
@@ -31,27 +31,50 @@ export function goalLine(state) {
   };
   element.update();
   line = element;
+  looked = null;
   return element;
 }
 // You can come back to the same question on another day.
 let line = null;
-document.addEventListener('visibilitychange', () => line?.update());
+document.addEventListener('visibilitychange', () => { if (document.hidden) looked = null; line?.update(); });
 
-// Monday to Sunday. A day without practice looks like a day that is still to come.
-function week(state) {
+const questions = n => n ? plural(n, 'question') : 'No questions';
+const date = (day, parts) => new Date(day * 864e5).toLocaleDateString('en-GB', { ...parts, timeZone: 'UTC' });
+
+// Monday to Sunday. A day without practice looks like a day that is still to come. With `look`, you can tap the days up to
+// today: it gets the day, and says which one to mark as the one you look at.
+function week(state, look) {
+  const buttons = new Map(), mark = chosen => { for (const [day, button] of buttons) button.setAttribute('aria-pressed', day === chosen); };
   return el('ol', { class: 'week', role: 'list' }, weekOf(today()).map(day => {
-    const done = doneOn(state.days, day), met = done >= GOAL, name = new Date(day * 864e5).toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'UTC' });
-    return el('li', { class: [met ? 'met' : done && 'some', day === today() && 'today'].filter(Boolean).join(' ') }, el('i', { role: 'img', 'aria-label': `${name}${met ? ': goal met' : done ? ': practised' : ''}` }, met && icon('right')), el('small', { 'aria-hidden': 'true' }, name[0]));
+    const done = doneOn(state.days, day), met = done >= GOAL, name = date(day, { weekday: 'long' }), result = met ? ': goal met' : done ? ': practised' : '';
+    const circle = label => [el('i', label ? { role: 'img', 'aria-label': label } : {}, met && icon('right')), el('small', { 'aria-hidden': 'true' }, name[0])];
+    const button = look && day <= today() && el('button', { 'aria-pressed': String(day === looked), 'aria-label': `${name}${result}, ${questions(done).toLowerCase()}`, onclick: () => mark(look(day)) }, circle());
+    if (button) buttons.set(day, button);
+    return el('li', { class: [met ? 'met' : done && 'some', day === today() && 'today'].filter(Boolean).join(' ') }, button || circle(name + result));
   }));
 }
 
+// The earlier day that you look at. It stays when news from the sync draws the first screen again, until you practise or leave
+// the app.
+let looked = null;
+
 // For the first screen. `more` is whether there is anything left to practise today: without it, a goal makes no sense.
+// Tap an earlier day to see its date and its number of questions in place of today’s, and tap it again, or today, to go back.
 export function goalToday(state, more) {
-  const done = doneOn(state.days, today());
-  if (done < GOAL && !more) return el('section', { class: 'goal', 'aria-label': 'This week' }, week(state));
-  return el('section', { class: 'goal', 'aria-label': 'Goal for today' },
-    el('p', {}, el('b', {}, done < GOAL ? `${done} of ${GOAL} today` : 'Done for today'), done > GOAL && el('small', {}, `${done} questions`)),
-    el('progress', { max: GOAL, value: Math.min(done, GOAL), 'aria-hidden': 'true' }), week(state));
+  const now = today(), done = doneOn(state.days, now), withGoal = done >= GOAL || more;
+  const line = (title, n) => el('p', {}, el('b', {}, title), n !== undefined && el('small', {}, questions(n)));
+  // All lines are there from the start, unseen, so that the longest one has its room and nothing moves.
+  const lines = new Map(weekOf(now).filter(day => day < now).map(day => [day, line(date(day, { weekday: 'short', day: 'numeric', month: 'short' }), doneOn(state.days, day))]));
+  lines.set(now, withGoal ? line(done < GOAL ? `${done} of ${GOAL} today` : 'Done for today', done > GOAL ? done : undefined) : line('Today', done));
+  const bar = withGoal && el('progress', { max: GOAL, 'aria-hidden': 'true' });
+  const show = day => {
+    looked = day === now ? null : day;
+    for (const [d, p] of lines) p.classList.toggle('shown', d === day);
+    if (bar) bar.value = Math.min(doneOn(state.days, day), GOAL);
+  };
+  show(lines.has(looked) ? looked : now);
+  const look = day => { show(day === looked ? now : day); return looked; };
+  return el('section', { class: 'goal', 'aria-label': withGoal ? 'Goal for today' : 'This week' }, el('div', { class: 'lines' }, [...lines.values()]), bar, week(state, look));
 }
 
 // Once, when the goal was just met. It lies over the screen, so what is below stays as it is. `stop` is what to do when
