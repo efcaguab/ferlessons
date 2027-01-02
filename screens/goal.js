@@ -1,7 +1,7 @@
 // The goal for the day: how far you are, the week, and a moment when you get there. A day that you skipped is never shown as a miss.
 import { dayOf, doneOn, GOAL, weekOf } from '../rules.js';
 import { playGoal } from '../sound.js';
-import { el, icon } from './dom.js';
+import { el, fill, icon } from './dom.js';
 
 const today = () => dayOf(Date.now());
 
@@ -24,7 +24,11 @@ export function countAnswers(state, answers) {
 export function goalLine(state) {
   const bar = el('progress', { max: GOAL, 'aria-label': 'Goal for today' }), text = el('small');
   const element = el('div', { class: 'goal-line' }, bar, text);
-  element.update = () => { const done = doneOn(state.days, today()); bar.value = Math.min(done, GOAL); text.textContent = `${done}/${GOAL}`; };
+  element.update = () => {
+    const done = doneOn(state.days, today());
+    bar.value = Math.min(done, GOAL);
+    fill(text, done < GOAL ? `${done}/${GOAL}` : [icon('right'), el('span', { class: 'only-heard' }, 'Goal met: '), done]);
+  };
   element.update();
   line = element;
   return element;

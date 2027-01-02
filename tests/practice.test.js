@@ -75,7 +75,7 @@ test('what you wrote is compared with the example, letter by letter, when they a
 
 test('an answer without anything in it is a miss, and the exercise says that it isn’t from the book', async t => {
   const it = await device(t, { github: githubWith([section('S', [exercise('e', { kind: 'type', options: undefined, added: true, items: [question('1', 'Ano?', 'ano')] })])]) });
-  await it.connect(); await it.press(/^Start/); await it.sees('place', 'p. 1 · not an exercise in the book');
+  await it.connect(); await it.press(/^Start/); await it.sees('place', /^p\. 1 · not an exercise in the book$/);
   await it.press('Check'); assert.equal(await it.verdict(), 'Not yet'); await it.sees('verdict', 'You wrote: nothing');
 });
 

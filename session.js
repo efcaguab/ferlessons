@@ -42,6 +42,11 @@ export class Session {
   // Whether a question shares its screen with the others of its exercise. A test, and what came back, always go one at a time.
   sharesScreen(question) { return !this.back.has(question) && !question.section.test && isSet(question.exercise); }
 
+  // The number of a question in its exercise, as you go through it. Those that you answered on another day count too.
+  numberOf({ exercise }) {
+    return exercise.items.length - this.queue.filter(q => q.exercise === exercise && !this.back.has(q) && !this.askedBefore(q)).length;
+  }
+
   // Whether you have answered a question before in this session. After the results of a test, its misses are asked again.
   askedBefore(question) { return this.tries.has(question) || this.reported.has(question.section); }
 

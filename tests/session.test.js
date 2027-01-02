@@ -40,6 +40,20 @@ function play(session, { misses = '', skipped = '' } = {}) {
   }
 }
 
+test('the number of a question in its exercise goes up by one each time, whatever you did before', () => {
+  const numbers = (session, missed = []) => {
+    const all = [];
+    for (let [q] = session.take(); q; [q] = session.take()) {
+      all.push(session.askedBefore(q) ? 'once more' : session.back.has(q) ? 'back' : session.numberOf(q));
+      session.answer(q, missed.includes(nameOf(q)) && !session.askedBefore(q) ? 'wrong' : 'right');
+    }
+    return all;
+  };
+  const questions = from(single('a', 7)), [one, two, ...others] = questions;
+  assert.deepEqual(numbers(new Session(questions.slice(1)), ['a3']), [2, 3, 4, 5, 6, 7, 'once more'], 'the first one was on another day');
+  assert.deepEqual(numbers(new Session([one, ...others, two], { back: [one, two] })), ['back', 3, 4, 5, 6, 7, 'back']);
+});
+
 test('a miss comes back after four others, or at the end when fewer are left', () => {
   assert.equal(play(new Session(from(single('a', 7))), { misses: 'a1 a6' }), 'a1 a2 a3 a4 a5 a1 a6 a7 a6');
   assert.equal(play(new Session(from(single('a', 1))), { misses: 'a1' }), 'a1 a1');

@@ -22,14 +22,14 @@ test('the goal counts every question once, also from another device, and says so
   await it.press(/^Start/); assert.equal(await line(it), '37/40');
   await it.press('ne'); assert.equal(await it.verdict(), 'Not yet'); assert.equal(await line(it), '38/40');
   await it.press('Count as right'); await it.sees('question', 'Question 2'); assert.equal(await line(it), '38/40');
-  await it.press('ano'); await it.press('Next'); await it.press('ano'); assert.equal(await line(it), '40/40');
+  await it.press('ano'); await it.press('Next'); await it.press('ano'); assert.equal(await line(it), 'Goal met: 40');
   assert.equal(await it.count('celebration'), 0, 'not over the verdict');
   const waves = await it.waves();
   await it.press('Next'); await it.sees('celebration', /Done for today[^]*40 questions\. That makes 2 days this week\./);
   assert.equal(await it.waves() - waves, 12, 'four notes of three waves');
   await it.press('Keep going'); assert.equal(await it.count('celebration'), 0);
   await it.sees('question', 'Question 4');
-  await it.press('ano'); await it.press('Next'); assert.equal(await line(it), '41/40'); assert.equal(await it.count('celebration'), 0);
+  await it.press('ano'); await it.press('Next'); assert.equal(await line(it), 'Goal met: 41'); assert.equal(await it.count('celebration'), 0);
   await it.press('Stop'); await it.sees('goal', /Done for today[^]*41 questions/); assert.equal(await it.count('celebration'), 0);
 });
 
@@ -65,7 +65,7 @@ test('with several questions on one screen, the goal waits until you go on', asy
   const it = await device(t, { github: withAnswers([section('Part', [exercise('e', { items: many(5) })])], 37) });
   await it.connect(); await it.press(/^Start/);
   for (const n of [1, 2, 3, 4, 5]) await it.row(n).press('ano');
-  assert.equal(await line(it), '42/40'); assert.equal(await it.count('celebration'), 0);
+  assert.equal(await line(it), 'Goal met: 42'); assert.equal(await it.count('celebration'), 0);
   await it.press('Next'); await it.sees('celebration', /42 questions/);
 });
 
@@ -113,6 +113,6 @@ test('a finished test that is taken again counts at its end, and the line above 
   const top = async () => (await it.part('question').boundingBox()).y, before = await top();
   await it.press('ano'); assert.equal(await top(), before); await it.press('Next');
   for (let i = 1; i < 4; i++) { await it.press('ano'); await it.press('Next'); assert.equal(await it.count('celebration'), 0); }
-  await it.sees('title', '4 of 4'); assert.equal(await line(it), '41/40');
+  await it.sees('title', '4 of 4'); assert.equal(await line(it), 'Goal met: 41');
   await it.press('Done'); await it.sees('celebration', /41 questions/);
 });

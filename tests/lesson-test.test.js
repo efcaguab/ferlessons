@@ -20,7 +20,7 @@ test('a test gives nothing away until the end, then asks the misses again', asyn
   assert.doesNotMatch(await screen(), /Who wrote it/);
   await it.press('Next'); await it.sees('question', 'Před'); await it.press('ano'); await it.press('Next');  // put right before the test, not in it
   const waves = await it.waves();
-  await it.sees('context', /results at the end/); assert.deepEqual(await it.texts('place'), ['p. 1']);
+  await it.sees('context', /results at the end/); assert.deepEqual(await it.texts('place'), ['p. 1 · 1 of 3']);
   const quiet = async chosen => {
     assert.deepEqual(await it.texts('chosen'), [chosen]);
     for (const part of ['verdict', 'right', 'wrong', 'sign']) assert.equal(await it.count(part), 0, part);

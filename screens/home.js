@@ -31,6 +31,9 @@ export function showHome(screen, state, sync, go) {
     ...courses.flatMap(course => [el('h2', { class: 'soft' }, course.title), ...course.lessons.map(lesson => lessonBlock(lesson, lesson === (now ?? lessons[0]), next, states, go))])].filter(Boolean));
 }
 
+// What you need to know before you choose an exercise: whether you can do it here and now.
+const sign = (name, label) => el('i', { role: 'img', 'aria-label': label }, icon(name));
+
 // Something that unfolds. What is in it is made when it opens, so that many lessons don't slow the screen down.
 function fold(id, unfolded, props, summary, inside) {
   const element = el('details', { ...props, ontoggle: () => { open.set(id, element.open); fill(); } }, el('summary', {}, summary));
@@ -59,7 +62,7 @@ function lessonBlock(lesson, isNow, next, states, go) {
             if (!questions.length) return;
             const finished = done(questions) === questions.length;
             return el('button', { class: exercise.with ? 'exercise with' : 'exercise', onclick: () => go('practice', fromExercise(questions, lesson.questions, states)) },
-              el('span', {}, el('small', {}, exercise.source), exercise.task),
+              el('span', {}, el('small', {}, exercise.source, exercise.audio && sign('listen', 'to listen to'), exercise.kind === 'self' && sign('speak', 'to say or write')), exercise.task),
               finished ? el('small', { 'aria-label': 'Done' }, icon('right')) : el('small', {}, count(questions)));
           }));
       }),
