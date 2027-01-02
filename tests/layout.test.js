@@ -17,10 +17,11 @@ const places = (it, selector) => it.page.evaluate(selector => window.places(sele
 const scrollTo = (it, end) => it.page.locator('#practice').evaluate((e, end) => { e.scrollTop = end === 'bottom' ? e.scrollHeight : 0; }, end);
 
 test('all choices are there, side by side, in the rows that they were counted for', async t => {
+  const few = [['ano', 'ne'], ['Jedu domů na kole.', 'Jedu domů vlakem.', 'Nejedu.']];  // short ones side by side, and long ones below each other
   const lists = [['jablko', 'hruška', 'švestka', 'třešeň', 'malina', 'jahoda', 'meruňka', 'broskev', 'angrešt', 'borůvka'],
     ['Vidím starou ženu.', 'Vidím starou školu.', 'Vidím psa.', 'Jedu vlakem do Brna za babičkou a dědou.', 'Jedu domů.', 'Nevím.', 'Vidím novou ženu.'],
     [...'abcdefghijklmnopqrst']];
-  const exercises = lists.map((options, i) => exercise(`e${i}`, { options, items: [question('1', 'Co?', options[0])] }));
+  const exercises = [...lists, ...few].map((options, i) => exercise(`e${i}`, { options, items: [question('1', 'Co?', options[0])] }));
   const it = await device(t, { github: githubWith([section('S', exercises)]) });
   await it.connect(); await it.press(/^Start/);
   for (const options of lists) {
@@ -30,6 +31,23 @@ test('all choices are there, side by side, in the rows that they were counted fo
     assert(Math.round((height + 8) / 56) <= rowsOf(options));  // a row is 48 high, with 8 between two rows
     await it.press(options[0]); await it.press('Next');
   }
+  const tops = () => it.part('choice').evaluateAll(all => new Set(all.map(e => e.offsetTop)).size);
+  await it.sees('task', 'Task e3'); assert.equal(await tops(), 1); await it.press('ano'); await it.press('Next');
+  await it.sees('task', 'Task e4'); assert.equal(await tops(), 3);
+});
+
+test('a field to write in has room for the whole answer, and not much more', async t => {
+  const answers = ['a', 'knedlíky', 'bílá káva bez mléka'], widths = [];
+  const width = it => it.page.getByLabel('Gap 1').evaluate(e => [e.scrollWidth > e.clientWidth, e.clientWidth]);
+  const items = answers.map((a, i) => question(`${i}`, `Otázka ${i}: {}`, [a, 'x']));
+  const it = await device(t, { github: githubWith([section('S', [exercise('e', { kind: 'type', options: undefined, items })])]) });
+  await it.connect(); await it.press(/^Start/);
+  for (const [i, answer] of answers.entries()) {
+    await it.sees('question', `Otázka ${i}`); await it.write(answer);
+    const [cut, wide] = await width(it); assert(!cut, answer); widths.push(wide);
+    await it.press('Check'); await it.press('Next');
+  }
+  assert(widths[0] < 80 && widths[0] < widths[1] && widths[1] < widths[2], widths.join());
 });
 
 test('what matters stays in sight, however long the page is', async t => {
@@ -49,12 +67,14 @@ test('what matters stays in sight, however long the page is', async t => {
   };
   await it.tap(it.part('choice').first()); await it.sees('verdict', /You chose: A line/);
   await inSight('#verdict', '#verdict .link', '#practice footer > button', '.solution');
+  assert.deepEqual([await it.page.locator('.solution.more').count(), await it.page.locator('.rule .more').count()], [0, 1], 'only the rule is too long');
   await scrollTo(it, 'top'); await inSight('#verdict');
   await it.press('Next'); await it.press('ne'); await it.press('Next');
   while (await it.count('choice')) await it.tap(it.part('choice').last());
   await it.press('Check'); await it.sees('verdict', /Not yet/);
   await inSight('#verdict', '#verdict .link', '#practice footer > button');
   assert(await it.page.locator('.solution.more').count(), 'shows that there is more');
+  await it.page.locator('.solution').evaluate(e => { e.scrollTop = e.scrollHeight; }); await it.page.locator('.solution:not(.more)').waitFor();
   await it.press('Next'); await it.part('box').fill('mine'); await it.press('Show an example answer');
   await inSight('.two');  // the buttons after the example
   await it.press('Got it'); await it.press('Stop');
@@ -67,7 +87,8 @@ test('nothing moves when a picture comes in, or when you choose, take back or ch
     exercise('e', { task: 'Several', options: ['a', 'dobrý', long], items: [question('1', 'Ten {} čaj je {}, a káva je taky {}.', 'dobrý', 'a', long)] }),
     exercise('f', { ...one, task: 'Photo', items: [{ ...question('1', 'Je to {}?', 'ano'), image: 'p.svg' }] }),
     exercise('h', { ...one, task: 'No photo yet', items: [{ ...question('1', 'Co {}?', 'ano'), image: 'gone.svg' }] }),
-    exercise('g', { task: 'Low', items: [question('1', `${'Jedna\n'.repeat(9)}{}`, 'ano')] })])],
+    exercise('g', { task: 'Low', items: [question('1', `${'Jedna\n'.repeat(9)}{}`, 'ano')] })]),
+  section('The test', [exercise('t', { task: 'Low in a test', items: [question('1', `${'Jedna\n'.repeat(9)}{}`, 'ano')] })], { test: true })],
   { 'courses/c/l1/p.svg': '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="240"/>' }) });
   await it.connect(); await measure(it);
   const PARTS = '#question .sentence, #question .gap, .choices button', now = () => places(it, PARTS);
@@ -90,6 +111,23 @@ test('nothing moves when a picture comes in, or when you choose, take back or ch
   await tap('ano'); await it.press('Next'); await it.sees('context', 'Low'); await it.page.setViewportSize({ width: 390, height: 640 });
   const low = await now();
   await tap('ne'); assert.equal(await it.verdict(), 'Not yet'); assert.equal(await now(), low, 'the verdict');
+  await it.press('Stop'); await it.press(/Low in a test/); await it.sees('context', 'Low in a test');
+  const test = await now(); await tap('ne'); await it.sees('verdict', 'You chose: ne'); assert.equal(await now(), test, 'in a test');
+});
+
+test('nothing moves on a screen with several questions to write, however long the answer is', async t => {
+  const answers = Array.from({ length: 12 }, (_, i) => Array(i + 1).fill('káva').join(' '));  // up to three lines
+  const items = answers.map((answer, i) => question(`${i + 1}`, 'Dám si {}.', answer));
+  const ways = { right: a => a, accents: a => a.replaceAll('á', 'a'), wrong: () => 'čaj' };
+  const it = await device(t, { github: githubWith([section('S', Object.keys(ways).map(way => exercise(way, { kind: 'type', options: undefined, items })))]) });
+  await it.connect(); await measure(it);
+  for (const [way, given] of Object.entries(ways)) {
+    await it.press(new RegExp(`Task ${way}`)); await it.sees('task', `Task ${way}`);
+    const now = async () => { await scrollTo(it, 'top'); return places(it, '.rows li, .rows .sentence, .rows input'); }, start = await now();
+    for (const [i, answer] of answers.entries()) { await it.row(i + 1).write(given(answer)); await it.row(i + 1).press('Check'); }
+    assert.equal(await it.count('result'), answers.length); assert.equal(await now(), start, way);
+    await it.press('Stop');
+  }
 });
 
 test('nothing moves on a screen with several questions, and its sound stays in sight', async t => {

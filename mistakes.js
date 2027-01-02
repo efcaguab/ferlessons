@@ -90,7 +90,7 @@ function problemsWithFile(path, type, has) {
 
 // A typing mistake in the name of a field. Only tools/check.js asks for these: the app goes past a field that it doesn't
 // know, because a newer version can have more of them.
-const FIELDS = {
+export const FIELDS = {
   lesson: ['format', 'id', 'title', 'number', 'about', 'sections'],
   section: ['title', 'test', 'exercises'],
   exercise: ['id', 'source', 'kind', 'task', 'items', 'options', 'example', 'note', 'text', 'textTitle', 'added', 'with', 'tip', 'hint', 'write', 'audio', 'unkeyed', 'from'],
