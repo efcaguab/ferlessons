@@ -1,33 +1,22 @@
 // One question on the screen at a time, or all questions of an exercise when they are short (together.js), for as long as
 // you like. Every answer is saved at once, so you can stop anywhere.
 // A question that you miss comes back a few questions later, until you get it right. A test shows its results only at the end.
-import { choicesFor, COMES_BACK, grade, isSet, MOST_CHOICES, shuffled } from '../rules.js';
-import { playRight } from '../sound.js';
+import { answerTo, asRight, choicesFor, COMES_BACK, isSet } from '../rules.js';
 import * as store from '../store.js';
 import { soon } from '../sync.js';
-import * as voice from '../voice.js';
-import { el, icon, plural } from './dom.js';
+import { el, icon, plural, withFile } from './dom.js';
 import { celebrate, countAnswers, goalLine } from './goal.js';
+import { hintFor, kinds, solution, VERDICTS, yours } from './kinds.js';
+import * as recordings from './recordings.js';
 import { askTogether } from './together.js';
 
-const MARIMBA = 450;  // the voice waits this long after a right answer, in milliseconds, so that the two don't mix
-const VERDICTS = { right: 'Right', accents: 'Check the accents', wrong: 'Not yet' };
-
-let round = 0;  // another number for each start, so that a slow picture can't end up in a later question
-let player;  // the recording of the exercise
+let round = 0;  // another number for each start, so that what was still going on can't end up in a later one
 let settle = null;  // what to do before you leave a screen with several questions
 
-export function leavePractice() { round++; player?.pause(); player = null; settle = null; voice.prepare(); }
+export function leavePractice() { round++; settle = null; recordings.stop(); }
 
 // The app may not come back from the background, so what is on the screen is settled now.
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') settle?.(); });
-
-// Says the answer, and gives a button to hear it again. Nothing when the question has no recording of its own.
-function sayIt(wait) {
-  if (!voice.canSay()) return false;
-  if (!player || player.paused) voice.say(wait);  // never through the recording of the exercise
-  return el('button', { class: 'link hear', onclick: () => { player?.pause(); voice.say(); } }, icon('hear'), 'Hear it');
-}
 
 // `questions` is what to practise, in this order. In a review, questions from a test are like all others.
 export function startPractice(screen, state, go, questions, { review = false } = {}) {
@@ -50,10 +39,10 @@ export function startPractice(screen, state, go, questions, { review = false } =
     settle = null;
     context.classList.remove('set');
     foot.replaceChildren();
-    voice.prepare();
+    recordings.hush();
     if (test && queue[0]?.section !== test) return showResults();
     // Not in the middle of a test, and without the tune over a recording that plays on.
-    if (!test) celebrate(state, { stop: () => go('home'), quiet: player && !player.paused && queue[0]?.exercise === shown });
+    if (!test) celebrate(state, { stop: () => go('home'), quiet: recordings.isPlaying() && queue[0]?.exercise === shown });
     if (!queue.length) return finish();
     const question = queue[0];
     if (question.exercise !== shown) showContext(question); else foldContext();
@@ -64,18 +53,14 @@ export function startPractice(screen, state, go, questions, { review = false } =
   // What belongs to the whole exercise. After the first question it folds (foldContext), but the sound stays and plays on.
   function showContext({ exercise: e, lesson }) {
     shown = e;
-    player?.pause();
-    player = null;
+    recordings.stop();
     const fold = (title, text) => text && el('details', { class: 'fold' }, el('summary', {}, title), el('p', {}, text));
     context.replaceChildren(
       el('small', {}, e.added ? `${e.source} · not an exercise in the book` : e.source),
       el('h2', { lang: lesson.language }, e.task),
       ...(held(queue[0]) ? [el('p', { class: 'hint' }, 'This is a test. You see the results at the end.')] : []),
       ...[e.example && el('p', { class: 'example' }, e.example), fold('Grammar from the book', e.note), fold('From the teacher’s guide', e.tip), e.text && el('details', { class: 'fold text' }, el('summary', e.textTitle ? { lang: lesson.language } : {}, e.textTitle ?? 'Read the text'), el('p', {}, e.text))].filter(Boolean));
-    if (!e.audio) return;
-    const audio = player = el('audio', { controls: true, preload: 'metadata', onplay: voice.hush });
-    context.append(el('div', { class: 'player' }, audio));
-    store.urlOf(lesson.folder + e.audio).catch(() => {}).then(url => { if (url) audio.src = url; else audio.replaceWith(el('p', { class: 'soft' }, 'The sound isn’t on this device yet. It comes with the next sync.')); });
+    if (e.audio) context.append(el('div', { class: 'player' }, recordings.playerFor(queue[0])));
   }
 
   // After the first question, the instructions are one line that opens with a tap. A text to read and the sound stay.
@@ -106,20 +91,18 @@ export function startPractice(screen, state, go, questions, { review = false } =
   // `before` is an answer in a test that you want to change: what was given, and the choices that were shown.
   function showQuestion(question, before) {
     const { exercise: { kind }, lesson } = question;
-    const picture = question.image && el('img', { alt: 'The picture for this question' });
-    if (picture) store.urlOf(lesson.folder + question.image).catch(() => {}).then(url => { if (url) picture.src = url; else picture.replaceWith(el('p', { class: 'soft' }, 'The picture isn’t on this device yet. It comes with the next sync.')); });
-    voice.prepare(question.voice && !held(question) ? store.urlOf(lesson.folder + question.voice) : undefined);  // silent in a test
+    const picture = question.image && el('div', { class: 'picture' }, withFile(el('img', { alt: 'The picture for this question' }), lesson.folder + question.image, 'picture'));
+    const voice = held(question) ? {} : recordings.voiceOf(question);  // silent in a test
     let answeredNow = false;
-    const options = before?.options ?? (kind === 'pick' ? choicesFor(question) : []);
-    const parts = { pick, type, order, self }[kind](question, answer, before?.given, options);
-    body.replaceChildren(...[hint(question), picture && el('div', { class: 'picture' }, picture), ...parts].filter(Boolean));
-    for (const e of body.querySelectorAll('.sentence, .choices, .placed, label, textarea')) e.lang = lesson.language;
+    const options = before?.options ?? choicesFor(question);
+    const { parts, check } = kinds[kind](question, answer, { options, before: before?.given, hear: () => hear(voice) });
+    body.replaceChildren(...[hint(question), picture, ...parts, check].filter(Boolean));
 
     // `given` is what was typed or chosen, one text for each gap.
     async function answer(result, given) {
       if (answeredNow) return;  // a double tap
       answeredNow = true;
-      const saved = { q: question.key, t: Date.now(), r: result, ...((result !== 'right' || kind === 'self') && given && { a: given.join(' / ') }) };
+      const saved = answerTo(question, result, given);
       if (held(question)) test = question.section;
       if (held(question) && kind !== 'self') return hold(question, saved, given, options);
       const first = tally(question, result);
@@ -142,23 +125,27 @@ export function startPractice(screen, state, go, questions, { review = false } =
       if (result !== 'right') said.append(el('button', { class: 'link', onclick: async () => {
         for (const b of [on, ...verdict.querySelectorAll('button')]) b.disabled = true;
         await write;
-        await save({ q: saved.q, t: saved.t, r: 'right' });
+        await save(asRight(saved));
         if (mine !== round) return;
         if (queue.includes(question)) queue.splice(queue.indexOf(question), 1);
         if (first) missed.delete(question);
         next();
       } }, 'Count as right'));
-      const hear = sayIt(result === 'right' ? MARIMBA : 0);
-      if (hear) verdict.append(hear);
+      const again = hear(voice, result);
+      if (again) verdict.append(again);
       // After a miss, the rule is there without a tap.
       if (result === 'wrong' && question.exercise.note) verdict.append(el('div', { class: 'rule' }, el('small', {}, 'Grammar from the book'), scrolling({}, question.exercise.note)));
       foot.replaceChildren(verdict, on);  // together at the bottom, so that it shows however long the page is
       long.forEach(fade);
-      // Not through a recording that is playing. A miss is silent, and so is an answer with the wrong accents.
-      if (result === 'right' && (!player || player.paused)) playRight();
       on.focus({ preventScroll: true });
       // The page itself stays where it is: after a miss, the verdict has the whole sentence too.
     }
+  }
+
+  // Plays what there is to hear with an answer, and returns a button to hear the voice again.
+  function hear(voice, result) {
+    recordings.playAnswer(voice, result);
+    return voice.address && recordings.hearButton(voice, { class: 'link hear' }, 'Hear it');
   }
 
   // Keeps the score. Returns whether this was the first answer to the question.
@@ -175,9 +162,7 @@ export function startPractice(screen, state, go, questions, { review = false } =
   function showSet(exercise) {
     const end = queue.findIndex(q => q.exercise !== exercise), questions = queue.splice(0, end < 0 ? queue.length : end);
     const set = askTogether(questions, {
-      save, marimba: MARIMBA, kinds: { pick, type }, player: () => player,
-      urlOf: q => store.urlOf(q.lesson.folder + q.voice),
-      answered: tally, forgive: q => missed.delete(q),
+      save, answered: tally, forgive: q => missed.delete(q),
       next: (again, left) => {
         if (mine !== round) return;
         for (const q of left) (answered.has(q.key) ? later : skipped).add(q);
@@ -228,7 +213,7 @@ export function startPractice(screen, state, go, questions, { review = false } =
     sitting.clear();
     if (!results.size) return next();
     shown = null;
-    player?.pause();
+    recordings.stop();
     let left = false;
     draw();
     screen.scrollTop = 0;
@@ -243,7 +228,7 @@ export function startPractice(screen, state, go, questions, { review = false } =
         q.exercise.kind !== 'order' && yours(q, answer),
         el('button', { class: 'link', onclick: async e => {
           e.target.disabled = true;
-          const right = { q: answer.q, t: answer.t, r: 'right' };
+          const right = asRight(answer);
           results.set(q, right);
           await write;
           await save(right);
@@ -260,118 +245,10 @@ export function startPractice(screen, state, go, questions, { review = false } =
 
   function finish() {
     shown = null;
-    player?.pause();
+    recordings.stop();
     const total = scored.size, well = total - missed.size;
     context.replaceChildren(...(total ? [el('h1', {}, `${well} of ${total}`), el('p', {}, 'right the first time')] : [el('h1', {}, skipped.size ? 'Done for now' : 'All done')]), ...(skipped.size ? [el('p', { class: 'hint' }, `You skipped ${plural(skipped.size, 'question')}.`)] : []), ...(later.size ? [el('p', { class: 'hint' }, 'What you still want to practise is under Review on the first screen.')] : []));
     body.replaceChildren(...[...missed].map(q => el('p', { class: 'missed', lang: q.lesson.language }, ...solution(q))));
     foot.replaceChildren(el('button', { class: 'main', onclick: () => go('home') }, 'Done'));
   }
-}
-
-// The whole sentence with the right answers in bold.
-function solution({ q, a, exercise }) {
-  if (exercise.kind === 'order') return a.flatMap(line => [line, el('br')]);
-  const first = a.map(x => el('b', {}, [x].flat()[0])), parts = q.split('{}');
-  return parts.length === 1 ? [q, ' → ', first[0]] : parts.flatMap((text, i) => i ? [first[i - 1], text] : [text]);
-}
-
-// What you answered, to compare.
-const yours = ({ exercise, lesson }, { a }) => el('p', { class: 'soft' }, exercise.kind === 'type' ? 'You wrote: ' : 'You chose: ', el('span', { lang: lesson.language }, a || 'nothing'));
-
-// The question as a line of text, with `gaps` (elements) in its gaps, or below it when it has none.
-function sentence(q, gaps) {
-  const parts = q.split('{}');
-  if (parts.length === 1) return [el('p', { class: 'sentence' }, q), ...gaps.map(g => el('p', { class: 'below' }, g))];
-  return [el('p', { class: 'sentence' }, ...parts.flatMap((text, i) => i ? [gaps[i - 1], text] : [text]))];
-}
-
-// Each kind of question: returns its elements, and calls answer(result, given) once. `before` is what was given when you
-// change an answer in a test.
-
-// Tap the answers into the gaps, from the first to the last. With one gap, the tap is the answer.
-function pick(question, answer, before, options) {
-  const { q, a } = question, given = a.map((_, i) => a.length > 1 ? before?.[i] ?? null : null);
-  // Every choice is in each gap, unseen, so that a gap has room for any of them and nothing moves when you choose.
-  const gaps = a.map((_, i) => el('button', { class: 'gap', 'aria-label': `Gap ${i + 1}`, onclick: () => { given[i] = null; draw(); } }, options.map(text => el('span', { 'aria-hidden': 'true' }, text)), el('b')));
-  const choices = options.map(text => el('button', { onclick: () => {
-    given[given.indexOf(null)] = text;
-    draw();
-    if (given.length === 1) finish();
-  } }, text));
-  const check = el('button', { class: 'main', onclick: finish }, 'Check');
-  function draw() {
-    gaps.forEach((g, i) => { g.lastChild.textContent = given[i] ?? ''; g.setAttribute('aria-label', `Gap ${i + 1}${given[i] ? `: ${given[i]}` : ''}`); g.classList.toggle('next', given.indexOf(null) === i); });
-    for (const c of choices) c.disabled = !given.includes(null);
-    check.disabled = given.includes(null);
-  }
-  function finish() {
-    for (const b of [...gaps, ...choices]) b.disabled = true;
-    check.remove();
-    // Here an accent can be the whole point, such as i or í, so there is no “nearly”.
-    answer(a.every((x, i) => [x].flat().includes(given[i])) ? 'right' : 'wrong', given);
-  }
-  draw();
-  // Side by side when they are short, or when there are many.
-  const short = choices.length > MOST_CHOICES || choices.every(c => c.textContent.length < 14);
-  const showGaps = q.includes('{}');
-  return [...sentence(q, showGaps ? gaps : []), el('div', { class: short ? 'choices short' : 'choices' }, choices), a.length > 1 && check];
-}
-
-function type({ q, a }, answer, before) {
-  const size = x => Math.max(...[x].flat().map(t => t.length));
-  const inputs = a.map((x, i) => el('input', { 'aria-label': `Gap ${i + 1}`, size: Math.min(size(x) + 2, 26), autocomplete: 'off', autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false', enterkeyhint: i < a.length - 1 ? 'next' : 'go',
-    onkeydown: e => { if (e.key !== 'Enter' || e.isComposing) return; e.preventDefault(); if (inputs[i + 1]) inputs[i + 1].focus(); else finish(); } }));
-  inputs.forEach((input, i) => { input.value = before?.[i] ?? ''; });
-  let finished = false;
-  const check = el('button', { class: 'main', onclick: finish }, 'Check');
-  function finish() {
-    if (finished) return;
-    finished = true;
-    const given = inputs.map(i => i.value.trim());
-    for (const i of inputs) i.disabled = true;
-    check.remove();
-    answer(grade(given, a), given);
-  }
-  return [...sentence(q, inputs), check];
-}
-
-// Tap the lines in the right order. A tap on a placed line takes it back.
-function order(question, answer, before = []) {
-  const placed = before.map(n => question.a[n - 1]), rest = before.length ? [] : shuffled(question.a);
-  const top = el('ol', { class: 'placed' }), below = el('div', { class: 'choices' });
-  const check = el('button', { class: 'main', onclick: () => { for (const b of top.querySelectorAll('button')) b.disabled = true; check.remove(); answer(placed.every((l, i) => l === question.a[i]) ? 'right' : 'wrong', placed.map(l => question.a.indexOf(l) + 1)); } }, 'Check');
-  function draw() {
-    const line = (text, from, to) => el('button', { onclick: () => { from.splice(from.indexOf(text), 1); to.push(text); draw(); } }, text);
-    top.replaceChildren(...placed.map(t => el('li', {}, line(t, placed, rest))));
-    below.replaceChildren(...rest.map(t => line(t, rest, placed)));
-    check.disabled = rest.length > 0;
-  }
-  draw();
-  return [question.q && el('p', { class: 'sentence' }, question.q), top, below, check];
-}
-
-// Speak or write for yourself, compare, and say how it went. What you write is never checked.
-// `write` has the headings of the boxes to write in. An empty list: nothing to write, such as when you repeat after the sound.
-function self({ q, a, exercise, lesson }, answer) {
-  const boxes = (exercise.write ?? ['']).map(name => ({ name, box: el('textarea', { rows: 2, 'aria-label': name || 'Your answer', autocomplete: 'off', autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false' }) }));
-  const written = () => boxes.filter(b => b.box.value.trim()).map(b => `${b.name && `${b.name}: `}${b.box.value.trim()}`);
-  const rate = result => () => answer(result, written().length ? written() : undefined);
-  const buttons = el('div', { class: 'two' }, el('button', { onclick: rate('wrong') }, 'Ask me again'), el('button', { class: 'main', onclick: rate('right') }, 'Got it'));
-  const show = el('button', { class: 'main', onclick: () => {
-    document.activeElement?.blur();  // puts the keyboard away
-    for (const { box } of boxes) if (box.value.trim()) box.readOnly = true; else (box.closest('label') ?? box).remove();
-    show.replaceWith(el('div', { class: 'model' }, el('small', {}, 'Example answer'), el('p', { lang: lesson.language }, a[0]), sayIt()), buttons);
-    buttons.scrollIntoView({ block: 'nearest' });
-  } }, 'Show an example answer');
-  return [q && el('p', { class: 'sentence' }, q), ...boxes.map(({ name, box }) => name ? el('label', {}, name, box) : box), a ? show : buttons];
-}
-
-// What to do, in the app's own words. An exercise can have its own `hint`.
-function hintFor({ exercise: { kind, hint, write }, a, q }) {
-  return hint || {
-    pick: a?.length > 1 ? 'Tap the answers, from the first gap to the last. Tap a gap to empty it.' : 'Tap the right answer.',
-    type: q.includes('{}') ? 'Type what goes in the gap.' : 'Type your answer.',
-    order: 'Tap the lines in the right order. Tap a placed line to take it back.',
-    self: write?.length === 0 ? 'Say it out loud.' : 'Say your answer out loud, or write it here.',
-  }[kind];
 }

@@ -1,7 +1,7 @@
 // The rules: checking an answer, when a question comes back, and what there is to do next. No browser needed.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { isSet, alike, choicesFor, dayOf, daysOf, doneOn, dueOn, fromExercise, grade, lessonNow, MOST_CHOICES, MOST_ROWS, rowsOf, stateOf, statesOf, unanswered, weekOf } from '../rules.js';
+import { isSet, alike, answerTo, asRight, choicesFor, dayOf, daysOf, doneOn, dueOn, fromExercise, grade, lessonNow, MOST_CHOICES, MOST_ROWS, rowsOf, stateOf, statesOf, unanswered, weekOf } from '../rules.js';
 
 const at = (day, hour = 12) => new Date(2027, 0, day, hour).getTime();
 const after = (...answers) => { const s = stateOf(answers.map(([day, r, hour]) => ({ t: at(day, hour), r }))); return s.due - dayOf(at(answers.at(-1)[0])); };
@@ -15,6 +15,15 @@ test('capitals, punctuation and spaces make no difference, accents do', () => {
   assert.equal(grade(['Ta', 'dobre'], ['To', 'dobré']), 'wrong');
   assert.equal(grade([''], ['je']), 'wrong');
   assert.equal(grade(['c\u030Cerny\u0301'], ['černý']), 'right', 'some keyboards write an accent as a separate sign');
+});
+
+test('an answer keeps what you gave when it was not right, and what you wrote for yourself', () => {
+  const question = kind => ({ key: 'course/l01/a/1', exercise: { kind } }), q = 'course/l01/a/1';
+  assert.deepEqual(answerTo(question('type'), 'wrong', ['ma', 'jsou'], 5), { q, t: 5, r: 'wrong', a: 'ma / jsou' });
+  assert.deepEqual(answerTo(question('type'), 'right', ['má', 'jsem'], 5), { q, t: 5, r: 'right' });
+  assert.deepEqual(answerTo(question('self'), 'right', ['Venku prší.'], 5), { q, t: 5, r: 'right', a: 'Venku prší.' });
+  assert.deepEqual(answerTo(question('self'), 'right', undefined, 5), { q, t: 5, r: 'right' }, 'said out loud');
+  assert.deepEqual(asRight({ q, t: 5, r: 'wrong', a: 'ma / jsou' }), { q, t: 5, r: 'right' }, 'the time says that it is the same answer');
 });
 
 test('a question comes back later each time you know it, and soon after a miss', () => {

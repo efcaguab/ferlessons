@@ -1,6 +1,7 @@
 // The short sound for a right answer, the same as in Fercards: two rising notes, like a marimba. The browser makes it
 // from sine waves, so there is no audio file, and it works offline.
 const NOTES = [[784, 0], [1175, 0.085]];  // pitch in Hz (G5, then D6), and when it starts, in seconds
+export const RIGHT_TAKES = 450;  // how long they take until the next sound can start, in milliseconds
 // For the goal of the day: the same wood, four notes up.
 const GOAL_NOTES = [[784, 0], [988, 0.11], [1175, 0.22], [1568, 0.36]];
 // Every note is three waves: a multiple of its pitch, how loud, and the seconds to fade out.

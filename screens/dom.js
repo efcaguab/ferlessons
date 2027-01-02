@@ -1,3 +1,6 @@
+// Small things that the screens share.
+import { urlOf } from '../store.js';
+
 // Makes elements: el('button', { class: 'main', onclick }, 'Text', child, ...). Texts are never read as HTML.
 export function el(tag, props = {}, ...children) {
   const element = document.createElement(tag);
@@ -6,6 +9,18 @@ export function el(tag, props = {}, ...children) {
     if (name.startsWith('on')) element[name] = value; else element.setAttribute(name, value === true ? '' : value);
   }
   element.append(...children.flat().filter(c => c !== undefined && c !== null && c !== false));
+  return element;
+}
+
+// For a field whose text has to stay as you type it: the phone doesn't correct it or finish it for you.
+export const AS_TYPED = { autocomplete: 'off', autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false' };
+
+// Gives a picture or a player its file, or puts a line of text in its place when that isn't on the device yet.
+export function withFile(element, path, name) {
+  urlOf(path).catch(() => {}).then(url => {
+    if (url) element.src = url;
+    else element.replaceWith(el('p', { class: 'soft' }, `The ${name} isn’t on this device yet. It comes with the next sync.`));
+  });
   return element;
 }
 

@@ -5,6 +5,15 @@
 // what was written in a speaking or writing exercise }.
 // The results: 'right', 'accents' (right apart from the accents) and 'wrong'.
 
+// The answer to keep. `given` is a list: one text for each gap, or for each box that you wrote in.
+export function answerTo({ key, exercise }, result, given, now = Date.now()) {
+  const answer = { q: key, t: now, r: result };
+  if (given && (result !== 'right' || exercise.kind === 'self')) answer.a = given.join(' / ');
+  return answer;
+}
+// “Count as right”. The time stays, because that makes it the same answer, now with another result.
+export const asRight = ({ q, t }) => ({ q, t, r: 'right' });
+
 // ---- Checking
 
 const tidy = text => String(text).normalize('NFC').toLowerCase().replace(/[.,!?…„“”"'’–-]/g, ' ').replace(/\s+/g, ' ').trim();
@@ -112,7 +121,7 @@ export const COMES_BACK = 4;
 export const MOST_CHOICES = 6, MOST_ROWS = 7;
 export function choicesFor(question, random = Math.random) {
   const { options, a } = question;
-  if (a.length > 1 || options.length <= MOST_CHOICES || rowsOf(options) <= MOST_ROWS) return options;
+  if (options.length <= MOST_CHOICES || a.length > 1 || rowsOf(options) <= MOST_ROWS) return options;
   const right = [a[0]].flat();
   const likeness = o => Math.max(...right.map(r => alike(o, r)));
   // At least three, also when much is right. Shuffled first, so that chance decides between choices that are equally alike.
