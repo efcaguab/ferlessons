@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { rowsOf } from '../rules.js';
 import { changed, device, eventually } from './helpers/device.js';
-import { exercise, githubWith, question, section } from './helpers/lessons.js';
+import { answersOf, exercise, githubWith, question, section } from './helpers/lessons.js';
 
 // Gives the page a function for the place and size of everything that matches, on the screen.
 const measure = it => it.page.evaluate(() => {
@@ -127,6 +127,17 @@ test('what matters stays in sight, however long the page is', async t => {
   await inSight(it, '.two');  // the buttons after the example
   await it.press('Got it'); await it.press('Stop');
   await eventually(() => hub.answersTo('c/l1/s/1').map(({ r, a }) => [r, a]), [['right', 'mine']]);
+});
+
+test('nothing moves when you look at an earlier day, also with large letters', async t => {
+  const date = new Date(2027, 0, 8, 12).getTime(), old = Array.from({ length: 41 }, (_, i) => ({ q: `c/l1/old/${i}`, t: date - 864e5 + i, r: 'right' }));
+  const it = await device(t, { date, github: githubWith([section('S', [exercise('e', {})])], answersOf('other', old)) });
+  await it.connect(); await it.sees('goal', '0 of 40 today'); await it.page.evaluate(() => document.fonts.ready);
+  for (const size of ['', '53px']) {
+    await it.page.evaluate(size => { document.documentElement.style.fontSize = size; }, size); await measure(it);
+    const all = '.goal progress, .week i, .start button, .lesson', before = await places(it, all);
+    for (const day of [/^Monday/, /^Thursday/, /^Thursday/]) { await it.press(day); assert.equal(await places(it, all), before, `${day} ${size}`); }
+  }
 });
 
 test('all letters follow the text size of the phone, and nothing gets wider than the screen', async t => {

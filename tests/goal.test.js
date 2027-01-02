@@ -1,7 +1,7 @@
 // The goal for the day.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { device as anyDevice } from './helpers/device.js';
+import { device as anyDevice, eventually } from './helpers/device.js';
 import { answersOf, exercise, githubWith, question, section } from './helpers/lessons.js';
 
 const many = n => Array.from({ length: n }, (_, i) => question(`${i + 1}`, `Question ${i + 1}`, 'ano'));
@@ -31,6 +31,7 @@ test('the goal counts every question once, also from another device, and says so
   assert.equal(await it.count('celebration'), 0, 'not over the verdict');
   const waves = await it.waves();
   await it.press('Next'); await it.sees('celebration', /Done for today[^]*40 questions\. That makes 2 days this week\./);
+  assert.equal(await it.part('celebration').getByRole('button').count(), 2, 'its days can’t be tapped');
   assert.equal(await it.waves() - waves, 12, 'four notes of three waves');
   await it.press('Keep going'); assert.equal(await it.count('celebration'), 0);
   await it.sees('question', 'Question 4');
@@ -47,7 +48,7 @@ test('a question that comes back counts once, and speaking counts too', async t 
   await it.sees('question', 'Question 1'); assert.equal(await line(it), '7/40');
   await it.press('ano'); assert.equal(await it.verdict(), 'Right'); assert.equal(await line(it), '7/40', 'the same question');
   await it.press('Next'); await it.press('Done'); await it.sees('start', 'All done for today');
-  assert.equal((await it.week())[2], 'Wednesday: practised (today)');
+  assert.equal((await it.week())[2], 'Wednesday: practised, 7 questions (today)');
 });
 
 test('at midnight a new day starts, also in the middle of it, and the goal of yesterday isn’t celebrated today', async t => {
@@ -57,7 +58,7 @@ test('at midnight a new day starts, also in the middle of it, and the goal of ye
   await it.press('Next'); await it.sees('question', 'Question 2'); assert.equal(await it.count('celebration'), 0);
   await it.press('ano'); assert.equal(await line(it), '1/40'); await it.press('Next'); await it.sees('question', 'Question 3');
   await it.press('Stop'); await it.sees('goal', '1 of 40 today');
-  assert.deepEqual((await it.week()).slice(1, 4), ['Tuesday', '✓ Wednesday: goal met', 'Thursday: practised (today)']);
+  assert.deepEqual((await it.week()).slice(1, 4), ['Tuesday, no questions', '✓ Wednesday: goal met, 40 questions', 'Thursday: practised, 1 question (today)']);
 });
 
 test('stopping right after the answer that meets the goal, and stopping from there', async t => {
@@ -124,16 +125,44 @@ test('the week shows days with the goal and days with some practice, and a new d
   const it = await device(t, { date: noon(8), github: githubWith(single(8), answersOf('other', before)) });
   await it.connect(); await it.sees('goal', '5 of 40 today');
   assert.deepEqual(await it.texts('weekday'), ['M', 'T', 'W', 'T', 'F', 'S', 'S']);
-  assert.deepEqual(await it.week(), ['✓ Monday: goal met', 'Tuesday: practised', 'Wednesday', '✓ Thursday: goal met', 'Friday: practised (today)', 'Saturday', 'Sunday']);
+  assert.deepEqual(await it.week(), ['✓ Monday: goal met, 40 questions', 'Tuesday: practised, 3 questions', 'Wednesday, no questions', '✓ Thursday: goal met, 41 questions', 'Friday: practised, 5 questions (today)', 'Saturday', 'Sunday']);
   await it.press(/^Start/); assert.equal(await line(it), '5/40');
   await it.later(1); await it.comeBack(); assert.equal(await line(it), '0/40', 'you come back to the same question on another day');
   await it.press('Stop'); await it.sees('goal', '0 of 40 today');
 });
 
-test('when nothing is left to practise, the first screen asks for no more, and shows only the week', async t => {
+test('a tap on a day shows its date and its number of questions, and another tap goes back to today', async t => {
+  // Here it is Friday again, with nothing on Wednesday.
+  const before = [[4, 41], [5, 1], [7, 40], [8, 5]].flatMap(([day, n]) => answersOn(day, n)), hub = githubWith(single(8), answersOf('other', before));
+  const it = await device(t, { date: noon(8), github: hub }), goal = async () => (await it.read('goal')).replace(' M T W T F S S', '');
+  await it.connect(); await it.sees('goal', '5 of 40 today'); assert.equal(await it.dayLookedAt(), '');
+  await it.press(/^Monday/); assert.equal(await goal(), 'Mon 4 Jan 41 questions'); assert.equal(await it.filled('goalBar'), 1);
+  assert.equal(await it.dayLookedAt(), 'Monday: goal met, 41 questions');
+  await it.press(/^Tuesday/); assert.equal(await goal(), 'Tue 5 Jan 1 question'); assert.equal(await it.filled('goalBar'), 1 / 40);
+  await it.press(/^Wednesday/); assert.equal(await goal(), 'Wed 6 Jan No questions'); assert.equal(await it.filled('goalBar'), 0);
+  await it.press(/^Wednesday/); assert.equal(await goal(), '5 of 40 today'); assert.equal(await it.dayLookedAt(), '');
+  await it.press(/^Thursday/); assert.equal(await goal(), 'Thu 7 Jan 40 questions');
+  await it.press(/^Friday/); assert.equal(await goal(), '5 of 40 today'); assert.equal(await it.dayLookedAt(), '');
+  assert.equal(await it.button(/^(Saturday|Sunday)/).count(), 0, 'the days to come can’t be tapped');
+  // After practising, it is about today again.
+  await it.press(/^Monday/); await it.press(/^Start/); await it.press('ano'); await it.press('Stop'); await it.sees('goal', '6 of 40 today');
+});
+
+test('the day that you look at stays when a sync brings news, and is gone when you come back to the app', async t => {
+  const hub = githubWith(single(8), answersOf('other', [...answersOn(4, 41), ...answersOn(TODAY, 5)])), it = await device(t, { github: hub });
+  const MONDAY = 'Monday: goal met, 41 questions';
+  await it.connect(); await it.sees('goal', '5 of 40 today'); await it.press(/^Monday/); await it.sees('goal', 'Mon 4 Jan');
+  for (const [path, text] of Object.entries(answersOf('third', answersOn(5, 3)))) hub.files.set(path, text);
+  await it.comeBack();  // without having left, so this only makes it sync
+  await eventually(async () => (await it.week())[1], 'Tuesday: practised, 3 questions');
+  await it.sees('goal', 'Mon 4 Jan'); assert.equal(await it.dayLookedAt(), MONDAY); assert.equal(await it.inFocus(), MONDAY, 'the keyboard and VoiceOver keep their place');
+  await it.leave(); await it.comeBack(); await it.sees('goal', '5 of 40 today'); assert.equal(await it.dayLookedAt(), '');
+});
+
+test('when nothing is left to practise, the first screen asks for no more, and shows the week', async t => {
   const it = await device(t, { github: githubWith([section('Part', [exercise('e', { items: many(1) })])]) });
   await it.connect(); await it.press(/^Start/); await it.press('ano'); await it.press('Next'); await it.press('Done');
-  await it.sees('start', /All done for today/); assert.equal(await it.read('goal'), 'M T W T F S S');
+  await it.sees('start', /All done for today/); assert.equal(await it.read('goal'), 'Today 1 question M T W T F S S');
   // But when that was enough for the goal, it says so.
   const other = await device(t, { github: withAnswers(single(1), 39) });
   await other.connect(); await other.press(/^Start/); await other.press('ano'); await other.press('Next'); await other.press('Stop here');

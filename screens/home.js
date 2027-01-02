@@ -23,12 +23,14 @@ export function showHome(screen, state, sync, go) {
   if (stuck) start.push(el('button', { class: 'notice', onclick: () => go('settings') }, el('b', {}, sync.on ? 'Sync doesn’t work' : 'Not connected to GitHub'),
     sync.on && el('span', {}, sync.problem), unsent > 0 && el('span', {}, `${plural(unsent, 'answer')} only on this device.`)));
 
+  const day = [...screen.querySelectorAll('.week button')].indexOf(document.activeElement);  // for the keyboard and VoiceOver, which would lose their place
   screen.replaceChildren(...[
     el('header', {}, el('h1', {}, 'Ferlessons'), el('button', { class: 'round', 'aria-label': 'Settings', onclick: () => go('settings') }, icon('settings'))),
     lessons.length > 0 && goalToday(state, Boolean(next || again)),
     el('div', { class: 'start' }, start),
     ...problems.map(text => el('p', { class: 'soft', role: 'status' }, text)),
     ...courses.flatMap(course => [el('h2', { class: 'soft' }, course.title), ...course.lessons.map(lesson => lessonBlock(lesson, lesson === (now ?? lessons[0]), next, states, go))])].filter(Boolean));
+  if (day >= 0) screen.querySelectorAll('.week button')[day]?.focus({ preventScroll: true });
 }
 
 // What you need to know before you choose an exercise: whether you can do it here and now.
