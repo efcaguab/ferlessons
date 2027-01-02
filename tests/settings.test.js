@@ -36,6 +36,16 @@ test('a new token that doesn’t work leaves the old one in its place', async t 
   await eventually(() => hub.answers().length, 1); await it.reopen(); await it.sync();
 });
 
+test('a token that can only read is refused, and so is a text that is no token', async t => {
+  const hub = githubWith(), it = await device(t, { github: hub }), refused = text => it.page.locator('form', { hasText: text }).waitFor();
+  const READS = 'The token can’t write to this repository. Set its “Contents” to “Read and write”.', NONE = 'GitHub didn’t accept the token. Make a new one.';
+  await it.tryToConnect({ token: 'reader' }); await refused(READS);
+  await it.write('github_pat_…', 'Token'); await it.press('Connect'); await refused(NONE);
+  await it.write('good', 'Token'); await it.press('Connect'); await it.button('Settings').waitFor();
+  await it.press('Settings'); await it.useToken('reader'); await refused(READS); await connected(it); assert.equal(await it.count('notice'), 0, 'the old one still works');
+  await it.press('Back'); await it.press(/^Start/); await it.press('ano'); await it.press('Next'); await it.press('Stop'); await eventually(() => hub.answers().length, 1);
+});
+
 test('you can go on with a question while the app connects', async t => {
   const hub = githubWith(), it = await device(t, { github: hub }); let answer;
   hub.slow = new Promise(done => { answer = done; });

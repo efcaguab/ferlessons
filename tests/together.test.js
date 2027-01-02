@@ -181,3 +181,29 @@ test('when you skip everything there is no score', async t => {
   await it.sees('title', 'Done for now'); await it.sees('context', 'You skipped 4 questions.'); await it.press('Done');
   await it.sees('lessonName', /0\/4/);
 });
+
+test('when you check several at once, a wrong accent isn’t right', async t => {
+  const it = await device(t, { github: githubWith([section('S', [exercise('t', { kind: 'type', options: undefined, items: four('Slovo', 'čaj') })])]) });
+  await it.connect(); await it.press(/^Start/); await it.row(1).write('caj'); await it.row(2).write('čaj');
+  await it.press('Check 2'); await it.row(1).sees('result', 'Check the accents'); await it.row(2).sees('result', 'Right');
+  assert.equal(await it.read('heard'), '1 of 2 right'); assert.equal(await it.waves(), 0);
+});
+
+test('what you write for speaking questions is never lost: one button shows the examples, and it is kept when you stop', async t => {
+  const hub = githubWith([section('S', [exercise('s', { kind: 'self', options: undefined, items: four('Cena', 'sto korun') })])], { 'courses/c/l1/v.mp3': 'the voice' }), it = await device(t, { github: hub });
+  await it.connect(); await it.press(/^Start/); await it.sees('footer', 'Skip this exercise');
+  await it.row(1).write('jedna', 'Your answer'); await it.sees('footer', /answered Show$/); await it.row(2).write('dvě', 'Your answer');
+  await it.press('Show 2'); await it.sees('footer', '2 of 4 answered Skip the rest'); assert.equal(await it.count('result'), 2);
+  assert.deepEqual([await it.listen(), await it.read('heard')], [[], ''], 'nothing here is right or wrong');
+  await it.row(3).write('tři', 'Your answer'); await it.tap(it.part('footer').getByRole('button')); assert.deepEqual(await it.listen(), ['the voice'], 'as always when it is only one');
+  await it.row(4).write('čtyři', 'Your answer'); await it.press('Stop');
+  await eventually(() => hub.answers().map(({ r, a }) => [r, a]), ['jedna', 'dvě', 'tři', 'čtyři'].map(text => ['right', text]));
+});
+
+test('when you stop in the middle of a word, that is no miss, and a right answer counts', async t => {
+  const hub = githubWith([section('S', [exercise('t', { kind: 'type', options: undefined, items: four('Slovo', 'čaj') })])]), it = await device(t, { github: hub });
+  await it.connect(); await it.press(/^Start/);
+  await it.row(1).write('káva'); await it.row(2).write('ča'); await it.press('Stop'); await eventually(() => hub.answers().map(({ q, r }) => [q, r]), [['c/l1/t/1', 'wrong']]);
+  await it.press(/^Continue/); await it.sees('question', 'Slovo 1'); await it.write('čaj'); await it.press('Check'); await it.press('Next');
+  await it.sees('row', 'Slovo 2'); await it.row(1).write('čaj'); await it.press('Stop'); await eventually(() => hub.answersTo('c/l1/t/2').map(({ r }) => r), ['right']);
+});

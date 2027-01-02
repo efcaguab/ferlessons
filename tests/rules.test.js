@@ -217,6 +217,7 @@ test('two texts are compared letter by letter, without capitals and punctuation'
   const look = (...texts) => { const { one, two, common } = letterByLetter(...texts); return [...[one, two].map(parts => parts.map(p => p.differs ? `[${p.text}]` : p.text).join('')), Math.round(100 * common)]; };
   assert.deepEqual(look('polevka', 'polévku'), ['pol[e]vk[a]', 'pol[é]vk[u]', 71]);
   assert.deepEqual(look('dám si osum piv', 'Dám si osm piv!'), ['dám si os[u]m piv', 'Dám si osm piv!', 93]);
+  assert.deepEqual(look('dobrýden', 'Dobrý den!'), ['dobrýden', 'Dobrý[ ]den!', 89], 'a space counts');
   assert.deepEqual(look('čaj'.normalize('NFD'), 'čaje'), ['čaj', 'čaj[e]', 86], 'an accent can be a sign of its own');
   assert.deepEqual(look('', 'ano'), ['', '[ano]', 0]); assert.deepEqual(look('', ''), ['', '', 0]);
 });

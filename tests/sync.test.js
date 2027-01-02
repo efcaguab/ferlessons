@@ -225,6 +225,7 @@ test('after Disconnect nothing goes to GitHub, but your answers stay, and go alo
   await it.connect(); await it.press(/^Start/); await it.press('ano'); await it.press('Next'); await it.press('Stop');
   await eventually(() => hub.answers().length, 1);
   await it.press('Settings'); await it.press('Disconnect this device'); await it.sees('sheet', /Your answers stay on this device/);
+  const [cancel, disconnect] = await Promise.all(['Cancel', 'Disconnect'].map(name => it.placeOf(it.button(name)))); assert(cancel.x < disconnect.x, 'on the side of the first button');
   await it.press('Cancel'); await it.gone('sheet'); await it.page.getByText('Connected to me/data.').waitFor();
   await it.press('Disconnect this device'); await it.press('Disconnect'); await it.button('Connect').waitFor();
   assert.equal(await it.page.getByText(/Last sync/).count(), 0); await it.press('Back');
@@ -237,7 +238,14 @@ test('after Disconnect nothing goes to GitHub, but your answers stay, and go alo
   // Its address is fine too, and so are the spaces that come along when you paste something.
   await it.tryToConnect({ repository: ' https://github.com/me/my.github.io.git ', token: ' good ' }); await it.button('Settings').waitFor();
   assert.equal(hub.answers().length, 2);
-  await it.press('Settings'); await it.page.getByText('Connected to me/my.github.io.').waitFor();
+  await it.press('Settings'); await it.page.getByText('Connected to me/my.github.io.').waitFor(); await it.page.getByText(/Last sync/).waitFor();
+  await it.disconnect(); await it.press('Back'); hub.fail = path => path.startsWith('git/trees/') ? 500 : 0;
+  await it.tryToConnect({ repository: 'me/other' });
+  for (const again of [false, true]) {
+    if (again) await it.reopen();
+    await it.press('Settings'); await it.page.getByText('Connected to me/other.').waitFor(); await it.sees('notice', /./);
+    assert.equal(await it.page.getByText(/Last sync/).count(), 0, 'this repository has had none');
+  }
 });
 
 test('a recording that was replaced on GitHub sounds new at once', async t => {

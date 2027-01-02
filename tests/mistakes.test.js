@@ -98,6 +98,7 @@ test('a rule is how one line of the grammar box begins', () => {
   assert.deepEqual(problems(['Ma:', 'N:', 'F:'], note), ['e question 1: “N:” should be how one line of the note begins', 'e question 1: “F:” should be how one line of the note begins']);
   assert.deepEqual(problems('Ma:'), ['e question 1: “Ma:” should be how one line of the note begins']);
   for (const rule of ['', 5, [5], null]) assert.deepEqual(problems(rule, note), ['e question 1: rule should be a text, or a list of texts']);
+  assert.deepEqual(problemsInLesson(withExercise({ note, kind: 'self', items: [{ ...question, rule: 'Ma:' }] })), ['e question 1: a rule explains a miss, and here there is none']);
 });
 
 test('each mistake in a list of lessons is named', () => {

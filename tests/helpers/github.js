@@ -1,4 +1,4 @@
-// Stands in for api.github.com. It has one repository, with one token that works.
+// Stands in for api.github.com. It has one repository, with one token that works, and one that can only read.
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -12,6 +12,7 @@ const HEADERS = { 'access-control-allow-origin': '*', 'access-control-allow-head
 
 export class GitHub {
   token = 'good';
+  reader = 'reader';
   isPrivate = true;
   online = true;
   slow = null;     // a promise that every answer waits for
@@ -36,11 +37,13 @@ export class GitHub {
     const request = route.request(), method = request.method(), path = new URL(request.url()).pathname.replace(/^\/repos\/[^/]+\/[^/]+\/?/, '');
     const reply = (status, body = {}, headers = {}) => route.fulfill({ status, headers: { ...HEADERS, ...headers }, body: typeof body === 'string' ? body : JSON.stringify(body) });
     if (method === 'OPTIONS') return reply(204, '');
-    if (request.headers().authorization !== `Bearer ${this.token}`) return reply(401);
+    const token = request.headers().authorization.replace('Bearer ', '');
+    if (![this.token, this.reader].includes(token)) return reply(401);
     const failure = this.fail(path, method);
     this.log.push(`${method} ${path}`);
     if (failure) return reply(failure.status ?? failure, failure.body, failure.headers);
     await this.#held.get(path);
+    if (token === this.reader && method !== 'GET') return reply(403);
     if (method === 'POST' && path === 'git/blobs') return this.files.size ? reply(201, { sha: this.shaOf(request.postDataJSON().content) }) : reply(409);
     return method === 'PUT' ? this.write(path.replace('contents/', ''), request.postDataJSON(), reply) : this.read(path, reply);
   }

@@ -44,7 +44,8 @@ test('an answer with several parts is as good as the worst of them', async t => 
   assert.equal(await it.part('choice').first().isEnabled(), false); assert.equal(await check.count(), 0, 'you have answered');
   await it.press('Next'); await it.press('ano'); await it.press('ne'); await it.press('Check');
   assert.equal(await said(), 'Right', 'and no more than that');
-  await it.press('Next'); assert(await it.leavesTypingAlone()); await it.write('káva'); await it.write(' caj ', 'Gap 2'); await it.press('Check');
+  await it.press('Next'); assert(await it.leavesTypingAlone()); await it.write(' caj ', 'Gap 2'); await it.key('Enter'); assert.equal(await it.count('verdict'), 0, 'not with an empty gap');
+  await it.page.keyboard.type('káva'); await it.press('Check');  // in that gap by now
   assert.equal(await said(), 'Check the accents káva a čaj You wrote: káva / caj Count as right');
   assert.equal(await it.page.getByLabel('Gap 1').isEnabled(), false); assert.equal(await check.count(), 0);
   await it.press('Next'); await it.write('kafe'); await it.write('rum', 'Gap 2'); await it.press('Check');
@@ -90,7 +91,7 @@ test('an answer that is fine but not in the key can count as right', async t => 
 
 test('lines to put in order get a number where they are', async t => {
   const lines = ['– Ahoj!', '– Ahoj!', '– Jak se máš?', '– Dobře.'];  // the same words twice
-  const hub = githubWith([section('S', [exercise('o', { kind: 'order', options: undefined, items: [question('1', '', ...lines)] })])]), it = await device(t, { github: hub });
+  const hub = githubWith([section('S', [exercise('o', { kind: 'order', options: undefined, items: ['1', '2'].map(id => question(id, `Dialog ${id}`, ...lines)) })])]), it = await device(t, { github: hub });
   await it.connect(); await it.press(/^Start/);
   const line = (text, n = 0) => it.part('choice').filter({ hasText: text }).nth(n), number = (...which) => line(...which).locator('b').textContent();
   const places = () => it.part('choice').evaluateAll(all => all.map(e => `${e.querySelector('span').textContent} ${e.getBoundingClientRect().y}`));
@@ -103,8 +104,12 @@ test('lines to put in order get a number where they are', async t => {
   // Now each has the number that it should have, and says whether it had it.
   const marks = async (...which) => [await number(...which), await line(...which).getAttribute('class')];
   assert.deepEqual([await marks('Ahoj', 1), await marks('Ahoj'), await marks('Jak'), await marks('Dobře')], [['1', 'chosen right'], ['2', 'chosen wrong'], ['3', 'chosen wrong'], ['4', 'chosen right']]);
-  assert.deepEqual(await places(), before, 'nothing moved'); assert.equal(hub.answers().length, 0);
-  await it.press('Count as right'); await it.press('Done'); await eventually(() => hub.answers().map(({ r }) => r), ['right']);
+  assert.deepEqual(await places(), before, 'nothing moved');
+  await it.press('Next'); await it.sees('question', 'Dialog 2');  // now the other way round
+  for (const which of [['Ahoj'], ['Jak'], ['Dobře'], ['Ahoj', 1]]) await it.tap(line(...which));
+  await it.press('Check'); assert.deepEqual([await marks('Ahoj'), await marks('Ahoj', 1), await marks('Jak'), await marks('Dobře')], [['1', 'chosen right'], ['2', 'chosen wrong'], ['3', 'chosen wrong'], ['4', 'chosen wrong']]);
+  await it.press('Count as right'); await it.press('Stop');
+  await eventually(() => hub.answers().map(({ q, r, a }) => [q, r, a]), [['c/l1/o/1', 'wrong', '1 / 3 / 1 / 4'], ['c/l1/o/2', 'right', undefined]]);
 });
 
 test('what you wrote is compared with the example, letter by letter, when they are nearly the same', async t => {
