@@ -18,28 +18,37 @@ test('an answer that the database doesn’t take is kept, also when you close th
   await it.sync(); assert.equal(hub.answers().length, 1);
 });
 
+// Taps on all of these while the phone is still busy with saving. Some of them may be switched off by then.
+async function whileBusy(it, ...names) {
+  const done = await it.busy();
+  for (const name of names) { await it.button(name).click({ force: true }); await it.page.waitForTimeout(450); }
+  await done();
+}
+
 test('on a slow phone, tapping again neither answers nor skips the next question', async t => {
   const three = (id, a, more) => exercise(id, { items: ['Jedna', 'Dva', 'Tři'].map((q, i) => question(`${i + 1}`, q, ...a)), ...more });
   const it = await device(t, { github: githubWith([
     section('S', [three('s', [], { kind: 'self', options: undefined }), three('p', ['ano'])]), section('T', [three('t', ['ano'])], { test: true })]) });
-  // Taps on all of these while the phone is still busy. Some of them may be switched off by then.
-  const whileBusy = async (...names) => {
-    const done = await it.busy();
-    for (const name of names) { await it.button(name).click({ force: true }); await it.page.waitForTimeout(450); }
-    await done();
-  };
   await it.connect(); await it.press(/^Start/); await it.sees('question', 'Jedna');
-  await whileBusy('Got it', 'Got it'); await it.sees('question', 'Dva');
-  await whileBusy('Got it', 'Ask me again'); await it.sees('question', 'Tři'); await it.press('Got it');
+  await whileBusy(it, 'Got it', 'Got it'); await it.sees('question', 'Dva');
+  await whileBusy(it, 'Got it', 'Ask me again'); await it.sees('question', 'Tři'); await it.press('Got it');
   await it.sees('task', 'Task p');
-  await whileBusy('ano', 'Next', 'Next'); await it.sees('question', 'Dva');
-  await whileBusy('ne', 'Count as right', 'Count as right'); await it.sees('question', 'Tři');
-  await whileBusy('ne', 'Count as right', 'Next'); await it.sees('task', 'Task t'); await it.sees('question', 'Jedna');
-  await whileBusy('ano', 'Next', 'Next'); await it.sees('question', 'Dva');
+  await whileBusy(it, 'ano', 'Next', 'Next'); await it.sees('question', 'Dva');
+  await whileBusy(it, 'ne', 'Count as right', 'Count as right'); await it.sees('question', 'Tři');
+  await whileBusy(it, 'ne', 'Count as right', 'Next'); await it.sees('task', 'Task t'); await it.sees('question', 'Jedna');
+  await whileBusy(it, 'ano', 'Next', 'Next'); await it.sees('question', 'Dva');
   await it.press('ano'); await it.press('Next'); await it.sees('question', 'Tři'); await it.press('ne'); await it.press('Next');
-  await it.sees('title', '2 of 3'); await whileBusy('Count as right', 'Practise the misses');
+  await it.sees('title', '2 of 3'); await whileBusy(it, 'Count as right', 'Practise the misses');
   await it.page.waitForTimeout(100);
   assert.equal(await it.read('context'), '3 of 3 right the first time', 'it isn’t a miss any more, so this is the end');
+});
+
+test('on a slow phone, “Next” and then “Count as right” goes on once, and the miss stays a miss', async t => {
+  const it = await device(t, { github: githubWith([section('S', [exercise('e', { items: ['Jedna', 'Dva', 'Tři'].map((q, i) => question(`${i + 1}`, q, 'ano')) })])]) });
+  await it.connect(); await it.press(/^Start/); await it.sees('question', 'Jedna');
+  await whileBusy(it, 'ne', 'Next', 'Count as right');
+  for (const q of ['Dva', 'Tři', 'Jedna']) { await it.sees('question', q); await it.press('ano'); await it.press('Next'); }
+  await it.sees('title', '2 of 3');
 });
 
 test('on a slow phone, a second tap below several questions doesn’t skip the next ones', async t => {

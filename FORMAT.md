@@ -16,7 +16,7 @@ progress/<device>.json                  the answers from one device, written by 
 
 ## A lesson
 
-A lesson has `format` (1), `id`, `title`, an optional `number`, an optional `about` (what the lesson is for), and `sections`. A section has a `title` and `exercises`. Exercises follow the order of the book. A section with `"test": true` is a test: the app shows its results only at the end of the section.
+A lesson has `format` (1), `id`, `title`, an optional `number`, an optional `about` (what the lesson is for), and `sections`. A section has a `title` and `exercises`. Exercises follow the order of the book. A section with `"test": true` is a test: the app shows its results only at the end of the section. Leave out an optional field that you don't need, because `null` is a mistake.
 
 ```json
 {
@@ -50,7 +50,7 @@ A lesson has `format` (1), `id`, `title`, an optional `number`, an optional `abo
 
 | Field of a question | |
 | --- | --- |
-| `id` | Unique in the exercise |
+| `id` | Unique in the exercise. Every id is a text of letters without accents, digits, `_` and `-` |
 | `q` | The text. Each `{}` is a gap. Without one, the answer goes below the text |
 | `a` | A list with one answer for each gap. An answer can be a list of texts that are all right, and the first one is shown |
 | `image` | Optional: a file, from the folder of the lesson. Pictures can be jpg, png, webp, gif or svg, and sound mp3, m4a or wav |

@@ -9,6 +9,7 @@ import { el, fill, icon, plural, withFile } from './dom.js';
 import { celebrate, countAnswers, goalLine } from './goal.js';
 import { hintFor, kinds, solution, VERDICTS, yours } from './kinds.js';
 import * as recordings from './recordings.js';
+import { newOnScreen } from './taps.js';
 import { askTogether } from './together.js';
 
 let current = null;  // the session on the screen. What was still going on in an earlier one sees here that it is over
@@ -31,6 +32,7 @@ export function startPractice(screen, state, go, questions, { review = false } =
   next();
 
   function next() {
+    newOnScreen();
     settle = null;
     context.classList.remove('set');
     fill(foot);
@@ -45,8 +47,10 @@ export function startPractice(screen, state, go, questions, { review = false } =
     screen.scrollTop = 0;
   }
 
-  // Goes on when an answer is saved, unless you have stopped in the meantime.
+  // Goes on when an answer is saved, unless you have stopped in the meantime. Until then the buttons at the bottom are off:
+  // to go on twice would leave a question out.
   async function nextAfter(saving) {
+    for (const b of foot.querySelectorAll('button')) b.disabled = true;
     await saving;
     if (session === current) next();
   }
@@ -105,9 +109,9 @@ export function startPractice(screen, state, go, questions, { review = false } =
 
   // `before` is an answer in a test that you want to change: what was given, and the choices that were shown.
   function showQuestion(question, before) {
-    const { image, exercise: { kind }, lesson } = question, options = before?.options ?? choicesFor(question);
+    const { image, exercise: { kind }, lesson } = question, options = before?.options ?? (kind === 'pick' ? choicesFor(question) : []);
     const picture = image && el('div', { class: 'picture' }, withFile(el('img', { alt: 'The picture for this question' }), lesson.folder + image, 'picture'));
-    const voice = session.inTest(question) ? {} : recordings.voiceOf(question);  // silent in a test
+    const voice = session.inTest(question) ? recordings.SILENT : recordings.voiceOf(question);
     const { parts, check } = kinds[kind](question, answered, { options, before: before?.given, hear: () => hear(voice) });
     fill(body, hint(question), picture, parts, check);
 
@@ -131,9 +135,8 @@ export function startPractice(screen, state, go, questions, { review = false } =
   // itself stays where it is, because after a miss the whole sentence is here too.
   function showVerdict(question, answer, saving, voice) {
     const { exercise: { kind, note }, lesson } = question, { r: result } = answer;
-    const on = el('button', { class: 'main', 'aria-describedby': 'said', onclick: () => { on.disabled = true; nextAfter(saving); } }, 'Next');
+    const goOn = el('button', { class: 'main', 'aria-describedby': 'said', onclick: () => nextAfter(saving) }, 'Next');
     const fine = el('button', { class: 'link', onclick: () => {
-      for (const b of foot.querySelectorAll('button')) b.disabled = true;
       session.forgive(question);
       nextAfter(saving.then(() => save(asRight(answer))));
     } }, 'Count as right');
@@ -144,21 +147,18 @@ export function startPractice(screen, state, go, questions, { review = false } =
     ]);
     // After a miss, the rule is there without a tap.
     const rule = result === 'wrong' && note && el('div', { class: 'rule' }, el('small', {}, 'Grammar from the book'), el('p', {}, note));
-    fill(foot, el('div', { id: 'verdict', class: result, lang: 'en' }, said, hear(voice, result), rule), on);
+    fill(foot, el('div', { id: 'verdict', class: result, lang: 'en' }, said, hear(voice, result), rule), goOn);
     for (const text of foot.querySelectorAll('.solution, .rule p')) fadeOut(text);
-    on.focus({ preventScroll: true });
+    goOn.focus({ preventScroll: true });
   }
 
   // An answer in a test: nothing about right or wrong, and you can still change it. It is saved when you go on.
   function showNoted(question, answer, before) {
-    const on = el('button', { class: 'main', onclick: () => {
-      for (const b of foot.querySelectorAll('button')) b.disabled = true;
-      nextAfter(session.note(question, answer) && save(answer));
-    } }, 'Next');
+    const goOn = el('button', { class: 'main', onclick: () => nextAfter(session.note(question, answer) && save(answer)) }, 'Next');
     const change = el('button', { class: 'link', onclick: () => { fill(foot); showQuestion(question, before); } }, 'Change my answer');
     const noted = question.exercise.kind === 'order' ? el('p', {}, 'Your order is noted.') : yours(question, { a: before.given.join(' / ') });
-    fill(foot, el('div', { id: 'verdict', role: 'status', lang: 'en' }, noted, change), on);
-    on.focus({ preventScroll: true });
+    fill(foot, el('div', { id: 'verdict', role: 'status', lang: 'en' }, noted, change), goOn);
+    goOn.focus({ preventScroll: true });
   }
 
   // ---- Several questions on one screen
@@ -192,7 +192,9 @@ export function startPractice(screen, state, go, questions, { review = false } =
     draw();
     screen.scrollTop = 0;
 
+    // Again after each “Count as right”. By then the next miss is in the place of that one.
     function draw() {
+      newOnScreen();
       const misses = [...results].filter(([, { r }]) => r !== 'right'), wrong = misses.filter(([, { r }]) => r === 'wrong').map(([q]) => q);
       fill(context, el('small', {}, section.title), el('h1', {}, `${results.size - misses.length} of ${results.size}`), el('p', {}, 'right in this test'));
       fill(body, misses.map(([question, answer]) => el('div', { class: 'missed' },

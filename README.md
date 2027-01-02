@@ -34,7 +34,7 @@ Plain JavaScript, no framework, no build step.
 - Only the first answer of a day counts for the waits.
 - With typing, capitals and punctuation make no difference. An answer that is right apart from its accents shows “Check the accents”, and comes back the next day.
 - “Count as right” is for an answer that is fine but not in the key, or a tap on the wrong choice.
-- The second half of a double tap doesn’t count, because something else may have come in the same place by then, such as “Count as right” or the next question.
+- The second half of a double tap doesn’t count, because something else may have come in the same place by then, such as “Count as right” or the next question. On a slow phone it can take longer until that comes, and then a tap in the same place doesn’t count for a moment either.
 
 The app stores your answers, and works out everything else from them when it opens. So after changing a rule, such as `WAITS`, all questions follow it at once.
 
