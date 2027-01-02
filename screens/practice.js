@@ -77,11 +77,12 @@ export function startPractice(screen, state, go, questions, { back = [], rest = 
 
   // ---- The exercise
 
-  // Where the question is from, and before that, whether it came back.
+  // Where the question is from, and how far you are. Before that, whether it came back.
   function showPlace(question) {
-    const { source, added } = question.exercise, parts = [source, added && 'not an exercise in the book'];
+    const { source, added, items } = question.exercise, parts = [source, added && 'not an exercise in the book'];
     if (session.askedBefore(question)) parts.unshift('Once more');
     else if (session.back.has(question)) parts.unshift('To see again', back.includes(question) && `${back.indexOf(question) + 1} of ${back.length}`);
+    else if (items.length > 1 && !session.sharesScreen(question)) parts.push(`${session.numberOf(question)} of ${items.length}`);
     place.textContent = parts.filter(Boolean).join(' · ');
   }
 

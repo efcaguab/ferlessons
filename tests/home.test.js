@@ -55,6 +55,12 @@ test('a lesson has its number, says what it is about, and goes on where you were
   await it.press('Continue this lesson'); await it.sees('context', 'Choose'); await it.sees('question', 'Dva');  // the first one is still unfolded
 });
 
+test('the list says which exercises have a recording, and which ones you say or write', async t => {
+  const it = await device(t, { github: githubWith([section('S', [exercise('a', { audio: 'a.mp3' }), exercise('b', { kind: 'self', options: undefined }), exercise('c')])]) });
+  await it.connect();
+  for (const name of [/^p\. 1 to listen to Task a/, /^p\. 1 to say or write Task b/, /^p\. 1 Task c/]) assert.equal(await it.button(name).count(), 1, `${name}`);
+});
+
 test('on another day, “Continue” starts with what came back, also without a connection', async t => {
   const it = await device(t), start = async () => (await it.texts('start')).join();
   await it.press(/^Start/); await it.press('red'); await it.press('Next'); await it.press('Stop');
@@ -62,7 +68,7 @@ test('on another day, “Continue” starts with what came back, also without a 
   await it.later(8); await it.comeBack();
   await it.sees('start', /^Continue1 question to see again, thenTry it out · One of each kind$/);
   await it.press(/^Continue/); await it.sees('place', /^To see again · 1 of 1 · Sample, ex. 1$/); await it.sees('question', 'červený');
-  await it.press('green'); await it.press('Next'); await it.sees('question', 'zelený'); assert.deepEqual(await it.texts('place'), ['Sample, ex. 1'], 'this one is new');
+  await it.press('green'); await it.press('Next'); await it.sees('question', 'zelený'); assert.deepEqual(await it.texts('place'), ['Sample, ex. 1 · 2 of 2'], 'this one is new');
   await it.press('green'); await it.press('Stop');
   await it.sees('start', /^Continue1 question to see again, then/);  // missed, and not put right yet
 });

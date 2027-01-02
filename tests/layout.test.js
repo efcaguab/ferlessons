@@ -108,6 +108,34 @@ test('what matters stays in sight, however long the page is', async t => {
   await eventually(() => hub.answersTo('c/l1/s/1').map(({ r, a }) => [r, a]), [['right', 'mine']]);
 });
 
+test('all letters follow the text size of the phone, and nothing gets wider than the screen', async t => {
+  const four = ['1', '2', '3', '4'].map(id => question(id, `Cena ${id} {}`, 'sto korun')), own = kind => ({ kind, options: undefined }), note = 'A rule.\nF: one';
+  const it = await device(t, { github: githubWith([section('S', [
+    exercise('e', { note, example: 'Ano.', audio: 'a.mp3' }), exercise('p', { note, options: ['sto korun', 'dvě koruny'], items: four }), exercise('t', { ...own('type'), note, items: four }),
+    exercise('o', { ...own('order'), items: [question('1', '', '– A', '– B')] }), exercise('s', { ...own('self'), items: four.map(({ id, a }) => question(id, 'Cena', ...a)) })])]) });
+  await it.connect();
+  const width = async what => (await it.page.locator(what).boundingBox()).width;
+  assert.equal(await width('.lesson summary progress'), await width('.lesson'), 'the bar of a lesson is as wide as the lesson');
+  // On an iPhone its settings change the size of the first element, from 17 to 53 at most. Here the test does it. Only the title stops growing when it's as wide as the screen.
+  const look = size => it.page.evaluate(size => {
+    document.documentElement.style.fontSize = size;
+    const letters = [...document.querySelectorAll('main:not([hidden]) *, .sheet *')].filter(e => e.checkVisibility() && !e.closest('.round') && (e.matches('input, textarea') || [...e.childNodes].some(n => n.nodeType === 3 && n.data.trim())));
+    return { sizes: letters.filter(e => !e.matches('h1')).map(e => [e.textContent, parseFloat(getComputedStyle(e).fontSize)]), wide: [document.querySelector('main:not([hidden])'), ...letters].filter(e => !e.matches('input, .only-heard, .right, .wrong') && e.scrollWidth > e.clientWidth).map(e => e.textContent) };
+  }, size);
+  const check = async name => {
+    const normal = await look(''), large = await look('53px'); await look('');
+    assert(normal.sizes.length > 3); assert.deepEqual([normal.wide, large.wide], [[], []], `${name}: too wide`);
+    for (const [i, [text, size]] of large.sizes.entries()) assert(Math.abs(size / normal.sizes[i][1] - 53 / 17) < .01, `${name}: “${text}” is ${size}`);
+  };
+  await check('the first screen'); await it.press(/Task e/); await it.press('ne'); await it.sees('verdict', 'Not yet'); await check('a miss'); await it.press('Stop');
+  await it.press(/Task t/); await it.row(1).write('sto korum'); await it.row(1).press('Check'); await it.row(1).sees('result', 'Not yet'); await check('typing');
+  await it.row(1).press('Why?'); await it.sees('sheet', 'Not yet'); await check('why it is a miss'); await it.press('Close'); await it.press('Stop');
+  await it.press(/Task o/); await it.press('– A'); await check('lines'); await it.press('Stop');
+  await it.press(/Task p/); await it.row(1).press('dvě koruny'); await it.sees('verdict', 'Not yet'); await check('several questions'); await look('53px'); await it.press('OK'); await look(''); await it.press('Stop');
+  await it.press(/Task s/); await it.row(1).press('Show'); await check('speaking'); await it.press('Stop');
+  await it.press('Settings'); await it.page.getByText('Connected to me/data.').waitFor(); await it.unfold('Use a new token'); await check('the settings');
+});
+
 test('nothing moves when a picture comes in, or when you choose, take back or check an answer', async t => {
   const long = 'a choice that is so long that it needs two lines', one = { options: ['ano', long] };
   const it = await device(t, { github: githubWith([section('S', [
