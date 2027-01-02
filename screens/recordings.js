@@ -1,19 +1,41 @@
 // The recordings of a lesson: the sound of an exercise, with a player that you start yourself, and a voice that says the
 // answer. The voice only speaks after you have answered, because before that it would give the answer away.
 // Nothing goes through the sound of the exercise, and the voice waits for the notes of a right answer.
-import { playRight, RIGHT_TAKES } from '../sound.js';
+import { isOn, playRight, RIGHT_TAKES, turn } from '../sound.js';
 import { urlOf } from '../store.js';
-import { el, icon, withFile } from './dom.js';
+import { el, fill, icon, withFile } from './dom.js';
+import { controlsOf } from './player.js';
+
+let player = null;  // the sound of the exercise
+let speaker = null, waiting;  // the voice, and when it has to wait, the timer
+let isAsked = false;  // whether you tapped to hear the voice
+
+// ---- What you tap to hear, and what plays by itself
+
+// The speaker at the top turns off what plays by itself: the notes, and the voice after an answer.
+export function soundSwitch() {
+  const button = el('button', { class: 'round', 'aria-label': 'Sound', onclick: () => { turn(!isOn()); if (!isOn()) hush(); draw(); } });
+  function draw() { fill(button, icon(isOn() ? 'hear' : 'mute')); button.setAttribute('aria-pressed', isOn()); }
+  draw();
+  return button;
+}
+
+// An iPhone can treat the two differently. What plays by itself goes along with your own music, and silent mode mutes it.
+// What you tap to hear plays alone, also in silent mode. Call this whenever something starts or stops.
+function tellPhone(asked = isPlaying() || Boolean(isAsked && speaker && !speaker.paused)) {
+  if (navigator.audioSession) navigator.audioSession.type = asked ? 'playback' : 'ambient';
+}
+tellPhone();
 
 // ---- The sound of an exercise
 
-let player = null;
-
 export function playerFor({ exercise, lesson }) {
-  player = el('audio', { controls: true, preload: 'metadata', onplay: hush });
-  return withFile(player, lesson.folder + exercise.audio, 'sound');
+  const audio = player = el('audio', { preload: 'metadata' });
+  audio.addEventListener('play', () => { hush(); tellPhone(); });  // this can also come from the lock screen
+  audio.addEventListener('pause', () => tellPhone());  // also at its end
+  return withFile(audio, lesson.folder + exercise.audio, 'sound', controlsOf(audio, () => { tellPhone(true); audio.play().catch(() => {}); }));
 }
-export const isPlaying = () => Boolean(player && !player.paused);
+export function isPlaying() { return Boolean(player && !player.paused); }
 
 // When you go to another exercise, or leave.
 export function stop() {
@@ -35,30 +57,29 @@ export function voiceOf({ voice, lesson }) {
 // What you hear when the answer shows: the two notes if you had it right, and then the voice. Never throws: without sound,
 // all else still works.
 export function playAnswer(voice, result) {
-  if (isPlaying()) return;
+  if (isPlaying() || !isOn()) return;
   hush();
   if (result === 'right') playRight();
-  if (voice.address) say(voice.address, result === 'right' ? RIGHT_TAKES : 0);
+  if (!voice.address) return;
+  if (result === 'right') waiting = setTimeout(speak, RIGHT_TAKES, voice.address, false); else speak(voice.address, false);
 }
 
 // A button to hear the voice again. Then it goes before the sound of the exercise.
-export const hearButton = (voice, props, ...inside) => el('button', { ...props, onclick: () => { player?.pause(); say(voice.address); } }, icon('hear'), ...inside);
+export const hearButton = (voice, props, ...inside) => el('button', { ...props, onclick: () => { player?.pause(); speak(voice.address, true); } }, icon('hear'), ...inside);
 
-let speaker, waiting;
-
-// `wait` in milliseconds. Without it the voice starts at once, inside the tap: an iPhone may refuse sound that no tap asked for.
-function say(address, wait) {
+// When it doesn't have to wait, the voice starts inside the tap: an iPhone may refuse sound that no tap asked for.
+function speak(address, asked) {
   hush();
-  if (wait) waiting = setTimeout(speak, wait, address); else speak(address);
-}
-function speak(address) {
-  speaker ??= new Audio();
+  speaker ??= el('audio', { onpause: () => tellPhone() });
   if (speaker.src === address) speaker.currentTime = 0; else speaker.src = address;
+  isAsked = asked;
+  tellPhone(asked);
   speaker.play().catch(() => {});
 }
 export function hush() {
   clearTimeout(waiting);
   speaker?.pause();
+  tellPhone();
 }
 
 // Silent in the background. An iPhone can also leave the sound stuck after switching apps, so the next one gets a new speaker.

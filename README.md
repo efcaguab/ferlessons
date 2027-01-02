@@ -14,9 +14,9 @@ Plain JavaScript, no framework, no build step.
 | `mistakes.js` | Finds mistakes in a lesson, such as an answer that isn't one of the choices. |
 | `store.js` | Keeps the answers and a copy of the lessons in the browser's database (IndexedDB). |
 | `sync.js` | Gets lessons from the private repository, and saves answers there. |
-| `sound.js` | Makes the short sound for a right answer, and the one for the goal of the day. |
+| `sound.js` | Whether the sound is on. Also makes the short sound for a right answer, and the one for the goal of the day. |
 | `app.js` | Starts the app, and switches between the screens. |
-| `screens/` | One file for each screen, and `dom.js` with what they share. `practice.js` shows one question at a time, and `together.js` several. Both use `kinds.js`, which has the four kinds of questions, `feedback.js`, which says whether an answer is right and why not, and `recordings.js`, which plays the sound of an exercise and says the answer after you have answered. `text.js` shows the texts of a lesson. `goal.js` shows the goal for the day, and `taps.js` ignores the second half of a double tap. |
+| `screens/` | One file for each screen, and `dom.js` with what they share. `practice.js` shows one question at a time, and `together.js` several. Both use `kinds.js`, which has the four kinds of questions, `feedback.js`, which says whether an answer is right and why not, and `recordings.js`, which plays the sound of an exercise, with the buttons of `player.js`, and says the answer after you have answered. `text.js` shows the texts of a lesson. `goal.js` shows the goal for the day, and `taps.js` ignores the second half of a double tap. |
 | `sw.js` | Keeps a copy of the app's files on the device, so it opens offline. |
 | `tools/check.js` | Checks lessons for mistakes before they go to the private repository. |
 
@@ -41,11 +41,15 @@ The app stores your answers, and works out everything else from them when it ope
 
 ## The sound and the colours
 
-What you tap or write turns green when it is right, and two short notes play, like a marimba. A miss turns red, without notes, and the right choice turns green. “Check the accents” has no colour and no sound, because it is neither. Speaking and writing exercises have none either. The notes stay silent while a recording of the lesson plays. When you meet the goal for the day, four notes play, but not over a recording. The app makes them itself, so there is no audio file. To change them, edit the numbers at the top of `sound.js`. On an iPhone, silent mode should mute them, but not the recordings. Once you have played a recording, it may no longer mute the notes either, because an iPhone has one setting for all sound of the app.
+What you tap or write turns green when it is right, and two short notes play, like a marimba. A miss turns red, without notes, and the right choice turns green. “Check the accents” has no colour and no sound, because it is neither. Speaking and writing exercises have none either. The notes stay silent while a recording of the lesson plays. When you meet the goal for the day, four notes play, but not over a recording. The app makes them itself, so there is no audio file. To change them, edit the numbers in `sound.js`.
 
 In a grammar box, each gender has a colour: `--ma`, `--mi`, `--f` and `--n` in `style.css`.
 
-A question can have a recording that says the answer (`voice` in [FORMAT.md](FORMAT.md)). It plays after you answer, never before, because it would give the answer away. After a right answer it waits for the two notes. It stays silent in a test until the results, and while a recording of the lesson plays, and “Hear it” plays it again. Silent mode may not mute it.
+A question can have a recording that says the answer (`voice` in [FORMAT.md](FORMAT.md)). It plays after you answer, never before, because it would give the answer away. After a right answer it waits for the two notes. It stays silent in a test until the results, and while a recording of the lesson plays, and “Hear it” plays it again.
+
+The speaker at the top turns off what plays by itself, which is the notes and that voice. What you tap to hear always plays. An iPhone also treats the two differently: what plays by itself goes along with your own music and is silent in silent mode, and what you tap to hear plays alone, also in silent mode.
+
+An exercise that you can't do without its recording (`listen` in [FORMAT.md](FORMAT.md)) has “Can’t listen now? Skip this”. That also skips those right after it that need sound, and they stay without an answer, so “Continue” comes back to them.
 
 ## The sync
 

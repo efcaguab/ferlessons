@@ -33,7 +33,7 @@ export function startPractice(screen, state, go, questions, { back = [], rest = 
   // bottom the verdict and the button to go on.
   const place = el('small', { class: 'place' }), what = el('p', { class: 'hint' });
   const context = el('div', { id: 'context' }), body = el('div', { id: 'question' }), foot = el('footer');
-  fill(screen, el('header', {}, stop, goal), notice, place, context, body, foot);
+  fill(screen, el('header', {}, stop, goal, recordings.soundSwitch()), notice, place, context, body, foot);
   showMore(screen, foot, [context, body]);
   next();
 
@@ -88,7 +88,7 @@ export function startPractice(screen, state, go, questions, { back = [], rest = 
   // The words of the book, and below them in English what to do. All else is behind a button, so that the question has room.
   // After the first question this gets smaller, and the example is behind a button too. The sound plays on.
   function showContext(question) {
-    const { exercise, lesson } = question, { task, example, note, tip, text, textTitle, audio } = exercise, { language: lang } = lesson;
+    const { exercise, lesson } = question, { task, example, note, tip, text, textTitle, audio, listen } = exercise, { language: lang } = lesson;
     const chip = (name, title, inside, props) => el('button', { class: 'chip', 'aria-haspopup': 'dialog', onclick: () => sheet(title, inside), ...props }, name);
     const chips = [
       text && chip(textTitle ?? 'Read the text', textTitle ?? 'The text', el('p', { lang }, text), textTitle && { lang }),
@@ -103,7 +103,9 @@ export function startPractice(screen, state, go, questions, { back = [], rest = 
       el('div', { class: 'task' }, el('h2', { lang }, task), what, session.inTest(question) && el('p', { class: 'hint' }, 'This is a test. You see the results at the end.')),
       example && el('p', { class: 'example', lang }, example),
       chips.length > 0 && el('div', { class: chips.length === 1 && example ? 'chips only-later' : 'chips' }, chips),
-      audio && el('div', { class: 'player' }, recordings.playerFor(question)));
+      audio && recordings.playerFor(question),
+      // With several questions on the screen, the button at the bottom does this.
+      listen && el('button', { class: 'link skip', onclick: () => { session.skipSound(); next(); } }, 'Can’t listen now? Skip this'));
   }
 
   // ---- One question

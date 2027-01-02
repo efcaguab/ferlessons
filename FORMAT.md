@@ -45,6 +45,7 @@ A lesson has `format` (1), `id`, `title`, an optional `number`, an optional `abo
 | `hint` | Optional: what to do, in the app's own words. The app shows it below the words of the book, and has a general one for each kind. Best is one line for each exercise that says exactly what to do |
 | `write` | Optional, for `self`: the headings of the boxes to write in, in the language of the lesson, such as `["jídlo", "pití"]`. One box without a heading when left out, and none with `[]` |
 | `audio` | Optional: a file, from the folder of the lesson |
+| `listen` | `true` when you can't answer without the `audio`. Then you can skip the exercise when you can't listen now |
 | `unkeyed` | `true` when the book has no key, so the answers were not checked against one. A note for whoever edits the lesson: the app doesn't show it |
 | `from` | Optional, with `unkeyed`: where the answers come from, when that isn't only Claude. Also a note that the app doesn't show |
 

@@ -35,8 +35,8 @@ test('the goal counts every question once, also from another device, and says so
 
 test('stopping right after the answer that meets the goal, and stopping from there', async t => {
   const first = await device(t, { github: withAnswers(single(8), 39) });
-  await first.connect(); await first.press(/^Start/); await first.press('ano'); await first.press('Stop');
-  await first.sees('celebration', 'Done for today'); await first.press('Done');
+  await first.connect(); await first.press(/^Start/); await first.press('Sound'); await first.press('ano'); await first.press('Stop');
+  await first.sees('celebration', 'Done for today'); assert.equal(await first.waves(), 0, 'no tune with the sound off'); await first.press('Done');
   await first.sees('goal', 'Done for today'); assert.equal(await first.count('celebration'), 0);
   const second = await device(t, { github: withAnswers(single(8), 39) });
   await second.connect(); await second.press(/^Start/); await second.press('ano'); await second.press('Next');

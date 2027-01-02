@@ -17,7 +17,7 @@ const withQuestion = (more, kind = 'pick') => withExercise({ kind, items: [{ ...
 
 test('a lesson without mistakes has none', () => {
   const other = [
-    lesson({ number: 3, about: 'What it is for' }), withExercise({ with: true, added: true, unkeyed: true, from: 'A guide', hint: 'Look', text: 'Tea 20', textTitle: 'Menu', audio: 'a.mp3' }),
+    lesson({ number: 3, about: 'What it is for' }), withExercise({ with: true, added: true, unkeyed: true, from: 'A guide', hint: 'Look', text: 'Tea 20', textTitle: 'Menu', audio: 'a.mp3', listen: true }),
     withQuestion({ a: [['a', 'b']], image: 'a.jpg', voice: 'a.mp3' }), withQuestion({ q: '' }), withQuestion({ q: 'x' }, 'type'), withQuestion({ a: ['One', 'Two', 'One'] }, 'order'), withQuestion({ a: undefined }, 'self'),
   ];
   for (const l of [lesson(), ...other]) { assert.deepEqual(problemsInLesson(l), []); assert.deepEqual(unknownFields(l), []); }
@@ -28,7 +28,7 @@ test('each mistake in a lesson is named once', () => {
   const wrong = [
     { format: 1, id: 'l', title: 'L' }, lesson({ id: undefined }), lesson({ id: 'a/b' }), lesson({ title: '' }), lesson({ format: 2 }), lesson({ about: 5 }), lesson({ sections: {} }), lesson({ sections: [null] }),
     lesson({ sections: [{ title: 's', exercises: [null] }] }), lesson({ sections: [{ title: 's', exercises: [exercise, exercise] }] }), lesson({ sections: [{ title: 's', test: 'yes', exercises: [exercise] }] }),
-    ...[{ id: 'a b' }, { kind: 'draw' }, { task: undefined }, { hint: 5 }, { tip: ['a'] }, { from: {} }, { write: ['a'] }, { with: 'x' }, { added: 1 }, { textTitle: 'Menu' }, { text: 'Tea 20', textTitle: 5 }, { text: 'Tea 20', textTitle: '' },
+    ...[{ id: 'a b' }, { kind: 'draw' }, { task: undefined }, { hint: 5 }, { tip: ['a'] }, { from: {} }, { write: ['a'] }, { with: 'x' }, { added: 1 }, { audio: 'a.mp3', listen: 'yes' }, { listen: true }, { textTitle: 'Menu' }, { text: 'Tea 20', textTitle: 5 }, { text: 'Tea 20', textTitle: '' },
       { options: 'ab' }, { options: [1, 2] }, { audio: 5 }, { audio: 'a.jpg' }, { items: [] }, { items: 'abc' }, { items: [null] }, { items: [question, question] },
       { kind: 'self', write: 'a' }, { kind: 'self', write: [1] }].map(withExercise),
     ...[{ id: undefined }, { id: 1 }, { q: undefined }, { q: 5 }, { a: undefined }, { a: 'a' }, { a: [] }, { a: [[]] }, { a: [3] }, { a: ['c'] }, { a: ['a', 'b'] }, { q: '{} {}' },

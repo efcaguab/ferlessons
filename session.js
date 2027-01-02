@@ -12,13 +12,14 @@ export class Session {
     this.states = states;
     this.all = all;
     this.queue = [...questions];  // still to ask
+    this.taken = [];  // on the screen now
     this.test = null;  // the section of the test that you are in the middle of
     this.noted = new Map();  // question → its answer in that test
     this.reported = new Set();  // the tests whose results you have seen
     this.tries = new Map();  // question → how often you have answered it
     this.scored = new Set();  // the questions in the score at the end
     this.missed = new Set();  // those of them that you missed
-    this.skipped = new Set();  // left without an answer on a screen with several
+    this.skipped = new Set();  // left without an answer
     this.later = new Set();  // still to get right, on another occasion
   }
 
@@ -28,10 +29,13 @@ export class Session {
   // When a test is over, its results come first.
   take() {
     const [first] = this.queue;
-    if (!first) return [];
-    if (this.inTest(first)) this.test = first.section;
-    if (!this.sharesScreen(first)) return [this.queue.shift()];
-    const end = this.queue.findIndex(q => q.exercise !== first.exercise || !this.sharesScreen(q));
+    if (first && this.inTest(first)) this.test = first.section;
+    return this.taken = this.takeWhile(q => q === first || (q.exercise === first.exercise && this.sharesScreen(first) && this.sharesScreen(q)));
+  }
+
+  // Takes the first ones of the queue, for as long as `fits` says yes.
+  takeWhile(fits) {
+    const end = this.queue.findIndex(q => !fits(q));
     return this.queue.splice(0, end < 0 ? this.queue.length : end);
   }
 
@@ -80,6 +84,9 @@ export class Session {
   }
 
   skip(questions) { for (const q of questions) (this.tries.has(q) ? this.later : this.skipped).add(q); }
+
+  // When you can't listen now: skips what is on the screen, and what comes right after it and needs sound too.
+  skipSound() { this.skip([...this.taken, ...this.takeWhile(q => q.exercise.listen)]); }
 
   // ---- Tests
 
