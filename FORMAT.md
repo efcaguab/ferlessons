@@ -9,6 +9,7 @@ courses/<course>/<lesson>/images/…      its pictures
 courses/<course>/<lesson>/audio/…       its sound
 courses/<course>/<lesson>/voice/…       recordings that say the answers
 courses/<course>/own/lesson.json        your own questions (optional)
+packs/<course>/<lesson>/…               the small files of a lesson once more, many in one (made by a tool, see below)
 progress/<device>.json                  the answers from one device, written by the app
 ```
 
@@ -89,11 +90,22 @@ A new lesson is content only, and needs no change in the app:
 1. Put its files in a new folder, such as `courses/<course>/l04/`.
 2. See that each exercise has everything on its own screen, as above.
 3. Add it to `lessons` in `course.json`, in its place in the book. The app shows the lessons in this order.
-4. Run the check, and push.
+4. Run the check, then `node tools/pack.js <folder of the private repository>`, and push.
 
 Lessons can come in any order, also an earlier one later on. The app stays in the lesson of the last question that was new to you, and goes to another one when you open it or when the first one is done. Another book or language is another folder in `courses/`, with its own `course.json`. A lesson with a mistake that the check would find is left out, and the first screen says so, while the others go on working.
 
 Correcting a lesson keeps its answers, as long as the ids stay. New questions in it show up as new, and answers to questions that are gone are ignored.
+
+## Packs
+
+GitHub allows 5,000 requests an hour for everything that you do there, and a lesson can have hundreds of pictures and recordings. So `tools/pack.js` also puts them together in packs of at most 1 MB, and a new phone gets a lesson in about 30 requests. You never edit these files:
+
+- `1.pack`, `2.pack` and so on are the files of the lesson, right after each other, and nothing else. Files of more than 200 KB are not in it.
+- `index.json` has what is in each pack, in order: `{ "1.pack": [["<sha>", <size in bytes>], …] }`. The sha is git's own name for what is in a file, the same as in the list of files that the app gets from GitHub.
+
+The app uses a pack when it needs more than ten files from it, or at least half of them, and gets all others one by one. It compares each file with its sha. So packs that are old, damaged or not there can't bring in anything wrong: the lesson only takes more requests.
+
+Run the tool after each change. It leaves the packs that are there as they are, so the repository doesn't grow with each change, and makes a new one when more than ten files are in none. To start again, for example after many changes, delete the folder of the lesson in `packs/` and run it.
 
 ## Your own questions
 

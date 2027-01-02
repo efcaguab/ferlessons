@@ -14,7 +14,7 @@ export function showSettings(screen, go, isOpen) {
     el('h2', {}, 'Lessons and sync'),
     ...status.on ? [
       el('p', {}, `Connected to ${status.repo}.`), el('p', { class: 'soft', role: 'status' }, line),
-      el('div', { class: 'two' }, el('button', { disabled: status.busy, onclick: () => sync() }, 'Sync now'), el('button', { disabled: status.busy, onclick: disconnect }, 'Disconnect')),
+      el('div', { class: 'two' }, el('button', { disabled: status.busy, onclick: () => sync({ asked: true }) }, 'Sync now'), el('button', { disabled: status.busy, onclick: disconnect }, 'Disconnect')),
     ] : [
       el('p', {}, 'Your lessons and answers live in a private GitHub repository.'),
       !matchMedia('(display-mode: standalone)').matches && el('p', { class: 'soft' }, 'On an iPhone, first put the app on your Home Screen (Share, then Add to Home Screen) and connect there. Safari and the Home Screen app keep separate copies.'),
