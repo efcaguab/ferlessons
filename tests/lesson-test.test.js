@@ -63,6 +63,7 @@ test('a test with all kinds: answers can be changed, and speaking can be last', 
   const many = Array.from({ length: 14 }, (_, i) => `slovo ${i}`);
   const it = await device(t, { github: githubWith([section('The test', [
     exercise('p', { options: many, items: [question('1', 'Jedna', 'slovo 3')] }),
+    exercise('g', { items: [question('1', '{}, nebo {}?', 'ano', 'ne')] }),
     exercise('w', { kind: 'type', options: undefined, items: [question('1', '{} a {}', 'káva', 'čaj')] }),
     exercise('o', { kind: 'order', options: undefined, items: [question('1', '', '– A', '– B')] }),
     exercise('s', { kind: 'self', options: undefined, items: [question('1', 'Mluvte')] })], { test: true })]) });
@@ -71,6 +72,8 @@ test('a test with all kinds: answers can be changed, and speaking can be last', 
   const shown = await it.texts('choice'); await it.press('slovo 3'); await it.press('Change my answer');
   assert.deepEqual(await it.texts('choice'), shown, 'the same choices');
   await it.press('slovo 3'); await it.press('Next');
+  await it.press('ne'); await it.press('ano'); await it.press('Check'); await it.press('Change my answer');
+  await it.press('Gap 1: ne'); await it.press('Gap 2: ano'); await it.press('ano'); await it.press('ne'); await it.press('Check'); await it.press('Next');
   await it.write('kava'); await it.write('caj', 'Gap 2'); await it.press('Check'); await it.press('Change my answer');
   assert.equal(await it.page.getByLabel('Gap 1').inputValue(), 'kava');
   await it.write('čaj', 'Gap 2'); await it.press('Check'); await it.press('Next');
@@ -78,6 +81,6 @@ test('a test with all kinds: answers can be changed, and speaking can be last', 
   assert.deepEqual(await it.texts('placed'), ['– B', '– A']);
   await it.press('Check'); await it.press('Next'); await it.sees('question', 'Mluvte'); await it.press('Stop');
   await it.press(/^Continue/); await it.press('Got it');  // only the speaking question was left
-  await it.sees('title', '1 of 3'); await it.sees('missed', /káva.*Check the accents/); await it.press('Practise the misses');
+  await it.sees('title', '2 of 4'); await it.sees('missed', /káva.*Check the accents/); await it.press('Practise the misses');
   await it.press('– A'); await it.press('– B'); await it.press('Check'); await it.press('Next'); await it.sees('title', 'All done'); await it.press('Done');
 });

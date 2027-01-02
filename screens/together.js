@@ -1,23 +1,19 @@
 // All questions of an exercise on one screen, for exercises with short questions. rules.js says which ones (isSet).
 // Every result has its room from the start, unseen, so that nothing moves when it shows.
-import { el, icon } from './dom.js';
-import { choicesFor } from '../rules.js';
-import { playRight } from '../sound.js';
-import * as voice from '../voice.js';
+import { answerTo, asRight, choicesFor } from '../rules.js';
+import { AS_TYPED, el, icon } from './dom.js';
+import { kinds, VERDICTS } from './kinds.js';
+import { hearButton, playAnswer, voiceOf } from './recordings.js';
 
-const VERDICTS = { right: 'Right', accents: 'Check the accents: ', wrong: 'Not yet: ' };
+const verdictOn = result => result === 'right' ? VERDICTS.right : `${VERDICTS[result]}: `;  // with the right answer after it
 
 // What it needs from practice.js:
 // answered(question, result)  counts an answer, and returns whether it was the first one to that question
 // forgive(question)           takes a miss out of the score
 // save(...answers)            keeps answers
-// player()                    the recording of the exercise, if there is one
-// urlOf(question)             a promise of the address of the recording that says the answer
-// marimba                     how long the voice waits after a right answer, in milliseconds
-// kinds                       pick() and type(), which make a question
 // next(again, left)           go on: the questions to ask again, and those without an answer
 // Returns the elements for the page and the footer, and settle(), to call before you leave.
-export function askTogether(questions, { answered, forgive, save, player, urlOf, marimba, kinds, next }) {
+export function askTogether(questions, { answered, forgive, save, next }) {
   const { exercise, lesson } = questions[0], cs = { lang: lesson.language };
   const done = new Set(), again = new Set(), open = new Map();  // open: question → its answer that isn't settled yet
   const count = el('small', { role: 'status' }), on = el('button', { onclick: async () => {
@@ -39,47 +35,41 @@ export function askTogether(questions, { answered, forgive, save, player, urlOf,
     on.classList.toggle('main', !left);
   }
 
-  // Says the answer, but never through the recording of the exercise. The address is there before the tap, because an
-  // iPhone may refuse sound that comes later.
-  function speaker(q) {
-    let address;
-    const button = q.voice && el('button', { class: 'round', 'aria-label': 'Hear it', onclick: () => { player()?.pause(); voice.say(0, address); } }, icon('hear'));
-    if (button) urlOf(q).catch(() => {}).then(url => { address = url; button.classList.toggle('none', !url); });
-    return { button, say: wait => { if (!player() || player().paused) { if (address) voice.say(wait, address); else voice.hush(); } } };
+  // The button has its room from the start too. It stays unseen when the voice isn't on the device yet.
+  function hearAgain(q, voice) {
+    const button = q.voice && hearButton(voice, { class: 'round', 'aria-label': 'Hear it' });
+    if (button) voice.ready.then(() => button.classList.toggle('none', !voice.address));
+    return button;
   }
 
   function checked(q) {
-    const hear = speaker(q), options = exercise.kind === 'pick' ? choicesFor(q) : [];
-    const mark = el('span', { class: 'mark' }, icon('wrong')), verdict = el('b', {}, VERDICTS[exercise.kind === 'type' ? 'accents' : 'wrong']), solution = el('span', cs, q.a.map(a => [a].flat()[0]).join(' … '));
-    const asRight = el('button', { class: 'link' }, 'Count as right');
-    const result = el('div', { class: 'result', role: 'status' }, mark, el('p', {}, verdict, solution), asRight, hear.button);
+    const voice = voiceOf(q);
+    const mark = el('span', { class: 'mark' }, icon('wrong')), verdict = el('b', {}, verdictOn(exercise.kind === 'type' ? 'accents' : 'wrong')), solution = el('span', cs, q.a.map(a => [a].flat()[0]).join(' … '));
+    const fine = el('button', { class: 'link' }, 'Count as right');
+    const result = el('div', { class: 'result', role: 'status' }, mark, el('p', {}, verdict, solution), fine, hearAgain(q, voice));
     function show(r) {
       result.style.minHeight = `${result.getBoundingClientRect().height}px`;  // a shorter text keeps the room
       mark.replaceChildren(icon(r));
-      verdict.textContent = VERDICTS[r];
-      if (r === 'right') { solution.classList.add('none'); asRight.classList.add('none'); }
+      verdict.textContent = verdictOn(r);
+      if (r === 'right') { solution.classList.add('none'); fine.classList.add('none'); }
       result.className = `result shown ${r}`;
     }
-    const parts = kinds[exercise.kind](q, (r, given) => {
-      const saved = { q: q.key, t: Date.now(), r, ...(r !== 'right' && { a: given.join(' / ') }) };
-      const first = answered(q, r);
+    const { parts, check } = kinds[exercise.kind](q, (r, given) => {
+      const saved = answerTo(q, r, given), first = answered(q, r);
       done.add(q);
       if (r === 'wrong') again.add(q);
       save(saved);
       show(r);
       for (const c of group.querySelectorAll('.choices button')) c.classList.toggle('chosen', given.includes(c.textContent));
-      asRight.onclick = () => { again.delete(q); save({ q: saved.q, t: saved.t, r: 'right' }); if (first) forgive(q); show('right'); draw(); };
-      if (r === 'right' && (!player() || player().paused)) playRight();
-      hear.say(r === 'right' ? marimba : 0);
+      fine.onclick = () => { again.delete(q); save(asRight(saved)); if (first) forgive(q); show('right'); draw(); };
+      playAnswer(voice, r);
       draw();
       // After Enter, on to the next question, so that the keyboard stays.
       if (entered) rows.slice(questions.indexOf(q) + 1).map(li => li.querySelector('input:enabled')).find(Boolean)?.focus();
-    }, undefined, options).filter(Boolean);
+    }, { options: choicesFor(q) });
     let entered = false;
-    const check = parts.at(-1).matches('button') && parts.pop();
     const group = el('div', { class: 'parts' }, parts, el('div', { class: 'swap' }, result, check));
     for (const input of group.querySelectorAll('input')) input.enterKeyHint = 'next';
-    for (const e of group.querySelectorAll('.sentence, .choices')) e.lang = lesson.language;
     group.addEventListener('keydown', e => {
       entered = e.key === 'Enter' && e.target.matches('input');
       // Enter twice would answer the next question with nothing. “Check” can still do that.
@@ -93,12 +83,12 @@ export function askTogether(questions, { answered, forgive, save, player, urlOf,
   // Saved as “ask again” at first, and changed to right when you leave. The other order can't work, because when one answer
   // has two results, the app always takes “right” (together() in format.js).
   function spoken(q) {
-    const hear = speaker(q), [name] = exercise.write ?? [''];
-    const box = name === undefined ? el('span') : el('textarea', { ...cs, rows: 1, 'aria-label': name || 'Your answer', placeholder: 'Say it, or write it', autocomplete: 'off', autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false', enterkeyhint: 'done',
+    const voice = voiceOf(q), [name] = exercise.write ?? [''];
+    const box = name === undefined ? el('span') : el('textarea', { ...cs, ...AS_TYPED, rows: 1, 'aria-label': name || 'Your answer', placeholder: 'Say it, or write it', enterkeyhint: 'done',
       onkeydown: e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); show(); } } });
-    const model = el('div', { class: 'result', role: 'status' }, hear.button, el('p', cs, el('b', {}, q.a[0])));
+    const model = el('div', { class: 'result', role: 'status' }, hearAgain(q, voice), el('p', cs, el('b', {}, q.a[0])));
     const button = el('button', { onclick: () => done.has(q) ? toggle() : show() }, 'Show');
-    const keep = () => { const text = box.value?.trim(), saved = { q: q.key, t: Date.now(), r: 'wrong', ...(text && { a: name ? `${name}: ${text}` : text }) }; open.set(q, saved); save(saved); };
+    const keep = () => { const text = box.value?.trim(), saved = answerTo(q, 'wrong', text && [name ? `${name}: ${text}` : text]); open.set(q, saved); save(saved); };
     function show() {
       if (done.has(q)) return;
       box.blur();  // puts the keyboard away
@@ -110,7 +100,7 @@ export function askTogether(questions, { answered, forgive, save, player, urlOf,
       model.classList.add('shown');
       button.textContent = 'Ask again';
       button.setAttribute('aria-pressed', 'false');
-      hear.say(0);
+      playAnswer(voice);
       draw();
     }
     function toggle() {

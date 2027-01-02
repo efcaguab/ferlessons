@@ -14,9 +14,8 @@ Plain JavaScript, no framework, no build step.
 | `store.js` | Keeps the answers and a copy of the lessons in the browser's database (IndexedDB). |
 | `sync.js` | Gets lessons from the private repository, and saves answers there. |
 | `sound.js` | Makes the short sound for a right answer, and the one for the goal of the day. |
-| `voice.js` | Says the answer after you have answered, when the question has a recording of it. |
 | `app.js` | Starts the app, and switches between the screens. |
-| `screens/` | One file for each screen, and `dom.js` with what they share. `goal.js` shows the goal for the day, and `taps.js` ignores the second half of a double tap. `practice.js` has the four kinds of questions, and `together.js` shows several on one screen. |
+| `screens/` | One file for each screen, and `dom.js` with what they share. `practice.js` shows one question at a time, and `together.js` several. Both use `kinds.js`, which has the four kinds of questions, and `recordings.js`, which plays the sound of an exercise and says the answer after you have answered. `goal.js` shows the goal for the day, and `taps.js` ignores the second half of a double tap. |
 | `sw.js` | Keeps a copy of the app's files on the device, so it opens offline. |
 | `tools/check.js` | Checks lessons for mistakes before they go to the private repository. |
 
