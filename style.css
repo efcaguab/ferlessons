@@ -94,6 +94,8 @@ details details:not(.fold) > summary { border-top: 1.5px solid var(--line); font
 /* Practice */
 #practice header { gap: 16px }
 #context, #question { display: grid; gap: 12px }
+.place { margin-bottom: -4px }
+.place:empty { display: none }
 .example { padding: 6px 12px; border-radius: 8px; background: var(--blank) }
 .fold { border: 1.5px solid var(--line); border-radius: 10px; padding: 0 12px }
 .fold summary { min-height: 44px }

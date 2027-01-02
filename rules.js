@@ -88,7 +88,7 @@ export const weekOf = day => { const monday = day - (day + 3) % 7; return [0, 1,
 
 export const unanswered = (questions, states) => questions.filter(q => !states.has(q.key));
 
-// The lesson that you are in: the one with the last question that was new to you, so a review doesn't change it. When that has no new questions left, the next one that has.
+// The lesson that you are in: the one with the last question that was new to you, so what came back doesn't change it. When that has no new questions left, the next one that has.
 // So lessons can be added in any order, and an earlier or later one doesn't come in between until you open it yourself.
 export function lessonNow(lessons, states) {
   const last = lessons.map(l => Math.max(0, ...l.questions.map(q => states.get(q.key)?.first ?? 0)));
@@ -100,6 +100,30 @@ export function lessonNow(lessons, states) {
 export function dueOn(questions, states, day) {
   const unfinished = new Set(unanswered(questions, states).map(q => q.section).filter(s => s?.test));
   return questions.filter(q => states.get(q.key)?.due <= day && !unfinished.has(q.section)).sort((a, b) => states.get(a.key).due - states.get(b.key).due);
+}
+
+// What “Continue” asks: `back`, questions that came back, and then `fresh`, what is new in the lesson that you are in. When
+// nothing is new, all that came back.
+export function toContinue(lessons, states, day) {
+  const lesson = lessonNow(lessons, states), fresh = lesson ? unanswered(lesson.questions, states) : [];
+  return { lesson, fresh, back: backOn(lessons.flatMap(l => l.questions), states, day, fresh.length ? MOST_BACK : Infinity) };
+}
+
+// Only some of what came back, at most `most` in one go, so that there is something new too. What you missed always comes
+// first. Others follow until you have seen `most` questions again that day: one from each exercise in turn, and first from
+// the exercise that you haven't seen for the longest time. It counts for the whole day, because otherwise a day with many
+// short sittings would bring nothing new.
+export const MOST_BACK = 10;
+export function backOn(questions, states, day, most = MOST_BACK) {
+  const due = dueOn(questions, states, day), known = questions.filter(q => states.has(q.key)), state = q => states.get(q.key);
+  const missed = q => state(q).level < FIRST_TIME_RIGHT, spoken = q => q.exercise.kind === 'self';
+  const misses = due.filter(missed).sort((a, b) => spoken(a) - spoken(b));  // speaking takes longer, so it comes last
+  const seen = new Map(), turns = new Map();  // exercise → when you last saw it, and how many of its questions have a turn
+  for (const { key, exercise } of known) seen.set(exercise, Math.max(seen.get(exercise) ?? 0, states.get(key).last.t));
+  const others = due.filter(q => !missed(q)).map(q => { const turn = turns.get(q.exercise) ?? 0; turns.set(q.exercise, turn + 1); return { q, turn }; })
+    .sort((a, b) => a.turn - b.turn || seen.get(a.q.exercise) - seen.get(b.q.exercise)).map(({ q }) => q);
+  const today = known.filter(q => dayOf(state(q).first) < day && dayOf(state(q).last.t) === day).length;
+  return [...misses, ...others].slice(0, Math.min(most, Math.max(misses.length, most - today)));
 }
 
 // An exercise that you choose yourself: what is left of it, or else the questions that you know least well. A test that you

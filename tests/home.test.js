@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { device } from './helpers/device.js';
-import { course, exercise, githubWith, lesson, ONE, question, section } from './helpers/lessons.js';
+import { answersOf, course, exercise, githubWith, lesson, ONE, question, section } from './helpers/lessons.js';
 
 test('your own questions are there without being in the list of lessons', async t => {
   const own = lesson('own', 'Mine', [section('Accusative', [exercise('a', { task: 'Choose mine', items: [question('1', 'Moje', 'ano')] })])]);
@@ -55,10 +55,21 @@ test('a lesson has its number, says what it is about, and goes on where you were
   await it.press('Continue this lesson'); await it.sees('context', 'Choose'); await it.sees('question', 'Dva');  // the first one is still unfolded
 });
 
-test('coming back on another day shows what is due, also without a connection', async t => {
-  const it = await device(t);
+test('on another day, “Continue” starts with what came back, also without a connection', async t => {
+  const it = await device(t), start = async () => (await it.texts('start')).join();
   await it.press(/^Start/); await it.press('red'); await it.press('Next'); await it.press('Stop');
-  await it.sees('start', 'Continue'); assert.equal(await it.button(/^Review/).count(), 0);
+  await it.sees('start', 'Continue'); assert.doesNotMatch(await start(), /again/);
   await it.later(8); await it.comeBack();
-  await it.sees('start', /1 question to see again/);
+  await it.sees('start', /^Continue1 question to see again, thenOne of each kind$/);
+  await it.press(/^Continue/); await it.sees('place', /^To see again · 1 of 1 · Sample, ex. 1$/); await it.sees('question', 'červený');
+  await it.press('green'); await it.press('Next'); await it.sees('question', 'zelený'); assert.deepEqual(await it.texts('place'), ['Sample, ex. 1'], 'this one is new');
+  await it.press('green'); await it.press('Stop');
+  await it.sees('start', /^Continue1 question to see again, then/);  // missed, and not put right yet
+});
+
+test('when nothing is new, the button is for what came back', async t => {
+  const it = await device(t, { github: githubWith(ONE, answersOf('other', ['1', '2'].map(id => ({ q: `c/l1/e/${id}`, t: Date.now() - 8 * 864e5, r: 'right' })))) });
+  await it.connect(); await it.sees('start', /^Review2 questions to see again$/);
+  await it.press(/^Review/); await it.press('ano'); await it.press('Next'); await it.sees('place', 'To see again · 2 of 2 · p. 1'); await it.press('ne'); await it.press('Next'); await it.press('Done');
+  await it.sees('start', /All done for today/);
 });

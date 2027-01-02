@@ -39,13 +39,13 @@ test('short questions share a screen: the misses come back together, and what yo
   await it.row(2).press('Ask again'); await it.row(3).press('Ask again'); await it.row(3).press('Ask again'); await it.press('Ask me 1 again');
   await it.sees('row', 'Cena 2'); await it.row(1).press('Show'); await it.press('Next');
   await it.sees('title', '6 of 9'); await it.sees('context', 'You skipped 1 question.'); await it.press('Done');
-  await it.sees('start', 'Continue'); assert.equal(await it.button(/^Review/).count(), 0);
+  await it.sees('start', 'Continue'); assert.doesNotMatch((await it.texts('start')).join(), /again/);
   const results = question => hub.answersTo(`c/l1/${question}`).map(a => a.r).join();
   await eventually(() => ['c/2', 'c/3', 'c/4', 's/1', 's/2', 's/3', 's/4'].map(results), ['wrong,right', 'right', '', 'right', 'wrong,right', 'right', 'right']);
   assert.equal(hub.answersTo('c/l1/s/1')[0].a, 'sto');
 });
 
-test('speaking questions on one screen are kept when you stop or leave the app, and a review goes one by one', async t => {
+test('speaking questions on one screen are kept when you stop or leave the app, and come back one by one', async t => {
   const hub = withSets(), it = await device(t, { github: hub });
   await it.page.clock.install(); await it.connect(); await it.press(/Say it/);
   await it.row(1).press('Show'); await it.row(2).press('Show'); await it.row(1).press('Ask again');
@@ -56,7 +56,7 @@ test('speaking questions on one screen are kept when you stop or leave the app, 
   const third = () => hub.answersTo('c/l1/s/3').map(a => a.r);
   await eventually(third, ['wrong']); await it.leave(); await eventually(third, ['right']); await it.comeBack();
   await it.row(4).press('Show'); await it.press('Stop');  // this one counts as right too
-  await it.press(/^Review.*2 questions/); await it.sees('question', 'Cena'); assert.equal(await it.count('row'), 0);
+  await it.sees('start', /^Continue2 questions to see again/); await it.press(/^Continue/); await it.sees('question', 'Cena'); assert.equal(await it.count('row'), 0);
 });
 
 test('each of several questions has its own voice, and the recording of the exercise goes first', async t => {

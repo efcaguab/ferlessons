@@ -46,15 +46,15 @@ test('a test that you stop half way goes on later, and its misses wait until the
   const it = await device(t, { github: withTest() });
   await it.connect(); await it.press(/^Start/); await it.press('ano'); await it.press('Next');
   await it.press('ne'); await it.press('Next'); await it.sees('question', 'Dva'); await it.press('Stop');
-  await it.sees('start', 'The test'); assert.equal(await it.button(/^Review/).count(), 0);
+  await it.sees('start', /^ContinueFirst · The test$/);
   await it.press(/^Continue/); await it.sees('question', 'Dva'); await it.press('ano'); await it.press('Next'); await it.press('ne'); await it.press('Next');
   await it.sees('title', '2 of 3'); await it.sees('missed', /Jedna → ano.*You chose: ne/); await it.press('Stop');
-  await it.press(/^Review/); await it.sees('question', 'Jedna'); await it.press('ano'); await it.sees('verdict', 'Right');
-  await it.press('Next'); await it.press('Done');
+  await it.sees('start', /^Continue1 question to see again, thenAfter$/); await it.press(/^Continue/); await it.sees('question', 'Jedna'); await it.press('ano'); await it.sees('verdict', 'Right');
+  await it.press('Next'); await it.sees('question', 'Po'); await it.press('Stop');
   // Taking it again leaves no trace until its end.
   await it.sees('lesson', /First/); await it.press(/Task t/);
   await it.press('ne'); await it.press('Next'); await it.sees('question', 'Dva'); await it.press('Stop');
-  await it.sees('lesson', /First/); assert.equal(await it.button(/^Review/).count(), 0);
+  await it.sees('lesson', /First/); assert.doesNotMatch((await it.texts('start')).join(), /again/);
   await it.press(/Task t/); for (const answer of ['ne', 'ano', 'ne']) { await it.press(answer); await it.press('Next'); }
   await it.sees('title', '2 of 3'); await it.press('Count as right'); await it.sees('title', '3 of 3');
 });

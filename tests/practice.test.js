@@ -16,7 +16,7 @@ test('all kinds: choose, miss, type with accents, put in order, and check yourse
   await it.press('Check'); assert.equal(await it.verdict(), 'Right');
   await it.press('Next'); await it.write('dobry den'); await it.press('Check'); assert.equal(await it.verdict(), 'Check the accents');
   // The missed one is back, after four others.
-  await it.press('Next'); await it.press('red'); assert.equal(await it.verdict(), 'Right');
+  await it.press('Next'); await it.sees('place', /^Once more · /); await it.press('red'); assert.equal(await it.verdict(), 'Right');
   await it.press('Next'); for (const line of DIALOGUE) await it.press(line);
   await it.press('Check'); assert.equal(await it.verdict(), 'Right');
   await it.press('Next'); await it.sees('hint', /Say your answer/); await it.press('Show an example answer');
@@ -37,12 +37,12 @@ test('an answer that is fine but not in the key can count as right', async t => 
   for (const line of DIALOGUE) await it.press(line);
   await it.press('Check'); await it.press('Next'); await it.press('Show an example answer'); await it.press('Got it');
   await it.sees('title', '4 of 4'); await it.press('Done');
-  assert.equal(await it.button(/^Review/).count(), 0);
+  await it.sees('start', 'Continue'); assert.doesNotMatch((await it.texts('start')).join(), /again/);
 });
 
 test('an answer without anything in it is a miss, and the exercise says that it isn’t from the book', async t => {
   const it = await device(t, { github: githubWith([section('S', [exercise('e', { kind: 'type', options: undefined, added: true, items: [question('1', 'Ano?', 'ano')] })])]) });
-  await it.connect(); await it.press(/^Start/); await it.sees('context', 'not an exercise in the book');
+  await it.connect(); await it.press(/^Start/); await it.sees('place', 'p. 1 · not an exercise in the book');
   await it.press('Check'); assert.equal(await it.verdict(), 'Not yet'); await it.sees('verdict', 'You wrote: nothing');
 });
 
@@ -65,7 +65,7 @@ test('a speaking exercise: write, compare, and see it again later instead of ove
   await it.sees('context', 'Opakujte');  // on to the next exercise
   assert.equal(await it.count('box'), 0); await it.press('Got it');
   await it.sees('context', 'Mluvte'); await it.press('Show an example answer'); await it.press('Ask me again');  // the only one left
-  await it.sees('context', /under Review/); await it.sees('title', 'All done'); await it.press('Done');
+  await it.sees('context', /comes first the next time/); await it.sees('title', 'All done'); await it.press('Done');
   await it.sees('start', /1 question to see again/);
   await eventually(() => hub.answersTo('c/l1/e/1').some(({ a }) => a === 'jídlo: guláš'), true);
 });

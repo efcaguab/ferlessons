@@ -76,7 +76,7 @@ Check a lesson with `node tools/check.js <folder of the private repository>`. It
 On a phone you can't turn to another page, so an exercise must have on its own screen all that it needs. Books often point elsewhere: to a page, a menu, a table, a picture, the text or recording of an exercise before, a dictionary, or what a partner has. For each exercise of a new lesson, read the instruction, the questions, the `tip` and the `hint`, and ask what you would have to look up. Then bring that along:
 
 - Keep the instruction of the book as it is, also when it names a page. Say in the `hint` where the thing is now, such as “The menu of page 25 is here”.
-- Best is in the question itself. Cut a long menu or table into its own parts, with one question for each. Then it is in sight without a tap, also in a review, and four or more of these short questions share a screen.
+- Best is in the question itself. Cut a long menu or table into its own parts, with one question for each. Then it is in sight without a tap, also when it comes back alone, and four or more of these short questions share a screen.
 - A text or dialogue that all questions are about goes in `text`, again in each exercise that needs it. Fill its gaps in only where that gives no answers away. It opens with a tap, above the questions, and a `hint` can say so. When there is a recording of it, add the `audio` too: without it, a `text` makes the questions come one at a time.
 - For a partner, let the `hint` say how to play both, and put the partner's half in the questions.
 
@@ -97,7 +97,7 @@ Correcting a lesson keeps its answers, as long as the ids stay. New questions in
 
 ## Your own questions
 
-For a topic that needs more practice, put questions in `own/lesson.json` in the folder of the course. It is a lesson like the others, with the `id` `own` and one section for each topic. The app finds it by itself, so it is not in `course.json`, and adding or changing a lesson of the book never touches it. The answers and “Review” work as for all other questions.
+For a topic that needs more practice, put questions in `own/lesson.json` in the folder of the course. It is a lesson like the others, with the `id` `own` and one section for each topic. The app finds it by itself, so it is not in `course.json`, and adding or changing a lesson of the book never touches it. Its questions come back like all others.
 
 ## Saved answers
 

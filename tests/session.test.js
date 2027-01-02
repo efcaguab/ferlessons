@@ -50,7 +50,6 @@ test('short questions share a screen, the misses come back at once, and another 
   assert.equal(play(new Session(from(single('a', 2), many('b', 5), single('c', 2))), { misses: 'a1' }), 'a1 a2 (b1 b2 b3 b4 b5) a1 c1 c2');
   assert.equal(play(new Session(from(many('a', 4), many('b', 4)))), '(a1 a2 a3 a4) (b1 b2 b3 b4)', 'each exercise has its own screen');
   assert.equal(play(new Session(from(many('a', 3)))), 'a1 a2 a3', 'too few to share one');
-  assert.equal(play(new Session(from(many('a', 4)), { review: true })), 'a1 a2 a3 a4', 'a review goes one at a time');
 });
 
 test('a speaking question comes back too, but not when it is the last one: then it waits for another day', () => {
@@ -129,8 +128,24 @@ test('the answers of a test that you take again are saved at the end', () => {
   }
 });
 
-test('in a review, a question from a test is like all others', () => {
-  const session = new Session(all(section('Test', [many('t', 6)], { test: true })), { review: true });
+test('what came back goes first, one at a time, and then the new questions', () => {
+  const questions = from(many('a', 6), single('b', 1)), [a1, a2, ...others] = questions;
+  assert.equal(play(new Session(questions, { back: 2 })), 'a1 a2 (a3 a4 a5 a6) b1');
+  assert.equal(play(new Session(questions, { back: 2 }), { misses: 'a1' }), 'a1 a2 (a3 a4 a5 a6) a1 b1', 'a miss waits until the questions that share a screen are done');
+  assert.equal(play(new Session([a1, ...others.slice(0, 2), a2], { back: 1 }), { misses: 'a1' }), 'a1 (a3 a4 a2) a1', 'and it isn’t one of them');
+  assert.equal(play(new Session(questions.slice(0, 4), { back: 4 })), 'a1 a2 a3 a4');
+});
+
+test('what came back from a test is like all other questions', () => {
+  const session = new Session(all(section('Test', [many('t', 6)], { test: true })), { back: 6 });
   assert.equal(play(session, { misses: 't1' }), 't1 t2 t3 t4 t5 t1 t6');
   assert.equal(session.summary().asked, 6);
+});
+
+test('it knows which questions you have answered before', () => {
+  const session = new Session(all(section('S', [single('a', 1)]), section('Test', [many('t', 1)], { test: true }))), seen = [];
+  const [a] = session.take(); seen.push(session.askedBefore(a)); session.answer(a, 'wrong'); seen.push(session.askedBefore(session.take()[0]));
+  const [t] = session.take(); seen.push(session.askedBefore(t)); session.note(t, { q: t.key, t: 1, r: 'wrong' });
+  session.endTest(); session.askAgain([t]); seen.push(session.askedBefore(session.take()[0]));
+  assert.deepEqual(seen, [false, true, false, true]);
 });

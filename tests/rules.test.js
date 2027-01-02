@@ -1,7 +1,7 @@
 // The rules: checking an answer, when a question comes back, and what there is to do next. No browser needed.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { isSet, alike, answerTo, asRight, choicesFor, dayOf, daysOf, doneOn, dueOn, fromExercise, grade, lessonNow, MOST_CHOICES, MOST_ROWS, rowsOf, stateOf, statesOf, unanswered, weekOf } from '../rules.js';
+import { isSet, alike, answerTo, asRight, backOn, choicesFor, dayOf, daysOf, doneOn, dueOn, fromExercise, grade, lessonNow, MOST_BACK, MOST_CHOICES, MOST_ROWS, rowsOf, stateOf, statesOf, toContinue, unanswered, weekOf } from '../rules.js';
 
 const at = (day, hour = 12) => new Date(2027, 0, day, hour).getTime();
 const after = (...answers) => { const s = stateOf(answers.map(([day, r, hour]) => ({ t: at(day, hour), r }))); return s.due - dayOf(at(answers.at(-1)[0])); };
@@ -62,6 +62,37 @@ test('you stay in the lesson of your last answer, also when others are added aro
   assert.equal(lessonNow([], new Map()), undefined);
 });
 
+// For what came back: `n` questions of an exercise, and what the app knows about them on 10 January.
+const of = (id, n, kind = 'pick') => { const exercise = { id, kind }; return Array.from({ length: n }, (_, i) => ({ key: `${id}${i + 1}`, exercise })); };
+const known = (questions, level, seen, due = 10, first = 1) => questions.map(q => [q.key, { level, due: dayOf(at(due)), first: at(first), last: { t: at(seen) } }]);
+const keys = questions => questions.map(q => q.key).join(' '), TENTH = dayOf(at(10));
+
+test('of what came back, misses come first, and then one question from each exercise in turn', () => {
+  const a = of('a', 9), b = of('b', 2), c = of('c', 2), s = of('s', 1, 'self'), all = [...a, ...b, ...s, ...c];
+  const states = new Map([...known(a, 2, 5), ...known(b, 3, 3), ...known(s, 0, 9), ...known(c, 0, 9)]);
+  assert.equal(keys(backOn(all, states, TENTH)), 'c1 c2 s1 b1 a1 b2 a2 a3 a4 a5', 'speaking after the other misses, and b before a because you saw it longer ago');
+  assert.equal(keys(backOn(all, states, TENTH - 1)), '');
+});
+
+test('of what came back, you see ten questions a day, but every miss', () => {
+  const a = of('a', 30), c = of('c', 12), all = [...a, ...c], back = states => keys(backOn(all, new Map(states), TENTH));
+  const waiting = known(a.slice(8), 2, 3), seen = known(a.slice(0, 8), 3, 10, 31);
+  assert.equal(back(waiting).split(' ').length, MOST_BACK);
+  assert.equal(back([...waiting, ...seen]), 'a9 a10', 'eight came earlier today');
+  assert.equal(back([...waiting, ...seen, ...known(c.slice(0, 4), 0, 9)]), 'c1 c2 c3 c4');
+  assert.equal(back([...waiting, ...seen, ...known(c, 0, 9)]), keys(c.slice(0, 10)), 'never more than ten in one go');
+  assert.equal(back([...waiting, ...known(a.slice(0, 8), 2, 10, 17, 10)]).split(' ').length, MOST_BACK, 'new ones of today don’t count');
+});
+
+test('“Continue” has what came back and then the new questions, and everything that came back when nothing is new', () => {
+  const a = of('a', 15), b = of('b', 2), lessons = [{ id: '1', questions: a }, { id: '2', questions: b }], states = known(a, 2, 3);
+  const go = states => { const { lesson, back, fresh } = toContinue(lessons, new Map(states), TENTH); return [lesson?.id, back.length, keys(fresh)]; };
+  assert.deepEqual(go(states), ['2', 10, 'b1 b2']);
+  assert.deepEqual(go([...states, ...known(b, 2, 3)]), [undefined, 17, '']);
+  assert.deepEqual(go([]), ['1', 0, keys(a)]);
+  assert.deepEqual(toContinue([], new Map(), TENTH), { lesson: undefined, fresh: [], back: [] });
+});
+
 test('an exercise that you choose goes on into the next ones', () => {
   const all = ['a1', 'a2', 'b1', 'b2', 'c1'].map(key => ({ key })), a = all.slice(0, 2), known = (...keys) => new Map(keys.map(key => [key, { level: 2, due: 9 }]));
   const keys = (...args) => fromExercise(...args).map(q => q.key).join(' ');
@@ -71,7 +102,7 @@ test('an exercise that you choose goes on into the next ones', () => {
   assert.equal(keys(all.slice(4), all, known('a1')), 'c1');
 });
 
-test('a test stays out of the review until it is finished, and keeps its order when you take it again', () => {
+test('the misses of a test come back only when it is finished, and it keeps its order when you take it again', () => {
   const section = { title: 'Test', test: true }, questions = ['a', 'b'].map(key => ({ key, section }));
   const miss = { q: 'a', t: Date.now(), r: 'wrong', a: 'x' }, half = statesOf([miss]), done = statesOf([miss, { q: 'b', t: Date.now(), r: 'right' }]), today = dayOf(Date.now());
   assert.deepEqual(dueOn(questions, half, today), []);
