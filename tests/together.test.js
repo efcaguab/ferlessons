@@ -1,0 +1,60 @@
+// Several short questions on one screen.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { device, eventually } from './helpers/device.js';
+import { exercise, githubWith, question, section } from './helpers/lessons.js';
+
+// Four short questions in an exercise share a screen. `p` has only two, so these come one at a time.
+const four = (q, a) => ['1', '2', '3', '4'].map(id => ({ ...question(id, `${q} ${id} {}`, a), voice: 'v.mp3' }));
+const withSets = () => githubWith([section('S', [
+  exercise('p', { task: 'One by one', example: 'Like this', note: 'A rule.', items: four('Jedna', 'ano').slice(0, 2) }),
+  exercise('c', { task: 'Choose', note: 'A rule.', audio: 'a.mp3', items: four('Volba', 'ano') }),
+  exercise('t', { task: 'Write', kind: 'type', options: undefined, items: four('Slovo', 'čaj') }),
+  exercise('s', { task: 'Say it', kind: 'self', options: undefined, items: four('Cena', 'sto korun').map(i => ({ ...i, q: i.q.replace(' {}', '') })) })])]);
+
+test('short questions share a screen: the misses come back together, and what you skip stays new', async t => {
+  const hub = withSets(), it = await device(t, { github: hub });
+  await it.connect();
+  await it.press(/^Start/); await it.sees('example', 'Like this'); await it.press('ne'); await it.press('Next');
+  await it.sees('brief', 'One by one'); assert(!await it.page.getByText('Like this').isVisible());
+  await it.unfold('One by one'); await it.sees('example', 'Like this');
+  await it.press('ano'); await it.press('Next');
+  // The miss waits until after the four that belong together.
+  await it.sees('task', 'Choose'); assert.equal(await it.count('row'), 4); await it.sees('footer', /0 of 4 answered.*Skip these/);
+  await it.row(1).press('ano'); await it.row(1).sees('result', 'Right'); assert(!await it.row(1).button('Count as right').isVisible());
+  await it.row(2).press('ne'); await it.row(2).sees('result', /Not yet: ano/);
+  await it.row(3).press('ne'); await it.row(3).press('Count as right'); await it.row(3).sees('result', 'Right');
+  await it.press('Skip the last one');
+  await it.sees('footer', '0 of 1 answered'); await it.sees('row', 'Volba 2'); await it.row(1).press('ano'); await it.press('Next');
+  await it.sees('question', 'Jedna 1'); await it.press('ano'); await it.press('Next');
+  await it.sees('task', 'Write');
+  await it.row(1).write('čaj'); await it.key('Enter');
+  await it.page.keyboard.type('caj'); await it.key('Enter');  // Enter goes on to the next one
+  await it.row(2).sees('result', 'Check the accents: čaj');
+  for (const n of [3, 4]) { await it.row(n).write('čaj'); await it.row(n).press('Check'); }
+  await it.press('Next');
+  await it.sees('task', 'Say it');
+  await it.row(1).write('sto', 'Your answer'); await it.key('Enter'); await it.row(1).sees('result', 'sto korun');
+  for (const n of [2, 3, 4]) await it.row(n).press('Show');
+  await it.row(2).press('Ask again'); await it.row(3).press('Ask again'); await it.row(3).press('Ask again'); await it.press('Ask me 1 again');
+  await it.sees('row', 'Cena 2'); await it.row(1).press('Show'); await it.press('Next');
+  await it.sees('title', '6 of 9'); await it.sees('context', 'You skipped 1 question.'); await it.press('Done');
+  await it.sees('start', 'Continue'); assert.equal(await it.button(/^Review/).count(), 0);
+  const results = question => hub.answersTo(`c/l1/${question}`).map(a => a.r).join();
+  await eventually(() => ['c/2', 'c/3', 'c/4', 's/1', 's/2', 's/3', 's/4'].map(results), ['wrong,right', 'right', '', 'right', 'wrong,right', 'right', 'right']);
+  assert.equal(hub.answersTo('c/l1/s/1')[0].a, 'sto');
+});
+
+test('speaking questions on one screen are kept when you stop or leave the app, and a review goes one by one', async t => {
+  const hub = withSets(), it = await device(t, { github: hub });
+  await it.page.clock.install(); await it.connect(); await it.press(/Say it/);
+  await it.row(1).press('Show'); await it.row(2).press('Show'); await it.row(1).press('Ask again');
+  await it.leave(); await eventually(() => hub.answers().map(a => a.r).sort(), ['right', 'wrong']); await it.comeBack();
+  await it.row(2).press('Ask again');  // after it was kept as right
+  // Also when a sync had taken them before they were settled.
+  await it.row(3).press('Show'); await it.page.clock.runFor(16000);
+  const third = () => hub.answersTo('c/l1/s/3').map(a => a.r);
+  await eventually(third, ['wrong']); await it.leave(); await eventually(third, ['right']); await it.comeBack();
+  await it.press('Stop');
+  await it.press(/^Review.*2 questions/); await it.sees('question', 'Cena'); assert.equal(await it.count('row'), 0);
+});

@@ -56,9 +56,11 @@ Settings → Pages → Deploy from a branch → `main`, folder `/ (root)`. On an
 
 ## Change it
 
-After changing a file, run `node --test`. It checks the rules, uses the app in a browser with the size of a phone, and says which `VERSION` to put in `sw.js`. Without a new version, installed copies keep the old files, and with a wrong one too: a device only takes files that belong to the `VERSION` that came with them, so that two versions are never mixed. An open app goes over to a new version when it is on the first screen. It needs Node 22 and [Playwright](https://playwright.dev).
+Run the app on a computer with `python3 -m http.server`, then open http://localhost:8000.
 
-Run it on a computer with `python3 -m http.server`, then open http://localhost:8000.
+After changing a file, run `node --test`. It checks the rules, uses the app in a browser with the size of a phone, and says which `VERSION` to put in `sw.js`. Without a new version, installed copies keep the old files, and with a wrong one too: a device only takes files that belong to the `VERSION` that came with them, so that two versions are never mixed. An open app goes over to a new version when it is on the first screen.
+
+The tests need Node 22 and [Playwright](https://playwright.dev). To install it, run `npm install --no-save playwright && npx playwright install chromium` once. There is one file for each subject in `tests/`. `rules`, `format`, `mistakes` and `version` need no browser, so they are the quickest: `node --test tests/rules.test.js`. The others use the app the way you do, through `tests/helpers/device.js`. That file knows what the screens are made of, so when a screen changes, change it there and leave the tests as they are. `tests/helpers/lessons.js` makes up lessons, and `tests/helpers/github.js` stands in for GitHub.
 
 ## Keep private things out
 

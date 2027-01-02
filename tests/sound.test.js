@@ -1,0 +1,110 @@
+// The sound of a right answer, and the voice that says the answer.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { device } from './helpers/device.js';
+import { exercise, githubWith, question, section } from './helpers/lessons.js';
+
+const GREEN = 'rgb(31, 122, 63)', RED = 'rgb(179, 39, 24)', BLACK = 'rgb(22, 22, 24)';
+
+test('only a right answer makes a sound, and not through a recording or in a speaking exercise', async t => {
+  const sky = n => Array.from({ length: n }, (_, i) => question(`${i + 1}`, 'Nebe', 'modré'));
+  const it = await device(t, { github: githubWith([section('S', [
+    exercise('a', { kind: 'type', options: undefined, items: sky(3) }),
+    exercise('b', { options: ['modré', 'bílé'], audio: 'a.mp3', items: sky(2) }),
+    exercise('c', { kind: 'self', options: undefined, items: sky(1) })])]) });
+  await it.connect(); await it.press(/^Start/);
+  const write = async text => { await it.write(text); await it.press('Check'); return it.colour(); };
+  assert.equal(await write('bílé'), RED); assert.equal(await it.waves(), 0); await it.press('Next');
+  assert.equal(await write('modre'), BLACK); assert.equal(await it.waves(), 0); await it.press('Next');
+  assert.equal(await write('modré'), GREEN); assert.equal(await it.waves(), 6, 'two notes of three waves'); await it.press('Next');
+  await it.playSound(); await it.press('modré'); assert.equal(await it.verdict(), 'Right'); assert.equal(await it.waves(), 6); await it.press('Next');
+  await it.pauseSound(); await it.press('modré'); assert.equal(await it.waves(), 12); await it.press('Next');
+  // The missed one comes back after four others: here that is before the last exercise.
+  assert.equal(await write('modré'), GREEN); assert.equal(await it.waves(), 18); await it.press('Next');
+  await it.press('Show an example answer'); await it.press('Got it'); await it.sees('title', '3 of 5');
+  assert.equal(await it.waves(), 18);
+});
+
+test('the sound waits for a slow start as in Safari, and works again after another app', async t => {
+  const it = await device(t, { colorScheme: 'dark' });
+  // Safari says “suspended” for a moment after a new one is made.
+  await it.page.evaluate(() => {
+    window.made = [];
+    window.AudioContext = class extends AudioContext {
+      constructor() { super(); this.at = performance.now(); window.made.push(this); }
+      get state() { return performance.now() - this.at < 300 ? 'suspended' : super.state; }
+      createOscillator() { window.used = this; return super.createOscillator(); }
+      close() { this.closed = true; return super.close(); }
+    };
+  });
+  // How many were made, how many are closed, and whether the last notes came from an open one.
+  const look = () => it.page.evaluate(() => [window.made.length, window.made.filter(a => a.closed).length, Boolean(window.used && !window.used.closed)]);
+  await it.press(/^Start/); await it.press('red'); assert.equal(await it.colour(), 'rgb(99, 201, 138)');
+  await it.press('Next'); assert.deepEqual(await look(), [1, 0, true]);
+  await it.press('black'); assert.equal(await it.colour(), 'rgb(255, 138, 122)'); await it.press('Next');
+  await it.leave(); await it.comeBack();
+  assert.deepEqual(await look(), [1, 1, false]);
+  await it.write('jsme'); await it.press('Check'); assert.equal(await it.verdict(), 'Right');
+  await it.press('Next'); assert.deepEqual(await look(), [2, 1, true]);
+});
+
+test('without sound on the device, answers still count', async t => {
+  const it = await device(t);
+  await it.page.evaluate(() => { window.AudioContext = class { constructor() { throw new Error('no sound'); } }; });
+  await it.press(/^Start/); await it.press('red'); assert.equal(await it.verdict(), 'Right');
+});
+
+test('the voice says the answer after you answer, but not in a test or through a recording', async t => {
+  const sky = (id, voices, more) => exercise(id, {
+    options: ['modré', 'bílé'], items: voices.map((voice, i) => ({ ...question(`${i}`, 'Nebe je {}.', 'modré'), voice })), ...more,
+  });
+  const files = Object.fromEntries(['one', 'two', 'three', 'four', 'five'].map(name => [`courses/c/l1/${name}.mp3`, name]));
+  const it = await device(t, { github: githubWith([
+    section('S', [
+      sky('a', ['one.mp3', 'two.mp3', 'gone.mp3']), sky('b', [undefined]), sky('c', ['three.mp3'], { kind: 'self', options: undefined }),
+      sky('d', ['four.mp3'], { audio: 'a.mp3' })]),
+    section('T', [sky('e', ['five.mp3'])], { test: true })], files) }), hear = it.button('Hear it');
+  await it.connect();
+  await it.press(/^Start/); assert.deepEqual(await it.listen(), []);
+  await it.press('modré'); assert.deepEqual(await it.listen(), ['notes', 'one']);
+  assert(await it.page.evaluate(() => window.heard.at(-1).at - window.heard[0].at) >= 440, 'after the two notes');
+  await it.press('Hear it'); assert.deepEqual(await it.heard(), ['notes', 'one', 'one']);
+  await it.press('Next'); await it.press('bílé'); assert.deepEqual(await it.listen(), ['notes', 'one', 'one', 'two'], 'also after a miss');
+  await it.press('Next'); await it.press('modré'); assert.equal(await it.verdict(), 'Right'); assert.equal(await hear.count(), 0, 'not on the device');
+  await it.press('Next'); await it.press('modré'); assert.equal(await hear.count(), 0, 'without a voice');
+  await it.press('Next'); await it.press('Show an example answer'); await hear.waitFor();
+  assert.deepEqual(await it.listen(), ['notes', 'one', 'one', 'two', 'notes', 'three']); await it.press('Got it');
+  await it.sees('task', 'Task d'); await it.playSound();
+  await it.press('modré'); assert.equal((await it.listen()).at(-1), 'the sound', 'not through the recording');
+  await it.press('Hear it'); assert.deepEqual(await it.playing(), ['four'], 'and the recording stops');
+  await it.press('Next'); await it.press('modré'); await it.press('Next');  // the missed one
+  await it.sees('task', 'Task e'); await it.press('modré'); assert(!(await it.listen()).includes('five')); assert.equal(await hear.count(), 0);
+});
+
+test('going on at once leaves the voice behind', async t => {
+  const items = ['1', '2'].map(id => ({ ...question(id, `Otázka ${id}`, 'ano'), voice: 'v.mp3' }));
+  const it = await device(t, { github: githubWith([section('S', [exercise('a', { items })])]) });
+  await it.connect(); await it.press(/^Start/); await it.sees('question', 'Otázka 1'); await it.listen();
+  await it.button('ano').press('Enter'); await it.button('Next').press('Enter'); await it.sees('question', 'Otázka 2');
+  assert.deepEqual(await it.listen(), ['notes']);
+});
+
+test('the voice stops when you stop, play the recording or leave the app, and a speaking question in a test has none', async t => {
+  const items = [{ ...question('1', 'Nebe?', 'ano'), voice: 'v.mp3' }];
+  const it = await device(t, { github: githubWith([
+    section('S', [exercise('a', { task: 'Alone', items }), exercise('b', { task: 'Sound', audio: 'a.mp3', items })]),
+    section('T', [exercise('s', { task: 'Speak', kind: 'self', options: undefined, items })], { test: true })]) });
+  await it.connect();
+  await it.press(/Alone/); await it.listen();
+  await it.button('ano').press('Enter'); await it.button('Stop').press('Enter'); assert.deepEqual(await it.listen(), ['notes'], 'stopped while it waits');
+  await it.press(/Alone/); await it.listen();
+  await it.press('ne'); assert.deepEqual(await it.playing(), ['a voice'], 'at once after a miss');
+  await it.leave(); assert.deepEqual(await it.playing(), [], 'another app'); await it.comeBack();
+  await it.press('Hear it'); assert.deepEqual(await it.playing(), ['a voice'], 'works after that');
+  await it.press('Stop'); assert.deepEqual(await it.playing(), []);
+  await it.press(/Sound/); await it.listen();
+  await it.button('ano').press('Enter'); await it.playSound(); await it.listen();
+  assert.deepEqual(await it.playing(), ['the sound'], 'the recording starts while it waits');
+  await it.press('Stop'); await it.press(/Speak/); await it.listen();
+  await it.press('Show an example answer'); await it.listen(); assert.deepEqual(await it.playing(), [], 'in a test');
+});
