@@ -8,12 +8,11 @@ import { hearButton, playAnswer, voiceOf } from './recordings.js';
 const verdictOn = result => result === 'right' ? VERDICTS.right : `${VERDICTS[result]}: `;  // with the right answer after it
 
 // What it needs from practice.js:
-// answered(question, result)  counts an answer, and returns whether it was the first one to that question
-// forgive(question)           takes a miss out of the score
-// save(...answers)            keeps answers
-// next(again, left)           go on: the questions to ask again, and those without an answer
+// session            what you are practising, see session.js. It keeps the score
+// save(...answers)   keeps answers
+// next(again, left)  go on: the questions to ask again, and those without an answer
 // Returns the elements for the page and the footer, and settle(), to call before you leave.
-export function askTogether(questions, { answered, forgive, save, next }) {
+export function askTogether(questions, { session, save, next }) {
   const { exercise, lesson } = questions[0], cs = { lang: lesson.language };
   const done = new Set(), again = new Set(), open = new Map();  // open: question → its answer that isn't settled yet
   const count = el('small', { role: 'status' }), on = el('button', { onclick: async () => {
@@ -55,13 +54,14 @@ export function askTogether(questions, { answered, forgive, save, next }) {
       result.className = `result shown ${r}`;
     }
     const { parts, check } = kinds[exercise.kind](q, (r, given) => {
-      const saved = answerTo(q, r, given), first = answered(q, r);
+      const saved = answerTo(q, r, given);
+      session.count(q, r);
       done.add(q);
       if (r === 'wrong') again.add(q);
       save(saved);
       show(r);
       for (const c of group.querySelectorAll('.choices button')) c.classList.toggle('chosen', given.includes(c.textContent));
-      fine.onclick = () => { again.delete(q); save(asRight(saved)); if (first) forgive(q); show('right'); draw(); };
+      fine.onclick = () => { again.delete(q); save(asRight(saved)); session.forgive(q); show('right'); draw(); };
       playAnswer(voice, r);
       draw();
       // After Enter, on to the next question, so that the keyboard stays.
@@ -94,7 +94,7 @@ export function askTogether(questions, { answered, forgive, save, next }) {
       box.blur();  // puts the keyboard away
       box.readOnly = true;
       if (!box.value?.trim()) box.placeholder = 'Said out loud';
-      answered(q, 'right');
+      session.count(q, 'right');
       done.add(q);
       keep();
       model.classList.add('shown');
