@@ -51,9 +51,23 @@ export async function device(t, { github, date, before, ...options } = {}) {
   context.on('weberror', e => errors.push(String(e.error())));
   t.after(async () => { await context.close(); assert.deepEqual(errors, [], 'errors in the app'); });
   await context.route('https://api.github.com/**', route => github ? github.handle(route) : route.abort());
-  if (date) await context.clock.install({ time: new Date(date) });
+  if (date) {
+    // This clock also gives taps its own times, and then a double tap on a slow computer looks like two taps. So put the real ones back.
+    await context.addInitScript(() => {
+      window.real = { timeStamp: Object.getOwnPropertyDescriptor(Event.prototype, 'timeStamp'), now: performance.now.bind(performance) };
+    });
+    await context.clock.install({ time: new Date(date) });
+    await context.addInitScript(() => { Object.defineProperty(Event.prototype, 'timeStamp', window.real.timeStamp); performance.now = window.real.now; });
+  }
   if (before) { const page = await context.newPage(); await page.goto(`${url}manifest.webmanifest`); await before(page); await page.close(); }
   await context.addInitScript(ears);
+  // No screen may ever show something like “undefined”, which is how a mistake in the code looks.
+  await context.addInitScript(() => {
+    new MutationObserver(() => {
+      const [odd] = document.body?.textContent.match(/undefined|null|NaN|true|false|\[object/) ?? [];
+      if (odd) setTimeout(() => { throw new Error(`“${odd}” is on the screen`); });
+    }).observe(document, { childList: true, characterData: true, subtree: true });
+  });
   // Whether the app stopped the last tap on its way: then it arrives at the first of these, but not at the second.
   await context.addInitScript(() => {
     addEventListener('click', () => { window.ignored = true; }, true);
@@ -73,18 +87,24 @@ const PARTS = {
   title: 'h1', message: 'main:not([hidden]) > [role=status]', celebration: 'dialog',
   // The first screen. `start` has the large buttons at the top, and `notice` says that the sync doesn’t work.
   start: '.start', notice: '.notice', goal: '.goal', weekday: '.week li',
-  lesson: '.lesson', lessonName: '.lesson h3', exercise: '.exercise', exerciseBelow: '.exercise.with',
+  course: '#home h2', lesson: '.lesson', lessonName: '.lesson h3', exercise: '.exercise', exerciseBelow: '.exercise.with',
   // What belongs to the exercise. Later it is folded into one line: `brief`.
   context: '#context', task: '#context h2', brief: '.brief summary', example: '.example', textTitle: '.text summary', sound: '#practice audio',
   goalLine: '.goal-line small',
   // A question and its answer. `model` is the example answer, and `rule` the grammar that shows after a miss.
-  question: '.sentence', hint: '.hint', choice: '.choices button', placed: '.placed button', box: '#question textarea',
+  question: '.sentence', hint: '.hint', choice: '.choices button', gap: '.gap', nextGap: '.gap.next', placed: '.placed button', box: '#question textarea',
   model: '.model', verdict: '#verdict', rule: '#verdict .rule',
   // Several questions on one screen. `row` is one of them, and `result` shows once it is answered.
-  row: '.rows li', result: '.result.shown', resultRight: '.result.right', footer: '#practice footer',
+  // `goOn` is the button below them, once it stands out.
+  row: '.rows li', result: '.result.shown', resultRight: '.result.right', footer: '#practice footer', goOn: '#practice footer .main',
   // The end.
   missed: '.missed', solution: '.missed .solution',
 };
+
+const oneLine = text => text.replace(/\s+/g, ' ').trim();
+// The first screen can be drawn again at any moment, such as after a sync, and what was there can’t be read any more then.
+// `read` gives false when that happens, so try again.
+async function untilThere(read) { for (;;) { const found = await read(); if (found) return found; } }
 
 class Device {
   // `where` is the part of the screen that it looks at. Without it, that is all of it.
@@ -92,7 +112,8 @@ class Device {
 
   // ---------- What a person does ----------
 
-  // The app ignores a second tap in the same place within a moment (screens/taps.js). Then tap again, as a person would.
+  // The app ignores a second tap in the same place within a moment (screens/taps.js). Then this taps again, as a person
+  // would, so one press can be two taps with half a second in between.
   async tap(what) {
     await what.click();
     if (await this.page.evaluate(() => window.ignored).catch(() => false)) { await this.page.waitForTimeout(450); await what.click(); }
@@ -102,19 +123,41 @@ class Device {
   write = (text, box = 'Gap 1') => this.where.getByLabel(box).fill(text);
   key = name => this.page.keyboard.press(name);
 
-  // Touches the same place twice, as in a double tap: 60 points from the left of something, or with -60 from the right.
-  // Returns what is there by then. The app sees the times that are given here, so a busy computer makes no difference.
-  async twice(what, from = 60) {
-    const finger = await this.context.newCDPSession(this.page), { x, y, width, height } = await what.boundingBox();
-    const place = { x: from < 0 ? x + width + from : x + from, y: y + height / 2 }, now = Date.now() / 1000;
-    const touch = async timestamp => {
-      await finger.send('Input.dispatchTouchEvent', { type: 'touchStart', timestamp, touchPoints: [place] });
-      await finger.send('Input.dispatchTouchEvent', { type: 'touchEnd', timestamp: timestamp + 0.02, touchPoints: [] });
-    };
-    await touch(now); await this.page.waitForTimeout(100);
-    const there = await this.page.evaluate(({ x, y }) => document.elementFromPoint(x, y).closest('button')?.textContent, place);
-    await touch(now + 0.12);
+  // Touches a place on the screen, whatever is there. The app sees the time that is given here, in seconds.
+  async touch(place, timestamp = Date.now() / 1000) {
+    const finger = await this.context.newCDPSession(this.page);
+    await finger.send('Input.dispatchTouchEvent', { type: 'touchStart', timestamp, touchPoints: [place] });
+    await finger.send('Input.dispatchTouchEvent', { type: 'touchEnd', timestamp: timestamp + 0.02, touchPoints: [] });
+  }
+  // The place of something: 60 points from its left side, or with -60 from its right side. And which button is in a place.
+  async placeOf(what, from = 60) { const { x, y, width, height } = await what.boundingBox(); return { x: from < 0 ? x + width + from : x + from, y: y + height / 2 }; }
+  buttonAt = place => this.page.evaluate(({ x, y }) => document.elementFromPoint(x, y).closest('button')?.textContent, place);
+  // Touches the same place twice, as in a double tap. Returns the button that is there by then. A busy computer makes no
+  // difference, because it gives the times itself.
+  async twice(what, from) {
+    const place = await this.placeOf(what, from), now = Date.now() / 1000;
+    await this.touch(place, now); await this.page.waitForTimeout(100);
+    const there = await this.buttonAt(place);
+    await this.touch(place, now + 0.12); await this.page.waitForTimeout(50);  // until the app knows about it
     return there;
+  }
+
+  // Taps anywhere on the screen, or writes one of `words` there. It stays away from the settings, and rarely stops. Returns
+  // what it was.
+  tapAnything = (random, words) => this.page.evaluate(async ([where, word, stop]) => {
+    const screen = document.querySelector('dialog') ?? document.querySelector('main:not([hidden])'), not = ['Settings', ...(stop ? [] : ['Stop'])];
+    const all = [...screen.querySelectorAll('button:enabled, summary, input:enabled, textarea')]
+      .filter(e => e.checkVisibility({ visibilityProperty: true }) && !e.closest('[inert]') && !not.includes(e.ariaLabel));
+    const one = all[Math.floor(where * all.length)];
+    if (one?.matches('input, textarea')) one.value = word; else one?.click();
+    await new Promise(next => setTimeout(next, 10));
+    return one && (one.ariaLabel ?? one.textContent);
+  }, [random(), words[Math.floor(random() * words.length)], random() < 0.1]);
+  // Stops, if you are not on the first screen yet, or on your way to it.
+  async goHome() {
+    if (await this.count('celebration')) await this.part('celebration').locator('button').first().click();
+    const isHome = () => this.button('Settings').isVisible();
+    await eventually(async () => await isHome() || this.button('Stop').click({ timeout: 250 }).then(isHome, isHome), true);
   }
 
   // Connects with GitHub. The app goes back to the first screen when all files are on the phone.
@@ -142,10 +185,14 @@ class Device {
   }, visible);
   // Makes the clock of the phone go ahead.
   later = days => this.page.evaluate(days => { const now = Date.now; Date.now = () => now() + days * 864e5; }, days);
-  // Limits how much the phone can keep, in bytes. Without a number there is room again.
+  // Waits until the phone has its own copy of the app, for when there is no connection. It never gets one while VERSION in
+  // sw.js is wrong.
+  installed = () => eventually(() => this.page.evaluate(() => Boolean(navigator.serviceWorker.controller)), true);
+  // Leaves so much room on the phone, in bytes, besides what is there already. Without a number there is plenty again.
   async room(bytes) {
     const browser = await this.context.newCDPSession(this.page), { origin } = new URL(this.page.url());
-    await browser.send('Storage.overrideQuotaForOrigin', { origin, ...(bytes && { quotaSize: bytes }) });
+    const { usage } = await this.page.evaluate(() => navigator.storage.estimate());
+    await browser.send('Storage.overrideQuotaForOrigin', { origin, ...(bytes && { quotaSize: usage + bytes }) });
   }
   // Keeps the database busy, as on a slow phone, until you call what this returns.
   async busy() {
@@ -174,14 +221,46 @@ class Device {
 
   button = name => this.where.getByRole('button', { name, exact: typeof name === 'string' });
   part = name => this.where.locator(PARTS[name]);
-  // Waits until a part of the screen says this, because the screen changes a moment after a tap.
-  sees = (name, text) => this.where.locator(PARTS[name], { hasText: text }).first().waitFor();
+  // Waits until you can read this in a part of the screen, because the screen changes a moment after a tap. Something that is
+  // folded away, or hidden in another way, can’t be read. When it never comes, the test fails with what was there instead.
+  sees = (name, text) => eventually(async () => {
+    const all = await this.part(name).evaluateAll(all => all.filter(e => e.checkVisibility()).map(e => e.innerText)).catch(() => []);
+    const lines = all.map(oneLine);
+    return lines.some(line => typeof text === 'string' ? line.includes(text) : text.test(line)) || lines;
+  }, true);
   // Waits until a part of the screen isn’t there any more.
   gone = name => this.part(name).first().waitFor({ state: 'detached' });
   count = name => this.part(name).count();
-  texts = name => this.part(name).allTextContents();
+  // What you can read in a part of the screen, on one line. What is there but hidden is left out. `texts` does this for all
+  // parts with this name.
+  read = async name => oneLine(await this.part(name).first().innerText());
+  texts = async name => (await untilThere(() => this.part(name).evaluateAll(all => all.every(e => e.isConnected) && all.map(e => e.innerText)))).map(oneLine);
+  // The little drawing in front of a result, and all that a part of the screen is made of. They are only good to compare
+  // with another one.
+  mark = () => this.where.locator('.mark path').getAttribute('d');
+  look = name => this.part(name).first().evaluate(e => e.outerHTML);
+  // The days of the week on the first screen, as someone hears them who can’t see them, with a ✓ for a tick and “today” for
+  // the one that stands out.
+  week = () => untilThere(() => this.part('weekday').evaluateAll(all => all.every(e => e.isConnected) && all.map(day => {
+    const tick = day.querySelector('svg') ? '✓ ' : '', bold = getComputedStyle(day.querySelector('small')).fontWeight > 500;
+    return `${tick}${day.querySelector('[aria-label]').ariaLabel}${bold ? ' (today)' : ''}`;
+  })));
+  // Whether the phone shows its keyboard, because you are in something to write in. The browser needs a moment to leave a
+  // field that was switched off.
+  keyboardIsUp = () => this.page.evaluate(() => new Promise(done => {
+    requestAnimationFrame(() => setTimeout(() => done(document.activeElement.matches('input, textarea'))));
+  }));
+  // What it then has on its Enter key, such as 'next'.
+  enterKey = () => this.page.evaluate(() => document.activeElement.enterKeyHint);
+  // Whether it keeps its hands off all that you write on this screen: no corrections, no capitals, no red lines.
+  leavesTypingAlone = () => this.page.locator('#practice').locator('input, textarea').evaluateAll(all => all.length > 0 && all.every(e =>
+    ['autocorrect', 'autocapitalize', 'autocomplete'].every(name => e.getAttribute(name) === 'off') && !e.spellcheck));
   verdict = () => this.page.locator('#verdict b').first().textContent();
-  colour = () => this.page.locator('#verdict b').first().evaluate(e => getComputedStyle(e).color);
+  // The colour of the verdict: 'green', 'red' or 'none', which is black, white or grey.
+  colour = () => this.page.locator('#verdict b').first().evaluate(e => {
+    const [red, green, blue] = getComputedStyle(e).color.match(/\d+/g).map(Number);
+    return Math.max(red, green, blue) - Math.min(red, green, blue) < 10 ? 'none' : green > red ? 'green' : 'red';
+  });
   // One of several questions on the screen, from 1. It has the same functions, such as row(2).press('yes').
   row = n => new Device(this.page, this.part('row').nth(n - 1));
 

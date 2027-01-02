@@ -1,6 +1,6 @@
 // Keeps everything on the device, in the browser's database (IndexedDB): the answers given here, and a copy of the files
 // in the private repository (lessons, pictures, sound, and the answers from other devices).
-import { KINDS, questionsIn, readAnswers, together } from './format.js';
+import { idOf, KINDS, mergeAnswers, questionsIn, readAnswers } from './format.js';
 import { problemsInCourse, problemsInLesson } from './mistakes.js';
 
 const DEVICE = 'ferlessons-device';
@@ -36,14 +36,14 @@ async function run(names, mode, action, again = true) {
 }
 
 // ---- Answers
-const idOf = a => `${a.t} ${a.q}`;
+
 // Answers that the database didn't take yet. They go along with the next one, and with the next sync. Until then they are
 // also in localStorage, so that closing the app doesn't lose them.
 const UNSAVED = 'ferlessons-unsaved';
 const unsaved = new Map(JSON.parse(localStorage.getItem(UNSAVED) ?? '[]').map(a => [idOf(a), a]));
 let aside = unsaved.size > 0;  // whether localStorage has any
 export const allSaved = () => !unsaved.size;
-export const myAnswers = async () => together([...unsaved.values()], await run('answers', 'readonly', s => s.getAll()));
+export const myAnswers = async () => mergeAnswers([...unsaved.values()], await run('answers', 'readonly', s => s.getAll()));
 export async function saveAnswers(list) {
   for (const a of list) unsaved.set(idOf(a), a);
   const now = [...unsaved.values()];
@@ -60,17 +60,11 @@ export const addAnswers = list => run('answers', 'readwrite', s => {
   for (const a of list) if (!unsaved.has(idOf(a))) s.getKey([a.t, a.q]).onsuccess = e => { if (e.target.result === undefined) s.put(a); };
 });
 
-// Answers from all devices. A file that can't be read, for example from a newer app, is left out and named in `problems`.
+// Answers from all devices. A file that can't be read is left out, and named in `problems`.
 export async function allAnswers(problems = []) {
   const lists = [await myAnswers()];
-  for (const { path } of await files()) if (path.startsWith('progress/')) {
-    const text = !parsed.has(path) && await textOf(path);
-    try {
-      if (!parsed.has(path)) parsed.set(path, readAnswers(text));
-      lists.push(parsed.get(path));
-    } catch { problems.push(`Can’t read the answers in ${path}.`); }
-  }
-  return together(...lists);
+  for (const { path } of await files()) if (path.startsWith('progress/')) lists.push(await contentsOf(path, textOf, readAnswers, problems) ?? []);
+  return mergeAnswers(...lists);
 }
 
 // How many answers are only on this device. `path` is the file with this device's answers, as it is in the repository.
@@ -110,7 +104,17 @@ export async function removeFile(path) {
 const blobOf = path => run('files', 'readonly', s => s.get(path));
 export const textOf = async path => (await blobOf(path))?.text();
 
-const parsed = new Map();  // path → the lesson or the answers in it, until the file changes
+// What is in a file, as `parse` makes it from the text. It is kept until the file changes, because there can be many lessons.
+// Undefined when the file isn't here (yet), or when it has a mistake: then that is added to `problems`.
+const parsed = new Map();
+async function contentsOf(path, read, parse, problems) {
+  if (!parsed.has(path)) {
+    const text = await read(path);
+    if (text === undefined) return;
+    try { parsed.set(path, parse(text)); } catch { problems.push(`Can’t read ${path}. It has a mistake, or needs a newer version of the app.`); return; }
+  }
+  return parsed.get(path);
+}
 
 // Addresses for pictures and sound. Resolves to undefined when the file isn't on the device yet.
 const urls = new Map();
@@ -134,26 +138,28 @@ export async function courses(problems = []) {
   return (await Promise.all(found.map(path => load(path, textOf, [{ file: OWN }], problems)))).filter(Boolean);
 }
 
+// `read` gives the text in a file, and `more` has lessons that aren't in the list, and don't have to be there.
 async function load(path, read, more, problems) {
-  let course = await read(path);
-  try {
-    course = JSON.parse(course);
-    if (problemsInCourse(course).length) throw new Error();
-  } catch { problems.push(`Can’t read ${path}. It has a mistake, or needs a newer version of the app.`); return; }
-  const folder = path.replace(/[^/]+$/, ''), lessons = [];
+  const folder = folderOf(path), course = await contentsOf(path, read, readCourse, problems);
+  if (!course) return;
+  const lessons = [];
   for (const { file } of [...course.lessons, ...more]) {
-    const text = !parsed.has(folder + file) && await read(folder + file);
-    try {
-      if (!parsed.has(folder + file)) {
-        if (!text) continue;
-        const lesson = { ...JSON.parse(text), language: course.language, folder: (folder + file).replace(/[^/]+$/, '') };
-        // Exercises of a kind from a newer version are left out, and don't count as a mistake.
-        const known = { ...lesson, sections: lesson.sections.map(s => ({ ...s, exercises: s.exercises.filter(e => KINDS.includes(e.kind)) })) };
-        if (problemsInLesson(known).length) throw new Error();
-        parsed.set(folder + file, { ...lesson, questions: questionsIn(course, lesson) });
-      }
-      lessons.push(parsed.get(folder + file));
-    } catch { problems.push(`Can’t read ${folder + file}. It has a mistake, or needs a newer version of the app.`); }
+    const lesson = await contentsOf(folder + file, read, text => readLesson(text, course, folderOf(folder + file)), problems);
+    if (lesson) lessons.push(lesson);
   }
   return { ...course, lessons };
+}
+const folderOf = path => path.replace(/[^/]+$/, '');
+
+function readCourse(text) {
+  const course = JSON.parse(text);
+  if (problemsInCourse(course).length) throw new Error();
+  return course;
+}
+function readLesson(text, course, folder) {
+  const lesson = { ...JSON.parse(text), language: course.language, folder };
+  // Exercises of a kind from a newer version of the app are left out, and don't count as a mistake.
+  lesson.sections = lesson.sections.map(s => ({ ...s, exercises: s.exercises.filter(e => KINDS.includes(e.kind)) }));
+  if (problemsInLesson(lesson).length) throw new Error();
+  return { ...lesson, questions: questionsIn(course, lesson) };
 }

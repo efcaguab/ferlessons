@@ -57,7 +57,6 @@ function lessonBlock(lesson, isNow, next, states, go) {
         return fold(`${lesson.folder}${section.title}`, next?.section === section, {}, [el('span', {}, section.title), el('small', {}, count(mine))],
           () => section.exercises.map(exercise => {
             const questions = mine.filter(q => q.exercise === exercise);
-            if (!questions.length) return;
             const finished = done(questions) === questions.length;
             return el('button', { class: exercise.with ? 'exercise with' : 'exercise', onclick: () => go('practice', fromExercise(questions, lesson.questions, states)) },
               el('span', {}, el('small', {}, exercise.source), exercise.task),
