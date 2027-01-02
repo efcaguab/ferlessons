@@ -20,15 +20,15 @@ const tidy = text => String(text).normalize('NFC').toLowerCase().replace(/[.,!?�
 const bare = text => tidy(text).normalize('NFD').replace(/\p{M}/gu, '');
 
 // One gap. `accepted` is a text, or a list of texts that are all right.
-export function gradeGap(given, accepted) {
+function gradeGap(given, accepted) {
   const all = [accepted].flat();
   if (all.some(a => tidy(a) === tidy(given))) return 'right';
   return all.some(a => bare(a) === bare(given)) ? 'accents' : 'wrong';
 }
 
-// A question is as good as its worst gap.
+// A question is as good as its worst gap. Both lists have one text or more for each gap.
 export function grade(given, answers) {
-  const results = answers.map((a, i) => gradeGap(given[i] ?? '', a));
+  const results = answers.map((a, i) => gradeGap(given[i], a));
   return ['wrong', 'accents'].find(r => results.includes(r)) ?? 'right';
 }
 
@@ -47,26 +47,28 @@ export const dayOf = time => { const d = new Date(time); return Math.round(Date.
 // Practising before the question is due doesn't move it up either, but a miss then does count, when it is the first answer
 // of that day or isn't put right.
 export function stateOf(answers) {
-  let level = null, due = null, last = null;
+  let level = null, due = null, day = null;
   for (const { t, r } of answers) {
-    const day = dayOf(t), again = last !== null && dayOf(last.t) === day;
-    last = { t, r };
-    if (again && level !== null) continue;
-    if (r === 'wrong' || r === 'accents') level = 0;
+    const sameDay = dayOf(t) === day;
+    day = dayOf(t);
+    if (sameDay) continue;
+    if (r !== 'right') level = 0;
     else if (level === null) level = FIRST_TIME_RIGHT;
     else if (day >= due) level = Math.min(level + 1, WAITS.length - 1);
     else continue;
     due = day + WAITS[level];
   }
+  const first = answers[0].t, last = answers.at(-1);
   // Missed, and never put right that day, for example because the app was closed: it can come back at once.
-  if (last?.r === 'wrong') due = dayOf(last.t);
-  return last && { level, due, first: answers[0].t, last: answers.at(-1) };
+  if (last.r === 'wrong') due = day;
+  return { level, due, first, last };
 }
 
-// Key of a question → its state, for the questions that have answers.
+// Key of a question → its state, for the questions that have answers. `answers` has those to all questions, oldest first.
 export function statesOf(answers) {
-  const byQuestion = Map.groupBy ? Map.groupBy(answers, a => a.q) : answers.reduce((m, a) => m.set(a.q, [...(m.get(a.q) ?? []), a]), new Map());
-  return new Map([...byQuestion].map(([q, list]) => [q, stateOf(list.sort((a, b) => a.t - b.t))]));
+  const lists = new Map();
+  for (const a of answers) { if (!lists.has(a.q)) lists.set(a.q, []); lists.get(a.q).push(a); }
+  return new Map([...lists].map(([q, list]) => [q, stateOf(list)]));
 }
 
 // ---- The goal for a day
@@ -88,12 +90,13 @@ export const weekOf = day => { const monday = day - (day + 3) % 7; return [0, 1,
 
 export const unanswered = (questions, states) => questions.filter(q => !states.has(q.key));
 
-// The lesson that you are in: the one with the last question that was new to you, so a review doesn't change it. When that has no new questions left, the next one that has.
+// The lesson that you are in: the one with the last question that was new to you, so a review doesn't change it. When that
+// has no new questions left, it is the next one that has any, or else the first one that has.
 // So lessons can be added in any order, and an earlier or later one doesn't come in between until you open it yourself.
 export function lessonNow(lessons, states) {
   const last = lessons.map(l => Math.max(0, ...l.questions.map(q => states.get(q.key)?.first ?? 0)));
   const at = Math.max(0, last.indexOf(Math.max(...last)));
-  return [...lessons.slice(at), ...lessons.slice(0, at)].find(l => unanswered(l.questions, states).length);
+  return [...lessons.slice(at), ...lessons].find(l => unanswered(l.questions, states).length);
 }
 
 // The longest overdue first. A test that isn't finished stays out, because its misses would give results away.
@@ -102,13 +105,15 @@ export function dueOn(questions, states, day) {
   return questions.filter(q => states.get(q.key)?.due <= day && !unfinished.has(q.section)).sort((a, b) => states.get(a.key).due - states.get(b.key).due);
 }
 
-// An exercise that you choose yourself: what is left of it, or else the questions that you know least well. A test that you
-// take again keeps its order. After it come
-// the new questions of the next exercises, so that it never just stops. `all` has the questions of the whole lesson.
+// An exercise that you choose yourself: what is left of it, or else all of it, with what you know least well first. A test
+// that you take again keeps its order. After it come the new questions of the next exercises, so that it never just stops.
+// `all` has the questions of the whole lesson.
 export function fromExercise(questions, all, states) {
-  const left = unanswered(questions, states), next = unanswered(all.slice(all.indexOf(questions.at(-1)) + 1), states);
-  if (!left.length && questions[0].section?.test) return [...questions, ...next];
-  return [...(left.length ? left : [...questions].sort((a, b) => states.get(a.key).level - states.get(b.key).level || states.get(a.key).due - states.get(b.key).due)), ...next];
+  const next = unanswered(all.slice(all.indexOf(questions.at(-1)) + 1), states), left = unanswered(questions, states);
+  if (left.length) return [...left, ...next];
+  if (questions[0].section?.test) return [...questions, ...next];
+  const of = q => states.get(q.key);
+  return [...[...questions].sort((a, b) => of(a).level - of(b).level || of(a).due - of(b).due), ...next];
 }
 
 // In one go, a missed question comes back after this many others.
@@ -137,7 +142,7 @@ export function rowsOf(options) {
   for (const o of options) {
     const width = Math.max(NARROWEST, o.length * LETTER + AROUND);
     if (used && used + width > ROW) { rows++; used = 0; }
-    if (width > ROW) rows += Math.ceil(width / ROW) - 1;
+    rows += Math.ceil(width / ROW) - 1;  // a long one needs more than one row of its own
     used += width + BETWEEN;
   }
   return rows;
@@ -145,13 +150,13 @@ export function rowsOf(options) {
 
 // ---- Several questions on one screen
 
-// An exercise whose questions all go on one screen: at least four, without what makes a question tall: no
-// pictures, and choices that fit in two rows side by side (.rows .choices in style.css). A text to look back at would be out of sight, unless there is a recording of
-// it, because the player stays at the top.
-export const FEWEST = 4, SET_ROWS = 2;
-export function isSet({ kind, items, options = [], text, audio, write = [''] }) {
+// Whether all questions of an exercise go on one screen. There are at least four, without what makes a question tall: no
+// pictures, and choices that fit in two rows side by side (.rows .choices in style.css). A text to look back at would be out
+// of sight, unless there is a recording of it, because the player stays at the top.
+const FEWEST = 4, SHARED_ROWS = 2;
+export function fitsOneScreen({ kind, items, options, text, audio, write = [''] }) {
   if (items.length < FEWEST || items.some(i => i.image) || (text && !audio)) return false;
-  if (kind === 'pick') return items.every(i => rowsOf(i.options ?? options) <= SET_ROWS);
+  if (kind === 'pick') return items.every(i => rowsOf(i.options ?? options) <= SHARED_ROWS);
   return kind === 'type' || (kind === 'self' && write.length < 2 && items.every(i => i.a));
 }
 

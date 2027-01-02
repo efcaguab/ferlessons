@@ -101,8 +101,17 @@ For a topic that needs more practice, put questions in `own/lesson.json` in the 
 
 ## Saved answers
 
+Each device has one file, `progress/<device>.json`, with one answer on a line:
+
 ```json
-{ "q": "czech/l03/wb-15/2", "t": 1798778400000, "r": "accents", "a": "cernou kavu" }
+{
+"format": 1,
+"device": "3fa9c01b",
+"answers": [
+{"q":"czech/l03/wb-15/1","t":1798778340000,"r":"right"},
+{"q":"czech/l03/wb-15/2","t":1798778400000,"r":"accents","a":"cernou kavu"}
+]
+}
 ```
 
 `q` is the question, `t` the time in milliseconds, `r` the result (`right`, `accents` or `wrong`), and `a` what you answered when it wasn't right, or what you wrote in a `self` exercise. Nothing else is saved. Levels and dates are worked out from these, see `rules.js`.

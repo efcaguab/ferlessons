@@ -1,7 +1,10 @@
 // The rules: checking an answer, when a question comes back, and what there is to do next. No browser needed.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { isSet, alike, answerTo, asRight, choicesFor, dayOf, daysOf, doneOn, dueOn, fromExercise, grade, lessonNow, MOST_CHOICES, MOST_ROWS, rowsOf, shuffled, stateOf, statesOf, unanswered, weekOf } from '../rules.js';
+import {
+  alike, answerTo, asRight, choicesFor, dayOf, daysOf, doneOn, dueOn, fitsOneScreen, fromExercise, grade, lessonNow, MOST_CHOICES, MOST_ROWS, rowsOf,
+  shuffled, stateOf, statesOf, unanswered, weekOf,
+} from '../rules.js';
 import { anyOf, chance } from './helpers/chance.js';
 
 const at = (day, hour = 12) => new Date(2027, 0, day, hour).getTime();
@@ -189,11 +192,18 @@ test('chance puts things in every order, and leaves the list as it was', () => {
 });
 
 test('an exercise goes on one screen when it has at least four short questions', () => {
-  const items = ['1', '2', '3', '4'].map(id => ({ id, q: 'Co?', a: ['ano'] })), e = { kind: 'pick', options: ['ano', 'ne'], items }, long = ['Vidím starou ženu.', 'Vidím starou školu.', 'Vidím psa.', 'Jedu domů.', 'Nevím nic.'];
+  const items = ['1', '2', '3', '4'].map(id => ({ id, q: 'Co?', a: ['ano'] })), fifth = { id: '5', q: 'Co?', a: ['ano'] };
   const two = ['Vidím tvou ženu', 'Vidím naši ženu', 'Vidím tvou kávu', 'Vidím naši kávu'];  // they fill two rows
-  for (const more of [{}, { kind: 'type' }, { kind: 'self' }, { kind: 'self', write: [] }, { text: 'Ahoj', audio: 'a.mp3' }, { options: two }]) assert(isSet({ ...e, ...more }), JSON.stringify(more));
-  for (const more of [{ items: items.slice(1) }, { kind: 'order' }, { options: long }, { text: 'Ahoj' }, { items: [...items, { id: '5', q: '', a: ['ano'], image: 'a.jpg' }] },
-    { options: [...two, 'Vidím tvou vodu'] }, { kind: 'self', write: ['jídlo', 'pití'] }, { kind: 'self', items: [...items, { id: '5', q: 'Co?' }] }, { items: [...items, { id: '5', q: 'Co?', a: ['ano'], options: long }] }]) assert(!isSet({ ...e, ...more }), JSON.stringify(more));
+  const long = ['Vidím starou ženu.', 'Vidím starou školu.', 'Vidím psa.', 'Jedu domů.', 'Nevím nic.'];
+  const e = { kind: 'pick', options: ['ano', 'ne'], items };
+  const fits = [{}, { kind: 'type' }, { kind: 'self' }, { kind: 'self', write: [] }, { text: 'Ahoj', audio: 'a.mp3' }, { options: two }];
+  const doesNot = [
+    { items: items.slice(1) }, { kind: 'order' }, { options: long }, { options: [...two, 'Vidím tvou vodu'] }, { text: 'Ahoj' },
+    { kind: 'self', write: ['jídlo', 'pití'] }, { kind: 'self', items: [...items, { ...fifth, a: undefined }] },
+    { items: [...items, { ...fifth, q: '', image: 'a.jpg' }] }, { items: [...items, { ...fifth, options: long }] },
+  ];
+  for (const change of fits) assert(fitsOneScreen({ ...e, ...change }), JSON.stringify(change));
+  for (const change of doesNot) assert(!fitsOneScreen({ ...e, ...change }), JSON.stringify(change));
 });
 
 test('the goal counts different questions of a day, right or wrong, and a week starts on Monday', () => {
