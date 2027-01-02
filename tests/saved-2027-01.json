@@ -1,0 +1,59 @@
+{
+"localStorage": {
+  "ferlessons-device": "e3c91a29",
+  "ferlessons-goal-met": "20820",
+  "ferlessons-sync": "{\"repo\":\"me/data\",\"token\":\"good\"}",
+  "ferlessons-sync-head": "36187a99fa0caf64502f723f08e2b88044b1e425",
+  "ferlessons-sync-last": "1798918242923",
+  "ferlessons-unsaved": "[{\"q\":\"c/l1/f/2\",\"t\":1798918251537,\"r\":\"wrong\"}]"
+},
+"answers": [
+  {"q":"c/l1/a/1","t":1798567200489,"r":"wrong","a":"zelená"},
+  {"q":"c/l1/a/2","t":1798567207565,"r":"right"},
+  {"q":"c/l1/b/1","t":1798567214653,"r":"right"},
+  {"q":"c/l1/b/2","t":1798567221755,"r":"accents","a":"kava / caj"},
+  {"q":"c/l1/c/1","t":1798567227985,"r":"wrong","a":"2 / 1 / 3"},
+  {"q":"c/l1/a/1","t":1798567233065,"r":"right"},
+  {"q":"c/l1/d/1","t":1798567257202,"r":"wrong","a":"jídlo: guláš"},
+  {"q":"c/l1/e/1","t":1798567260264,"r":"right"},
+  {"q":"c/l1/e/2","t":1798567262302,"r":"right"},
+  {"q":"c/l1/e/3","t":1798567265388,"r":"wrong","a":"ne"},
+  {"q":"c/l1/e/4","t":1798567267431,"r":"right"},
+  {"q":"c/l1/e/3","t":1798567270513,"r":"right"},
+  {"q":"c/l1/c/1","t":1798918200679,"r":"right"},
+  {"q":"c/l1/d/1","t":1798918205026,"r":"right"},
+  {"q":"c/l1/a/1","t":1798918207270,"r":"right"},
+  {"q":"c/l1/b/2","t":1798918211582,"r":"right"},
+  {"q":"c/l1/e/3","t":1798918215866,"r":"wrong","a":"ne"},
+  {"q":"c/l1/e/3","t":1798918220151,"r":"wrong","a":"ne"},
+  {"q":"c/own/m/1","t":1798918224704,"r":"right"},
+  {"q":"c/l1/t/1","t":1798918227037,"r":"right"},
+  {"q":"c/l1/t/2","t":1798918231114,"r":"wrong","a":"ne"},
+  {"q":"c/l1/t/3","t":1798918235251,"r":"right"},
+  {"q":"c/l1/t/2","t":1798918239405,"r":"right"},
+  {"q":"c/l1/e/5","t":1798918245094,"r":"right"},
+  {"q":"c/l1/f/1","t":1798918248168,"r":"wrong"}
+],
+"files": {
+  "courses/c/course.json": {"type":"application/json","text":"{\"format\":1,\"id\":\"c\",\"title\":\"My course\",\"language\":\"cs\",\"lessons\":[{\"id\":\"l1\",\"file\":\"l1/lesson.json\"},{\"id\":\"l2\",\"file\":\"l2/lesson.json\"}]}"},
+  "courses/c/l1/a.mp3": {"type":"audio/mpeg","text":"the sound"},
+  "courses/c/l1/lesson.json": {"type":"application/json","text":"{\"format\":1,\"id\":\"l1\",\"title\":\"First\",\"sections\":[{\"title\":\"Words\",\"exercises\":[{\"id\":\"a\",\"source\":\"p. 1\",\"kind\":\"pick\",\"task\":\"Task a\",\"options\":[\"modré\",\"zelená\"],\"items\":[{\"id\":\"1\",\"q\":\"Nebe je {}.\",\"a\":[\"modré\"],\"voice\":\"v.mp3\"},{\"id\":\"2\",\"q\":\"Tráva je {}.\",\"a\":[\"zelená\"],\"image\":\"p.svg\"}],\"audio\":\"a.mp3\",\"note\":\"A rule.\"},{\"id\":\"b\",\"source\":\"p. 1\",\"kind\":\"type\",\"task\":\"Task b\",\"items\":[{\"id\":\"1\",\"q\":\"My {} doma.\",\"a\":[\"jsme\"]},{\"id\":\"2\",\"q\":\"{} a {}\",\"a\":[\"káva\",\"čaj\"]}]},{\"id\":\"c\",\"source\":\"p. 1\",\"kind\":\"order\",\"task\":\"Task c\",\"items\":[{\"id\":\"1\",\"q\":\"\",\"a\":[\"– A\",\"– B\",\"– C\"]}]},{\"id\":\"d\",\"source\":\"p. 1\",\"kind\":\"self\",\"task\":\"Task d\",\"items\":[{\"id\":\"1\",\"q\":\"Co máte rádi?\",\"a\":[\"guláš\"]}],\"write\":[\"jídlo\",\"pití\"]}]},{\"title\":\"Together\",\"exercises\":[{\"id\":\"e\",\"source\":\"p. 1\",\"kind\":\"pick\",\"task\":\"Task e\",\"options\":[\"ano\",\"ne\"],\"items\":[{\"id\":\"1\",\"q\":\"Volba 1 {}\",\"a\":[\"ano\"]},{\"id\":\"2\",\"q\":\"Volba 2 {}\",\"a\":[\"ano\"]},{\"id\":\"3\",\"q\":\"Volba 3 {}\",\"a\":[\"ano\"]},{\"id\":\"4\",\"q\":\"Volba 4 {}\",\"a\":[\"ano\"]},{\"id\":\"5\",\"q\":\"Volba 5 {}\",\"a\":[\"ano\"]}]},{\"id\":\"f\",\"source\":\"p. 1\",\"kind\":\"self\",\"task\":\"Task f\",\"items\":[{\"id\":\"1\",\"q\":\"Cena 1\",\"a\":[\"sto korun\"]},{\"id\":\"2\",\"q\":\"Cena 2\",\"a\":[\"sto korun\"]},{\"id\":\"3\",\"q\":\"Cena 3\",\"a\":[\"sto korun\"]},{\"id\":\"4\",\"q\":\"Cena 4\",\"a\":[\"sto korun\"]}]}]},{\"title\":\"Test\",\"exercises\":[{\"id\":\"t\",\"source\":\"p. 1\",\"kind\":\"pick\",\"task\":\"Task t\",\"options\":[\"ano\",\"ne\"],\"items\":[{\"id\":\"1\",\"q\":\"Jedna\",\"a\":[\"ano\"]},{\"id\":\"2\",\"q\":\"Dva\",\"a\":[\"ano\"]},{\"id\":\"3\",\"q\":\"Tři\",\"a\":[\"ano\"]}]}],\"test\":true}],\"number\":1,\"about\":\"What you learn.\"}"},
+  "courses/c/l1/p.svg": {"type":"image/svg+xml","text":"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"300\" height=\"240\"/>"},
+  "courses/c/l1/v.mp3": {"type":"audio/mpeg","text":"a voice"},
+  "courses/c/l2/lesson.json": {"type":"application/json","text":"{\"format\":1,\"id\":\"l2\",\"title\":\"Second\",\"sections\":[{\"title\":\"More\",\"exercises\":[{\"id\":\"a\",\"source\":\"p. 1\",\"kind\":\"pick\",\"task\":\"Task a\",\"options\":[\"ano\",\"ne\"],\"items\":[{\"id\":\"1\",\"q\":\"Jedna\",\"a\":[\"ano\"]},{\"id\":\"2\",\"q\":\"Dva\",\"a\":[\"ne\"]}]}]}],\"number\":2}"},
+  "courses/c/own/lesson.json": {"type":"application/json","text":"{\"format\":1,\"id\":\"own\",\"title\":\"Mine\",\"sections\":[{\"title\":\"Mine\",\"exercises\":[{\"id\":\"m\",\"source\":\"p. 1\",\"kind\":\"pick\",\"task\":\"Task m\",\"options\":[\"ano\",\"ne\"],\"items\":[{\"id\":\"1\",\"q\":\"Moje\",\"a\":[\"ano\"]}]}]}]}"},
+  "progress/0badcafe.json": {"type":"application/json","text":"{\"format\":1,\"device\":\"0badcafe\",\"answers\":[{\"q\":\"c/l1/old/1\",\"t\":1798876800000,\"r\":\"wrong\",\"a\":\"ne\"},{\"q\":\"c/l1/old/2\",\"t\":1798876807000,\"r\":\"right\"},{\"q\":\"c/l1/old/3\",\"t\":1798876814000,\"r\":\"right\"},{\"q\":\"c/l1/old/4\",\"t\":1798876821000,\"r\":\"right\"},{\"q\":\"c/l1/old/5\",\"t\":1798876828000,\"r\":\"right\"},{\"q\":\"c/l1/old/6\",\"t\":1798876835000,\"r\":\"wrong\",\"a\":\"ne\"},{\"q\":\"c/l1/old/7\",\"t\":1798876842000,\"r\":\"right\"},{\"q\":\"c/l1/old/8\",\"t\":1798876849000,\"r\":\"right\"},{\"q\":\"c/l1/old/9\",\"t\":1798876856000,\"r\":\"right\"},{\"q\":\"c/l1/old/10\",\"t\":1798876863000,\"r\":\"right\"},{\"q\":\"c/l1/old/11\",\"t\":1798876870000,\"r\":\"wrong\",\"a\":\"ne\"},{\"q\":\"c/l1/old/12\",\"t\":1798876877000,\"r\":\"right\"},{\"q\":\"c/l1/old/13\",\"t\":1798876884000,\"r\":\"right\"},{\"q\":\"c/l1/old/14\",\"t\":1798876891000,\"r\":\"right\"},{\"q\":\"c/l1/old/15\",\"t\":1798876898000,\"r\":\"right\"},{\"q\":\"c/l1/old/16\",\"t\":1798876905000,\"r\":\"wrong\",\"a\":\"ne\"},{\"q\":\"c/l1/old/17\",\"t\":1798876912000,\"r\":\"right\"},{\"q\":\"c/l1/old/18\",\"t\":1798876919000,\"r\":\"right\"},{\"q\":\"c/l1/old/19\",\"t\":1798876926000,\"r\":\"right\"},{\"q\":\"c/l1/old/20\",\"t\":1798876933000,\"r\":\"right\"},{\"q\":\"c/l1/old/21\",\"t\":1798876940000,\"r\":\"wrong\",\"a\":\"ne\"},{\"q\":\"c/l1/old/22\",\"t\":1798876947000,\"r\":\"right\"},{\"q\":\"c/l1/old/23\",\"t\":1798876954000,\"r\":\"right\"},{\"q\":\"c/l1/old/24\",\"t\":1798876961000,\"r\":\"right\"},{\"q\":\"c/l1/old/25\",\"t\":1798876968000,\"r\":\"right\"},{\"q\":\"c/l1/old/26\",\"t\":1798876975000,\"r\":\"wrong\",\"a\":\"ne\"},{\"q\":\"c/l1/old/27\",\"t\":1798876982000,\"r\":\"right\"},{\"q\":\"c/l1/old/28\",\"t\":1798876989000,\"r\":\"right\"}]}"},
+  "progress/e3c91a29.json": {"type":"application/json","text":"{\n\"format\": 1,\n\"device\": \"e3c91a29\",\n\"answers\": [\n{\"q\":\"c/l1/a/1\",\"t\":1798567200489,\"r\":\"wrong\",\"a\":\"zelená\"},\n{\"q\":\"c/l1/a/2\",\"t\":1798567207565,\"r\":\"right\"},\n{\"q\":\"c/l1/b/1\",\"t\":1798567214653,\"r\":\"right\"},\n{\"q\":\"c/l1/b/2\",\"t\":1798567221755,\"r\":\"accents\",\"a\":\"kava / caj\"},\n{\"q\":\"c/l1/c/1\",\"t\":1798567227985,\"r\":\"wrong\",\"a\":\"2 / 1 / 3\"},\n{\"q\":\"c/l1/a/1\",\"t\":1798567233065,\"r\":\"right\"},\n{\"q\":\"c/l1/d/1\",\"t\":1798567257202,\"r\":\"wrong\",\"a\":\"jídlo: guláš\"},\n{\"q\":\"c/l1/e/1\",\"t\":1798567260264,\"r\":\"right\"},\n{\"q\":\"c/l1/e/2\",\"t\":1798567262302,\"r\":\"right\"},\n{\"q\":\"c/l1/e/3\",\"t\":1798567265388,\"r\":\"wrong\",\"a\":\"ne\"},\n{\"q\":\"c/l1/e/4\",\"t\":1798567267431,\"r\":\"right\"},\n{\"q\":\"c/l1/e/3\",\"t\":1798567270513,\"r\":\"right\"},\n{\"q\":\"c/l1/c/1\",\"t\":1798918200679,\"r\":\"right\"},\n{\"q\":\"c/l1/d/1\",\"t\":1798918205026,\"r\":\"right\"},\n{\"q\":\"c/l1/a/1\",\"t\":1798918207270,\"r\":\"right\"},\n{\"q\":\"c/l1/b/2\",\"t\":1798918211582,\"r\":\"right\"},\n{\"q\":\"c/l1/e/3\",\"t\":1798918215866,\"r\":\"wrong\",\"a\":\"ne\"},\n{\"q\":\"c/l1/e/3\",\"t\":1798918220151,\"r\":\"wrong\",\"a\":\"ne\"},\n{\"q\":\"c/own/m/1\",\"t\":1798918224704,\"r\":\"right\"},\n{\"q\":\"c/l1/t/1\",\"t\":1798918227037,\"r\":\"right\"},\n{\"q\":\"c/l1/t/2\",\"t\":1798918231114,\"r\":\"wrong\",\"a\":\"ne\"},\n{\"q\":\"c/l1/t/3\",\"t\":1798918235251,\"r\":\"right\"},\n{\"q\":\"c/l1/t/2\",\"t\":1798918239405,\"r\":\"right\"}\n]\n}\n"}
+},
+"shas": {
+  "courses/c/course.json": "9610eec4787aafe184c72422aeb25e14f80ff178",
+  "courses/c/l1/a.mp3": "55dc8966d6853932a42dfa4aa27eaa4d68c77bb0",
+  "courses/c/l1/lesson.json": "2217bffc4def440bbaf956bd22efe3131b55a00a",
+  "courses/c/l1/p.svg": "b98bfd1443830eba6e246df80b779787cf99bc5e",
+  "courses/c/l1/v.mp3": "a34ce121815a4daa76454922726ca98f5d51bbf2",
+  "courses/c/l2/lesson.json": "7c11c1999870ed2f96e4aacd9e6644f05d7ca9e3",
+  "courses/c/own/lesson.json": "dd8173f4568e0781bdbd68861e4e9450866ee49c",
+  "progress/0badcafe.json": "aea00ca507335bbda841662cbd93817f72a4a823",
+  "progress/e3c91a29.json": "32d247adc27a00c4fac4b9e608607ee384cdf89b"
+}
+}

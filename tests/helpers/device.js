@@ -40,14 +40,19 @@ export async function eventually(read, expected, seconds = 5) {
   }
 }
 
-// Opens the app on a new phone, which is thrown away when the test `t` ends. `github` takes the place of api.github.com, see
-// github.js. Without it there is no connection to GitHub. Other options go to Playwright. An error in the app makes the test fail.
-export async function device(t, { github, ...options } = {}) {
+// Opens the app on a new phone, which is thrown away when the test `t` ends.
+//   github    takes the place of api.github.com, see github.js. Without it there is no connection to GitHub
+//   date      sets the clock, such as '2027-01-02T20:00'
+//   before    runs on an empty page, before the app opens for the first time
+// Other options go to Playwright. An error in the app makes the test fail.
+export async function device(t, { github, date, before, ...options } = {}) {
   const context = await browser.newContext({ viewport: { width: 390, height: 760 }, hasTouch: true, isMobile: true, ...options }), errors = [];
   context.setDefaultTimeout(5000);
   context.on('weberror', e => errors.push(String(e.error())));
   t.after(async () => { await context.close(); assert.deepEqual(errors, [], 'errors in the app'); });
   await context.route('https://api.github.com/**', route => github ? github.handle(route) : route.abort());
+  if (date) await context.clock.install({ time: new Date(date) });
+  if (before) { const page = await context.newPage(); await page.goto(`${url}manifest.webmanifest`); await before(page); await page.close(); }
   await context.addInitScript(ears);
   // Whether the app stopped the last tap on its way: then it arrives at the first of these, but not at the second.
   await context.addInitScript(() => {
@@ -114,9 +119,9 @@ class Device {
 
   // Connects with GitHub. The app goes back to the first screen when all files are on the phone.
   async connect() { await this.tryToConnect(); await this.button('Settings').waitFor(); }
-  async tryToConnect(token = 'good') {
+  async tryToConnect({ repository = 'me/data', token = 'good' } = {}) {
     await this.press('Settings');
-    await this.write('me/data', 'Repository');
+    await this.write(repository, 'Repository');
     await this.write(token, 'Token');
     await this.press('Connect');
   }
@@ -124,7 +129,7 @@ class Device {
   async sync() {
     await this.press('Settings'); await this.press('Sync now');
     await this.page.getByText(/Last sync/).waitFor();
-    await this.press('Back');
+    await this.press('Back'); await this.button('Settings').waitFor();
   }
 
   // Goes to another app, and comes back.
@@ -137,6 +142,11 @@ class Device {
   }, visible);
   // Makes the clock of the phone go ahead.
   later = days => this.page.evaluate(days => { const now = Date.now; Date.now = () => now() + days * 864e5; }, days);
+  // Limits how much the phone can keep, in bytes. Without a number there is room again.
+  async room(bytes) {
+    const browser = await this.context.newCDPSession(this.page), { origin } = new URL(this.page.url());
+    await browser.send('Storage.overrideQuotaForOrigin', { origin, ...(bytes && { quotaSize: bytes }) });
+  }
   reopen = () => this.page.reload();
   // Opens the app once more on this phone. `before` runs in the new page before the app does.
   newTab = before => openTab(this.context, before);

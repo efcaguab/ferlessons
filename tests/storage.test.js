@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { device, eventually } from './helpers/device.js';
-import { githubWith } from './helpers/lessons.js';
+import { githubWith, ONE } from './helpers/lessons.js';
 
 test('an answer that the database doesn’t take is kept, also when you close the app', async t => {
   const hub = githubWith(), it = await device(t, { github: hub });
@@ -28,17 +28,13 @@ test('two tabs on one device lose nothing', async t => {
   await eventually(() => hub.answers().length, 2);
 });
 
-test('a full device says so, and goes on when there is room again', async t => {
-  const it = await device(t, { github: githubWith() });
-  await it.page.evaluate(() => {
-    const put = IDBObjectStore.prototype.put;
-    window.full = true;
-    IDBObjectStore.prototype.put = function (...what) {
-      if (window.full && this.name === 'files') throw new DOMException('No room.', 'QuotaExceededError');
-      return put.apply(this, what);
-    };
-  });
-  await it.connect(); await it.sees('notice', /no room left/);
-  await it.page.evaluate(() => { window.full = false; });
-  await it.sync(); await it.sees('lessonName', 'First'); assert.equal(await it.count('notice'), 0);
+test('a full phone says so, still takes your answers, and goes on when there is room again', async t => {
+  const hub = githubWith(ONE, { 'courses/c/l1/long.mp3': 'A long recording. '.repeat(20000) }), it = await device(t, { github: hub });
+  await it.room(100000); await it.connect();
+  await it.sees('notice', /no room left/); await it.sees('lessonName', 'First');  // that one still fitted
+  await it.room(1); await it.press(/^Start/); await it.press('ano'); await it.press('Next');
+  await it.sees('message', /aren’t saved yet/); await it.sees('question', 'Dva');
+  await it.room(); await it.press('ne'); await it.press('Next'); await it.press('Done');
+  await it.sync(); await it.sees('lessonName', /2\/2/); assert.equal(await it.count('notice'), 0);
+  assert.equal(hub.answers().length, 2);
 });
