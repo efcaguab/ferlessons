@@ -51,7 +51,8 @@ test('the Settings screen says what to do, and about the Home Screen only when t
 test('when you practise while the app connects, it doesn’t take you away from that', async t => {
   const hub = githubWith(), it = await device(t, { github: hub }); let goOn; const slow = new Promise(done => { goOn = done; });
   await it.context.route('https://api.github.com/**', async route => { await slow; await hub.handle(route); });
-  await it.tryToConnect(); await it.press('Back'); await it.press(/^Start/); await it.sees('question', 'červený');
+  await it.tryToConnect(); await it.page.getByText('Syncing…').waitFor(); await it.press('Back');
+  await it.press(/^Start/); await it.sees('question', 'červený');
   goOn(); await eventually(() => it.page.evaluate(() => Boolean(localStorage.getItem('ferlessons-sync-last'))), true);
   await it.page.waitForTimeout(100);
   assert.equal(await it.read('question'), 'červený'); await it.press('Stop'); await it.sees('lessonName', 'First');
@@ -69,6 +70,7 @@ test('the app can reach GitHub and nothing else, so your token and your answers 
 test('a new repository without any files is fine too', async t => {
   const hub = new GitHub(new Map()), it = await device(t, { github: hub });
   await it.connect(); await it.page.getByText('Sample course').waitFor(); assert.equal(await it.count('notice'), 0);
+  assert.equal(hub.files.size, 0, 'there is nothing to save yet');
   for (const [path, text] of githubWith().files) hub.files.set(path, text);
   await it.sync(); await it.sees('lessonName', 'First');
 });
@@ -106,6 +108,16 @@ test('lessons come in before the sound, also when the sound is smaller', async t
   for (const sound of ['a.mp3', 'v.mp3']) assert(at(`courses/c/l1/${sound}`) > lesson, sound);
 });
 
+test('a lesson shows as soon as it is there, and you can start while its sound is still coming in', async t => {
+  const hub = githubWith(), it = await device(t, { github: hub });
+  const lessonComes = hub.hold(hub.files.get('courses/c/l1/lesson.json')), soundComes = hub.hold('the sound');
+  await it.tryToConnect(); await it.press('Back'); await it.button('Settings').waitFor();
+  lessonComes(); await it.sees('lessonName', 'First');
+  await it.press(/^Start/); await it.sees('context', /sound isn’t on this device yet/); await it.press('ano'); await it.press('Next');
+  await it.press('Stop'); soundComes(); await it.sync();
+  await it.press(/^Continue/); await it.playSound(); assert.deepEqual(await it.playing(), ['the sound']);
+});
+
 test('a token that stops working shows on the first screen, with what is not saved on GitHub', async t => {
   const hub = githubWith(), it = await device(t, { github: hub });
   await it.connect(); await it.press(/^Start/);
@@ -128,6 +140,8 @@ test('answers go to GitHub when you stop and when you leave the app, and only th
   assert.equal(hub.asked('git/trees'), 1);
   hub.files.set('courses/c/l1/lesson.json', hub.files.get('courses/c/l1/lesson.json').replace('First', 'Renamed'));
   await eventually(async () => { await it.comeBack(); return (await it.texts('lessonName')).some(text => text.includes('Renamed')); }, true);
+  const saved = hub.asked('PUT'); await it.sync(); await it.reopen(); await it.sync();
+  assert.equal(hub.asked('PUT'), saved, 'no new answers, so nothing to save');
 });
 
 test('without a connection the app says nothing, until answers have waited for three days', async t => {
@@ -197,6 +211,15 @@ test('when another device saves at the same moment, the app tries again by itsel
   await fail('Done'); await it.leave(); await eventually(() => hub.answers().length, 2);
 });
 
+test('what another device saves while this one is saving comes in with the next sync', async t => {
+  const hub = githubWith(), it = await device(t, { github: hub });
+  const [[path, other]] = Object.entries(answersOf('other', [{ q: 'c/l1/e/2', t: 5, r: 'right' }]));
+  await it.connect(); await it.press(/^Start/); await it.press('ano'); await it.press('Next');
+  hub.fail = (_, method) => { if (method === 'PUT') hub.files.set(path, other); return 0; };  // just before the file of this device
+  await it.press('Stop'); await eventually(() => hub.answers().length, 2);
+  await it.sync(); await it.sees('lessonName', '2/2');
+});
+
 test('after Disconnect nothing goes to GitHub, but your answers stay, and go along when you connect again', async t => {
   const hub = githubWith(), it = await device(t, { github: hub });
   await it.connect(); await it.press(/^Start/); await it.press('ano'); await it.press('Next'); await it.press('Stop');
@@ -206,9 +229,10 @@ test('after Disconnect nothing goes to GitHub, but your answers stay, and go alo
   const asked = hub.log.length;
   await it.press(/^Continue/); await it.press('ne'); await it.press('Next'); await it.press('Done'); await it.sees('lessonName', /2\/2/);
   await it.reopen(); await it.sees('lessonName', /2\/2/); assert.equal(hub.log.length, asked);
-  await it.tryToConnect({ repository: 'https://github.com/me/data.git' }); await it.button('Settings').waitFor();
+  // Its address is fine too, and so are the spaces that come along when you paste something.
+  await it.tryToConnect({ repository: ' https://github.com/me/my.github.io.git ', token: ' good ' }); await it.button('Settings').waitFor();
   assert.equal(hub.answers().length, 2);
-  await it.press('Settings'); await it.page.getByText('Connected to me/data.').waitFor();
+  await it.press('Settings'); await it.page.getByText('Connected to me/my.github.io.').waitFor();
 });
 
 test('a recording that was replaced on GitHub sounds new at once', async t => {

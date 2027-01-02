@@ -15,7 +15,7 @@ export class GitHub {
   online = true;
   log = [];        // what the devices asked for, such as 'GET git/trees/…'
   fail = () => 0;  // (path, method) → the number of an error to give instead, such as 500, or { status, headers, body }
-  #held = null;
+  #held = new Map();
   shaOf = shaOf;
   cut = Infinity;  // after how many files the list stops, as GitHub’s does when it is very long
   constructor(files) { this.files = files; }  // path → text
@@ -26,7 +26,7 @@ export class GitHub {
   asked = what => this.log.filter(line => line.includes(what)).length;  // how often
 
   // Keeps the file with this text back, as on a slow connection, until you call what this returns.
-  hold(text) { let go; this.#held = { path: `git/blobs/${this.shaOf(text)}`, until: new Promise(done => { go = done; }) }; return go; }
+  hold(text) { let go; this.#held.set(`git/blobs/${this.shaOf(text)}`, new Promise(done => { go = done; })); return go; }
 
   async handle(route) {
     if (!this.online) return route.abort();
@@ -37,7 +37,7 @@ export class GitHub {
     const failure = this.fail(path, method);
     this.log.push(`${method} ${path}`);
     if (failure) return reply(failure.status ?? failure, failure.body, failure.headers);
-    if (path === this.#held?.path) await this.#held.until;
+    await this.#held.get(path);
     return method === 'PUT' ? this.write(path.replace('contents/', ''), request.postDataJSON(), reply) : this.read(path, reply);
   }
   read(path, reply) {
@@ -45,8 +45,14 @@ export class GitHub {
     if (blob) { const text = [...this.files.values()].find(text => this.shaOf(text) === blob); return text === undefined ? reply(404) : reply(200, text); }
     if (path === '') return reply(200, { private: this.isPrivate, default_branch: 'main' });
     if (path === 'git/ref/heads/main') return this.files.size ? reply(200, { object: { sha: this.head() } }) : reply(409);  // it is empty
-    if (path.startsWith('git/trees/')) return reply(200, { truncated: this.files.size > this.cut, tree: [...this.files].slice(0, this.cut).map(([path, text]) => ({ path, type: 'blob', sha: this.shaOf(text), size: Buffer.byteLength(text) })) });
+    if (path.startsWith('git/trees/')) return reply(200, { truncated: this.files.size > this.cut, tree: this.list() });
     return reply(404);
+  }
+  // All files, and the folders that they are in, as GitHub gives them.
+  list() {
+    const files = [...this.files].slice(0, this.cut).map(([path, text]) => ({ path, type: 'blob', sha: this.shaOf(text), size: Buffer.byteLength(text) }));
+    const folders = new Set(files.flatMap(({ path }) => path.split('/').slice(0, -1).map((_, i, names) => names.slice(0, i + 1).join('/'))));
+    return [...[...folders].map(path => ({ path, type: 'tree', sha: shaOf(path) })), ...files];
   }
   write(name, { content, sha }, reply) {
     const old = this.files.get(name), parent = this.head();

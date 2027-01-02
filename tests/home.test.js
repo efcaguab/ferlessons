@@ -75,10 +75,19 @@ test('the first screen says what comes next, and how far you are', async t => {
   assert.deepEqual(await lessons(), ['1. First 2/2', '2. Second 2/2']);
 });
 
+test('each part and each exercise of a lesson says how far you are, and what is finished has a tick', async t => {
+  const it = await device(t, { github: githubWith([section('Part one', [exercise('a'), exercise('b')]), section('Part two', [exercise('c')])]) });
+  await it.connect(); assert.deepEqual(await it.texts('lessonPart'), ['Part one 0/4', 'Part two 0/2']);
+  await it.press(/Task a/); for (const answer of ['ano', 'ne', 'ano']) { await it.press(answer); await it.press('Next'); }
+  await it.press('Stop'); await it.sees('lessonName', '3/6');
+  assert.deepEqual(await it.texts('lessonPart'), ['Part one 3/4', 'Part two 0/2']);
+  assert.deepEqual(await it.texts('exercise'), ['p. 1 Task a', 'p. 1 Task b 1/2']); assert(await it.button(/Task a\s*Done$/).isVisible());
+});
+
 test('a second course has its own lessons and its own language, and comes after the first', async t => {
   const other = JSON.stringify({ format: 1, id: 'd', title: 'Other course', language: 'de', lessons: [{ id: 'l1', file: 'l1/lesson.json' }] });
   const it = await device(t, { github: githubWith([section('S', [exercise('e', { items: [question('1', 'Jedna', 'ano')] })])],
-    { 'courses/d/course.json': other, 'courses/d/l1/lesson.json': lesson('l1', 'Erste', ONE) }) });
+    { 'courses/german/course.json': other, 'courses/german/l1/lesson.json': lesson('l1', 'Erste', ONE) }) });
   const language = () => it.part('question').getAttribute('lang');
   await it.connect(); assert.deepEqual(await it.texts('course'), ['My course', 'Other course']);
   assert.deepEqual(await it.texts('lessonName'), ['First 0/1', 'Erste 0/2']);

@@ -103,6 +103,8 @@ test('each mistake in a list of lessons is named', () => {
 test('a typing mistake in the name of a field is found, and FORMAT.md explains every field', () => {
   assert.deepEqual(unknownFields({ ...withExercise({ hnit: 'Look' }), secton: 1 }), ['The lesson: there is no field “secton”', 'e: there is no field “hnit”']);
   assert.deepEqual(unknownFields(withQuestion({ voise: 'a.mp3' })), ['e question 1: there is no field “voise”']);
+  const part = { title: 's', tset: true, exercises: [exercise] };  // would be no test
+  assert.deepEqual(unknownFields(lesson({ sections: [part] })), ['s: there is no field “tset”']);
   const text = readFileSync(new URL('../FORMAT.md', import.meta.url), 'utf8');
   assert.deepEqual(Object.values(FIELDS).flat().filter(field => !text.includes(`\`${field}\``) && !text.includes(`"${field}"`)), []);
 });

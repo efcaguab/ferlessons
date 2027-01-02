@@ -64,6 +64,16 @@ test('a double tap on the first screen doesn’t answer the first question', asy
   await it.sees('question', 'červený'); assert.equal(await it.count('verdict'), 0);
 });
 
+test('on a slow phone, tapping “Done” again doesn’t open an exercise on the first screen', async t => {
+  const exercises = Array.from({ length: 16 }, (_, i) => exercise(`e${i + 1}`, { items: [question('1', 'Jedna', 'ano')] }));
+  const it = await device(t, { github: githubWith([section('S', exercises)]) });
+  await it.connect(); await it.press(/Task e16/); await it.press('ano'); await it.press('Next');
+  const place = await it.placeOf(it.button('Done')), done = await it.busy();
+  await it.touch(place); await it.page.waitForTimeout(600); await done(); await it.sees('lessonName', '1/16');
+  assert.match(await it.buttonAt(place), /Task/, 'an exercise is where “Done” was');
+  await it.touch(place); await it.page.waitForTimeout(450); assert(await it.button('Settings').isVisible());
+});
+
 test('a double tap or a double Enter on a shared screen answers and skips nothing by accident', async t => {
   const four = (q, a) => ['1', '2', '3', '4'].map(id => question(id, `${q} ${id} {}`, a));
   const it = await device(t, { github: githubWith([section('S', [

@@ -86,11 +86,12 @@ async function openTab(context, before) {
 const PARTS = {
   title: 'h1', message: 'main:not([hidden]) > [role=status]', celebration: 'dialog',
   // The first screen. `start` has the large buttons at the top, and `notice` says that the sync doesn’t work.
-  start: '.start', notice: '.notice', goal: '.goal', weekday: '.week li',
-  course: '#home h2', lesson: '.lesson', lessonName: '.lesson h3', exercise: '.exercise', exerciseBelow: '.exercise.with',
+  start: '.start', notice: '.notice', goal: '.goal', goalBar: '.goal progress', weekday: '.week li',
+  course: '#home h2', lesson: '.lesson', lessonName: '.lesson h3', lessonPart: '.lesson details:not(.fold) > summary',
+  exercise: '.exercise', exerciseBelow: '.exercise.with',
   // What belongs to the exercise. Later it is folded into one line: `brief`.
   context: '#context', task: '#context h2', brief: '.brief summary', example: '.example', textTitle: '.text summary', sound: '#practice audio',
-  goalLine: '.goal-line small',
+  goalLine: '.goal-line small', goalLineBar: '.goal-line progress',
   // A question and its answer. `model` is the example answer, and `rule` the grammar that shows after a miss.
   question: '.sentence', hint: '.hint', choice: '.choices button', gap: '.gap', nextGap: '.gap.next', placed: '.placed button', box: '#question textarea',
   model: '.model', verdict: '#verdict', rule: '#verdict .rule',
@@ -233,8 +234,15 @@ class Device {
   count = name => this.part(name).count();
   // What you can read in a part of the screen, on one line. What is there but hidden is left out. `texts` does this for all
   // parts with this name.
-  read = async name => oneLine(await this.part(name).first().innerText());
-  texts = async name => (await untilThere(() => this.part(name).evaluateAll(all => all.every(e => e.isConnected) && all.map(e => e.innerText)))).map(oneLine);
+  async read(name) {
+    const [text] = await untilThere(() => this.part(name).first().evaluate(e =>
+      e.isConnected && [e.checkVisibility() ? e.innerText : `(hidden) ${e.textContent}`]));
+    return oneLine(text);
+  }
+  texts = async name => (await untilThere(() => this.part(name).evaluateAll(all =>
+    all.every(e => e.isConnected) && all.filter(e => e.checkVisibility()).map(e => e.innerText)))).map(oneLine);
+  // How much of a bar is filled, from 0 to 1.
+  filled = name => this.part(name).evaluate(bar => bar.position);
   // The little drawing in front of a result, and all that a part of the screen is made of. They are only good to compare
   // with another one.
   mark = () => this.where.locator('.mark path').getAttribute('d');

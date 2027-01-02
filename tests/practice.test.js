@@ -8,7 +8,7 @@ const DIALOGUE = ['– Ahoj, jak se máš?', '– Dobře, a ty?', '– Taky dob�
 
 test('all kinds: choose, miss, type with accents, put in order, and check yourself', async t => {
   const it = await device(t);
-  await it.press(/^Start/);
+  await it.press(/^Start/); await it.sees('question', 'červený'); assert.equal(await it.button('Check').count(), 0, 'one tap is enough');
   await it.press('green'); assert.equal(await it.verdict(), 'Not yet');
   await it.press('Next'); await it.press('green'); assert.equal(await it.verdict(), 'Right');
   await it.press('Next'); await it.write('jsme'); await it.key('Enter'); assert.equal(await it.verdict(), 'Right');
