@@ -157,6 +157,6 @@ test('nothing moves on a screen with several questions, and its sound stays in s
   await it.row(2).press('ne'); await it.sees('verdict', 'Not yet'); assert.equal(await now(), start, 'a miss');
   await it.press('Count as right'); await it.row(2).sees('right', 'ne'); assert.equal(await now(), start, 'counted as right');
   await it.page.setViewportSize({ width: 390, height: 400 }); await scrollTo(it, 'bottom');
-  const [stop, sound] = await Promise.all([it.button('Stop'), it.part('sound')].map(part => part.boundingBox()));
+  const [stop, sound] = await Promise.all([it.button('Stop'), it.part('player')].map(part => part.boundingBox()));
   assert(stop.y < 20 && sound.y >= stop.y + stop.height && sound.y < 80, 'the sound is right below the first line');
 });

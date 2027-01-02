@@ -17,13 +17,13 @@ export function fill(element, ...children) { element.replaceChildren(...children
 // For a field whose text has to stay as you type it: the phone doesn't correct it or finish it for you.
 export const AS_TYPED = { autocomplete: 'off', autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false' };
 
-// Gives a picture or a player its file, or puts a line of text in its place when that isn't on the device yet.
-export function withFile(element, path, name) {
+// Gives a picture or a recording its file. When that isn't on the device yet, a line of text comes in the place of `whole`.
+export function withFile(element, path, name, whole = element) {
   urlOf(path).catch(() => {}).then(url => {
     if (url) element.src = url;
-    else element.replaceWith(el('p', { class: 'soft' }, `The ${name} isn’t on this device yet. It comes with the next sync.`));
+    else whole.replaceWith(el('p', { class: 'soft' }, `The ${name} isn’t on this device yet. It comes with the next sync.`));
   });
-  return element;
+  return whole;
 }
 
 const SHAPES = {
@@ -34,6 +34,10 @@ const SHAPES = {
   accents: 'M7 19h10M12 5l4-2M12 9v6',
   close: 'M6 6l12 12M18 6L6 18',
   hear: 'M5 9.500v5h3.500l4.500 4v-13l-4.500 4zM16.500 9a4.200 4.200 0 0 1 0 6M19 6.500a7.800 7.800 0 0 1 0 11',
+  mute: 'M5 9.500v5h3.500l4.500 4v-13l-4.500 4zM16.500 9.500l5 5M21.500 9.500l-5 5',
+  play: 'M8 5.500l11 6.500-11 6.500z',
+  pause: 'M8.500 5.500v13M15.500 5.500v13',
+  again: 'M4.500 12a7.500 7.500 0 1 0 2.300-5.400M4.500 3.500v4h4',
 };
 export function icon(name) {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), path = document.createElementNS(svg.namespaceURI, 'path');

@@ -6,10 +6,11 @@ let last = { at: -Infinity };  // the last tap that counted
 document.addEventListener('click', e => {
   if (!e.detail) return;  // a key press, which has no place
   if (e.timeStamp === last.at) return;  // the same tap: on a label, it goes on to the box that belongs to it
-  const tap = { at: e.timeStamp, x: e.clientX, y: e.clientY, choices: e.target.closest('.choices') };
+  const tap = { at: e.timeStamp, x: e.clientX, y: e.clientY, group: e.target.closest('.choices, .player') };
   const again = tap.at - last.at < SOON && Math.hypot(tap.x - last.x, tap.y - last.y) < NEAR;
-  // The same choice can go in two gaps, so within one list of choices a quick second tap counts.
-  if (!again || (tap.choices && tap.choices === last.choices)) { last = tap; return; }
+  // The same choice can go in two gaps, and a recording can go back twice. So within a list of choices or the player of a
+  // recording, a quick second tap counts.
+  if (!again || (tap.group && tap.group === last.group)) { last = tap; return; }
   e.preventDefault();
   e.stopPropagation();
 }, true);

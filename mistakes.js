@@ -42,9 +42,10 @@ function problemsInExercise(e, has) {
   if (!KINDS.includes(e.kind)) say(`unknown kind “${e.kind}”`);
   if (!isText(e.task) || !isText(e.source)) say('needs a task and a source');
   for (const field of ['hint', 'tip', 'from', 'note', 'text', 'textTitle', 'example']) if (!isString(e[field] ?? '')) say(`${field} should be a text`);
-  for (const field of ['with', 'added', 'unkeyed']) if (typeof (e[field] ?? false) !== 'boolean') say(`${field} should be true or false`);
+  for (const field of ['with', 'added', 'unkeyed', 'listen']) if (typeof (e[field] ?? false) !== 'boolean') say(`${field} should be true or false`);
   if (e.textTitle !== undefined && !e.text) say('textTitle needs a text');
   if (e.textTitle === '') say('textTitle is empty');
+  if (e.listen && !e.audio) say('listen needs an audio');
   if (e.write !== undefined && e.kind !== 'self') say('write is only for self');
   if (!isListOf(isString, e.write ?? [])) say('write should be a list of headings');
   for (const text of problemsWithFile(e.audio, 'audio', has)) say(text);
@@ -100,7 +101,7 @@ function problemsWithFile(path, type, has) {
 const FIELDS = {
   lesson: ['format', 'id', 'title', 'number', 'about', 'sections'],
   section: ['title', 'test', 'exercises'],
-  exercise: ['id', 'source', 'kind', 'task', 'items', 'options', 'example', 'note', 'text', 'textTitle', 'added', 'with', 'tip', 'hint', 'write', 'audio', 'unkeyed', 'from'],
+  exercise: ['id', 'source', 'kind', 'task', 'items', 'options', 'example', 'note', 'text', 'textTitle', 'added', 'with', 'tip', 'hint', 'write', 'audio', 'listen', 'unkeyed', 'from'],
   question: ['id', 'q', 'a', 'options', 'image', 'voice', 'rule'],
 };
 export function unknownFields(lesson) {

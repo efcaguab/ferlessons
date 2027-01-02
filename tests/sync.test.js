@@ -47,7 +47,7 @@ test('a first sync that stops half way keeps the connection, and goes on later',
   await it.press(/^Start/); await it.sees('context', /sound isn’t on this device yet/); await it.press('Stop');
   hub.fail = () => 0;
   await it.reopen(); await it.gone('notice');
-  await it.press(/^Start/); await it.playSound(); assert.deepEqual(await it.playing(), ['the sound']);
+  await it.press(/^Start/); await it.press('Play'); assert.deepEqual(await it.playing(), ['the sound']);
 });
 
 test('lessons come in before the sound, also when the sound is smaller', async t => {

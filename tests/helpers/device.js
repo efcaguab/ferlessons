@@ -75,7 +75,7 @@ const PARTS = {
   start: '.start', notice: '.notice', goal: '.goal', weekday: '.week li',
   lesson: '.lesson', lessonName: '.lesson h3', exercise: '.exercise', exerciseBelow: '.exercise.with',
   // What belongs to the exercise. A `chip` opens more of it over the page. `place` says where a question is from, and whether you have seen it before.
-  context: '#context', task: '#context h2', place: '.place', example: '.example', chip: '.chip', sound: '#practice audio',
+  context: '#context', task: '#context h2', place: '.place', example: '.example', chip: '.chip', player: '.player', playerAt: '.player > small',
   goalLine: '.goal-line small',
   // A question and its answer. `model` is the example answer. After an answer, what you gave is green (`right`) or red
   // (`wrong`), with a small `sign`, and `heard` says it to VoiceOver on a screen with several questions. After a miss, `rule`
@@ -184,18 +184,18 @@ class Device {
 
   // ---------- What a person hears ----------
 
-  // Starts and stops the recording of the exercise.
-  playSound = () => this.page.locator('#practice audio[src]').evaluate(e => e.play());
-  pauseSound = () => this.page.locator('#practice audio').evaluate(e => e.pause());
   // Everything so far, in order: 'notes' for a sound that the app makes, or the text in the file of a recording (see ears.js).
-  async heard() {
+  // `silent` is for what you would also hear in the silent mode of an iPhone.
+  async heard({ silent = false } = {}) {
     await this.page.waitForFunction(() => window.heard.every(({ what }) => what));
-    return this.page.evaluate(() => window.heard.map(({ what }) => what).filter((what, i, all) => what !== 'notes' || all[i - 1] !== 'notes'));
+    return this.page.evaluate(silent => window.heard.filter(({ alone }) => alone || !silent).map(({ what }) => what).filter((what, i, all) => what !== 'notes' || all[i - 1] !== 'notes'), silent);
   }
   // The voice waits for the sound of a right answer, so this waits a little longer before it says what there was to hear.
   listen = async () => { await this.page.waitForTimeout(600); return this.heard(); };
   // The recordings that play now.
   playing = async () => { await this.heard(); return this.page.evaluate(() => [...window.playing.values()].map(({ what }) => what)); };
+  // How fast the recording of the exercise plays, such as 0.8.
+  speed = () => this.page.locator('.player audio').evaluate(e => e.playbackRate);
   // How many waves the app has made for its own sounds. Each note is three of them.
   waves = () => this.page.evaluate(() => window.heard.filter(({ what }) => what === 'notes').length);
 }

@@ -101,7 +101,7 @@ test('each of several questions has its own voice, and the recording of the exer
   await it.row(1).press('ano'); assert.deepEqual(await it.listen(), ['notes', 'voice 1']);
   await it.row(2).press('ne'); assert.deepEqual(await it.heard(), ['notes', 'voice 1', 'voice 2'], 'at once after a miss');
   await it.row(1).press('Hear it'); assert.deepEqual(await it.playing(), ['voice 1']);
-  await it.playSound(); await it.row(3).press('ano'); await it.listen(); assert.deepEqual(await it.playing(), ['the sound']);
+  await it.press('Play'); await it.row(3).press('ano'); await it.listen(); assert.deepEqual(await it.playing(), ['the sound']);
   await it.row(3).press('Hear it'); assert.deepEqual(await it.playing(), ['voice 3']);
   await it.row(4).press('ano'); await it.row(4).sees('right', 'ano'); assert(!await it.row(4).button('Hear it').isVisible());
 });
