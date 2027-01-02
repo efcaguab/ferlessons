@@ -58,3 +58,34 @@ test('speaking questions on one screen are kept when you stop or leave the app, 
   await it.press('Stop');
   await it.press(/^Review.*2 questions/); await it.sees('question', 'Cena'); assert.equal(await it.count('row'), 0);
 });
+
+test('each of several questions has its own voice, and the recording of the exercise goes first', async t => {
+  const items = ['1', '2', '3', '4'].map(id => ({ ...question(id, `Volba ${id} {}`, 'ano'), voice: `${id}.mp3` }));
+  const voices = Object.fromEntries(['1', '2', '3'].map(id => [`courses/c/l1/${id}.mp3`, `voice ${id}`]));  // the last one isn’t there yet
+  const it = await device(t, { github: githubWith([section('S', [exercise('e', { audio: 'a.mp3', items })])], voices) });
+  await it.connect(); await it.press(/^Start/); await it.sees('row', 'Volba 4');
+  await it.row(1).press('ano'); assert.deepEqual(await it.listen(), ['notes', 'voice 1']);
+  await it.row(2).press('ne'); assert.deepEqual(await it.heard(), ['notes', 'voice 1', 'voice 2'], 'at once after a miss');
+  await it.row(1).press('Hear it'); assert.deepEqual(await it.playing(), ['voice 1']);
+  await it.playSound(); await it.row(3).press('ano'); await it.listen(); assert.deepEqual(await it.playing(), ['the sound']);
+  await it.row(3).press('Hear it'); assert.deepEqual(await it.playing(), ['voice 3']);
+  await it.row(4).press('ano'); await it.row(4).sees('result', 'Right'); assert(!await it.row(4).button('Hear it').isVisible());
+});
+
+test('speaking questions on one screen can have a name for the box to write in, or no box', async t => {
+  const talk = more => ({ kind: 'self', options: undefined, items: ['1', '2', '3', '4'].map(id => question(id, `Cena ${id}`, 'sto korun')), ...more });
+  const hub = githubWith([section('S', [exercise('e', talk({ write: ['číslo'] })), exercise('f', talk({ write: [] }))])]), it = await device(t, { github: hub });
+  await it.connect(); await it.press(/^Start/);
+  await it.row(1).write('sto', 'číslo'); await it.row(1).press('Show'); await it.press('Skip the other 3');
+  await it.sees('task', 'Task f'); assert.equal(await it.part('box').count(), 0);
+  for (const n of [1, 2, 3, 4]) { await it.row(n).press('Show'); await it.row(n).sees('result', 'sto korun'); }
+  await it.press('Next'); await it.sees('context', 'You skipped 3 questions.'); await it.press('Done');
+  await eventually(() => hub.answersTo('c/l1/e/1').map(({ r, a }) => [r, a]), [['right', 'číslo: sto']]);
+});
+
+test('when you skip everything there is no score', async t => {
+  const it = await device(t, { github: githubWith([section('S', [exercise('e', { items: four('Volba', 'ano') })])]) });
+  await it.connect(); await it.press(/^Start/); await it.press('Skip these');
+  await it.sees('title', 'Done for now'); await it.sees('context', 'You skipped 4 questions.'); await it.press('Done');
+  await it.sees('lessonName', /0\/4/);
+});

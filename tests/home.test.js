@@ -43,11 +43,22 @@ test('a broken list of lessons says so, and a repaired one is picked up', async 
   await it.reopen(); await it.sees('lessonName', /First/);
 });
 
-test('coming back on another day shows what is due', async t => {
-  const it = await device(t, { github: githubWith() });
-  await it.connect(); await it.press(/^Start/);
-  await it.press('ano'); await it.press('Next'); await it.press('ne'); await it.press('Next'); await it.press('Done');
-  await it.sees('start', /All done for today/);
+test('a lesson has its number, says what it is about, and goes on where you were', async t => {
+  const it = await device(t, { github: githubWith(ONE, {
+    'courses/c/course.json': course('l1', 'l2'), 'courses/c/l1/lesson.json': lesson('l1', 'First', ONE, { number: 1, about: 'How to say yes.' }),
+    'courses/c/l2/lesson.json': lesson('l2', 'Second', ONE, { number: 2 }) }) });
+  await it.connect(); await it.sees('start', '1. First');
+  await it.unfold('About this lesson'); await it.sees('lesson', 'How to say yes.');
+  await it.press(/^Start/); await it.press('ano'); await it.press('Next'); await it.press('Stop');
+  await it.unfold('2. Second'); await it.press('Start this lesson'); await it.press('ano'); await it.press('Next'); await it.press('Stop');
+  await it.sees('start', '2. Second');  // the lesson of your last answer
+  await it.press('Continue this lesson'); await it.sees('context', 'Choose'); await it.sees('question', 'Dva');  // the first one is still unfolded
+});
+
+test('coming back on another day shows what is due, also without a connection', async t => {
+  const it = await device(t);
+  await it.press(/^Start/); await it.press('red'); await it.press('Next'); await it.press('Stop');
+  await it.sees('start', 'Continue'); assert.equal(await it.button(/^Review/).count(), 0);
   await it.later(8); await it.comeBack();
-  await it.sees('start', /2 questions to see again/);
+  await it.sees('start', /1 question to see again/);
 });

@@ -6,6 +6,7 @@ const HEADERS = { 'access-control-allow-origin': '*', 'access-control-allow-head
 
 export class GitHub {
   isPrivate = true;
+  online = true;
   log = [];        // what the devices asked for, such as 'GET git/trees/…'
   fail = () => 0;  // (path, method) → the number of an error to give instead, such as 500
   constructor(files) { this.files = files; }  // path → text
@@ -16,6 +17,7 @@ export class GitHub {
   asked = what => this.log.filter(line => line.includes(what)).length;  // how often
 
   handle(route) {
+    if (!this.online) return route.abort();
     const request = route.request(), method = request.method(), path = new URL(request.url()).pathname.replace(/^\/repos\/[^/]+\/[^/]+\/?/, '');
     const reply = (status, body = {}) => route.fulfill({ status, headers: HEADERS, body: typeof body === 'string' ? body : JSON.stringify(body) });
     if (method === 'OPTIONS') return reply(204, '');
@@ -29,7 +31,7 @@ export class GitHub {
     const [, blob] = path.match(/^git\/blobs\/(\w+)$/) ?? [];
     if (blob) return reply(200, [...this.files.values()].find(text => shaOf(text) === blob));
     if (path === '') return reply(200, { private: this.isPrivate, default_branch: 'main' });
-    if (path === 'git/ref/heads/main') return reply(200, { object: { sha: this.head() } });
+    if (path === 'git/ref/heads/main') return this.files.size ? reply(200, { object: { sha: this.head() } }) : reply(409);  // it is empty
     if (path.startsWith('git/trees/')) return reply(200, { tree: [...this.files].map(([path, text]) => ({ path, type: 'blob', sha: shaOf(text), size: text.length })) });
     return reply(404);
   }

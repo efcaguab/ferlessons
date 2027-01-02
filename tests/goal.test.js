@@ -1,21 +1,23 @@
 // The goal for the day.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { device } from './helpers/device.js';
+import { device as anyDevice } from './helpers/device.js';
 import { answersOf, exercise, githubWith, question, section } from './helpers/lessons.js';
 
 const many = n => Array.from({ length: n }, (_, i) => question(`${i + 1}`, `Question ${i + 1}`, 'ano'));
 // Each question is an exercise of its own here, so they come one at a time.
 const single = n => [section('Part', many(n).map(item => exercise(`e${item.id}`, { items: [item] })))];
-// `n` answers from this moment on, to questions that aren’t in the lesson any more.
-const answersAt = (t, n, name = 'old') => Array.from({ length: n }, (_, i) => ({ q: `c/l1/${name}/${i}`, t: t + i, r: 'right' }));
-const daysAgo = n => { const noon = new Date(); noon.setHours(12, 0, 0, 0); return noon.setDate(noon.getDate() - n); };
-// GitHub with these sections, and `today` answers of another device from a moment ago.
-const withAnswers = (sections, today, earlier = []) => githubWith(sections, answersOf('other', [...earlier, ...answersAt(Date.now() - 1000, today)]));
+// Here it is always Wednesday 6 January 2027, at noon.
+const noon = day => new Date(2027, 0, day, 12).getTime(), TODAY = 6;
+const device = (t, options) => anyDevice(t, { date: noon(TODAY), ...options });
+// `n` answers from the morning of a day, to questions that aren’t in the lesson any more.
+const answersOn = (day, n) => Array.from({ length: n }, (_, i) => ({ q: `c/l1/old/${i}`, t: noon(day) - 36e5 + i, r: 'right' }));
+// GitHub with these sections, and `today` answers of another device.
+const withAnswers = (sections, today, earlier = []) => githubWith(sections, answersOf('other', [...earlier, ...answersOn(TODAY, today)]));
 const line = it => it.part('goalLine').textContent();
 
 test('the goal counts every question once, also from another device, and says so once when it is met', async t => {
-  const it = await device(t, { github: withAnswers(single(8), 37) });
+  const it = await device(t, { github: withAnswers(single(8), 37, answersOn(TODAY - 1, 40)) });
   await it.connect(); await it.sees('goal', '37 of 40 today');
   await it.press(/^Start/); assert.equal(await line(it), '37/40');
   await it.press('ne'); assert.equal(await it.verdict(), 'Not yet'); assert.equal(await line(it), '38/40');
@@ -23,7 +25,7 @@ test('the goal counts every question once, also from another device, and says so
   await it.press('ano'); await it.press('Next'); await it.press('ano'); assert.equal(await line(it), '40/40');
   assert.equal(await it.count('celebration'), 0, 'not over the verdict');
   const waves = await it.waves();
-  await it.press('Next'); await it.sees('celebration', /Done for today[^]*40 questions/);
+  await it.press('Next'); await it.sees('celebration', /Done for today[^]*40 questions\. That makes 2 days this week\./);
   assert.equal(await it.waves() - waves, 12, 'four notes of three waves');
   await it.press('Keep going'); assert.equal(await it.count('celebration'), 0);
   await it.sees('question', 'Question 4');
@@ -59,13 +61,10 @@ test('with several questions on one screen, the goal waits until you go on', asy
 });
 
 test('the week shows days with the goal and days with some practice, and a new day starts at nothing', async t => {
-  const weekday = (new Date().getDay() + 6) % 7, before = Array.from({ length: weekday }, (_, i) => i + 1);  // days ago, this week
-  const met = n => n % 2 === 1, earlier = before.flatMap(n => answersAt(daysAgo(n), met(n) ? 40 : 3, `day${n}`));
-  const it = await device(t, { github: withAnswers(single(8), 5, earlier) });
+  const it = await device(t, { github: withAnswers(single(8), 5, [...answersOn(TODAY - 3, 40), ...answersOn(TODAY - 2, 40), ...answersOn(TODAY - 1, 3)]) });
   await it.connect(); await it.sees('goal', '5 of 40 today');
-  const week = await it.part('weekday').evaluateAll(all => all.map(day => day.className));
-  assert.deepEqual(week, [...before.map(n => met(n) ? 'met' : 'some').reverse(), 'some today', ...Array(6 - weekday).fill('')]);
-  await it.later(26 / 24); await it.comeBack();  // also a day later when the clocks go back
+  assert.deepEqual(await it.part('weekday').evaluateAll(all => all.map(day => day.className)), ['met', 'some', 'some today', '', '', '', '']);
+  await it.later(1); await it.comeBack();
   await it.sees('goal', '0 of 40 today');
 });
 
@@ -99,7 +98,7 @@ test('answers to the sample don’t count once there are real lessons', async t 
 });
 
 test('a finished test that is taken again counts at its end, and the line above moves nothing', async t => {
-  const earlier = many(4).map(({ id }, i) => ({ q: `c/l1/e/${id}`, t: daysAgo(9) + i, r: 'right' }));
+  const earlier = many(4).map(({ id }) => ({ q: `c/l1/e/${id}`, t: noon(TODAY - 9), r: 'right' }));
   const it = await device(t, { github: withAnswers([section('Test', [exercise('e', { items: many(4) })], { test: true })], 37, earlier) });
   await it.connect(); await it.unfold('Test'); await it.press(/Task e/);
   const top = async () => (await it.part('question').boundingBox()).y, before = await top();
