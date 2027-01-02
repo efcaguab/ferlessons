@@ -1,0 +1,53 @@
+// The first screen: the lessons that are there, and what to do next.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { device } from './helpers/device.js';
+import { course, exercise, githubWith, lesson, ONE, question, section } from './helpers/lessons.js';
+
+test('your own questions are there without being in the list of lessons', async t => {
+  const own = lesson('own', 'Mine', [section('Accusative', [exercise('a', { task: 'Choose mine', items: [question('1', 'Moje', 'ano')] })])]);
+  const it = await device(t, { github: githubWith(ONE, { 'courses/c/own/lesson.json': own }) });
+  await it.connect();
+  await it.unfold('Mine'); await it.unfold('Accusative');
+  await it.press(/Choose mine/); await it.press('ano'); await it.press('Next'); await it.press('Done');
+  await it.sees('lessonName', /Mine.*1\/1/);
+});
+
+test('lessons added around yours, a corrected one and a broken one change nothing in your progress', async t => {
+  const hub = githubWith(), it = await device(t, { github: hub });
+  await it.connect();
+  await it.press(/^Start/); await it.press('ano'); await it.press('Next'); await it.press('Stop');
+  const add = (id, title, items, more) => hub.files.set(`courses/c/${id}/lesson.json`, lesson(id, title, [section('S', [exercise('e', { items })])], more));
+  hub.files.set('courses/c/course.json', course('l0', 'l1', 'l2', 'l3', 'l4', 'l5'));
+  add('l0', 'Earlier', [question('1', 'Nula', 'ano')]);
+  add('l1', 'First', [question('0', 'New one', 'ano'), question('1', 'Jedna, corrected', 'ano'), question('2', 'Dva', 'ano')]);
+  hub.files.set('courses/c/l2/lesson.json', '{ broken');
+  add('l3', 'Future', [question('1', 'Tři', 'ano')], { format: 2 });
+  add('l5', 'Mistake', [question('1', 'Without an answer')]);  // and l4 isn't there at all
+  await it.sync();
+  await it.sees('lessonName', /First.*1\/3/); await it.sees('lessonName', /Earlier.*0\/1/); assert.equal(await it.count('lesson'), 2);
+  for (const broken of ['l2', 'l3', 'l5']) await it.sees('message', broken);
+  await it.press(/^Continue/); await it.sees('question', 'New one'); await it.press('Stop');
+  await it.unfold('Earlier'); await it.press('Start this lesson'); await it.sees('question', 'Nula');
+});
+
+test('a broken list of lessons says so, and a repaired one is picked up', async t => {
+  const hub = githubWith(), it = await device(t, { github: hub }), good = hub.files.get('courses/c/course.json');
+  await it.connect(); await it.sees('lessonName', /First/);
+  for (const broken of ['{"format": 1, "id": "c"}', JSON.stringify({ ...JSON.parse(good), lessons: [null] }), 'null']) {
+    hub.files.set('courses/c/course.json', broken);
+    await it.reopen(); await it.sees('message', /course.json/);
+    await it.reopen(); await it.sees('message', /course.json/);
+  }
+  hub.files.set('courses/c/course.json', good);
+  await it.reopen(); await it.sees('lessonName', /First/);
+});
+
+test('coming back on another day shows what is due', async t => {
+  const it = await device(t, { github: githubWith() });
+  await it.connect(); await it.press(/^Start/);
+  await it.press('ano'); await it.press('Next'); await it.press('ne'); await it.press('Next'); await it.press('Done');
+  await it.sees('start', /All done for today/);
+  await it.later(8); await it.comeBack();
+  await it.sees('start', /2 questions to see again/);
+});

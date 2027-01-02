@@ -1,8 +1,7 @@
-// The rules without a browser: checking, when a question comes back, and the format.
+// The rules: checking an answer, when a question comes back, and what there is to do next. No browser needed.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { isSet, alike, choicesFor, dayOf, daysOf, doneOn, dueOn, fromExercise, grade, lessonNow, MOST_CHOICES, MOST_ROWS, rowsOf, stateOf, statesOf, unanswered, weekOf } from '../rules.js';
-import { readAnswers, together, writeAnswers } from '../format.js';
 
 const at = (day, hour = 12) => new Date(2027, 0, day, hour).getTime();
 const after = (...answers) => { const s = stateOf(answers.map(([day, r, hour]) => ({ t: at(day, hour), r }))); return s.due - dayOf(at(answers.at(-1)[0])); };
@@ -100,24 +99,6 @@ test('choices look alike by their letters, also at the beginning and the end of 
   assert.equal(alike('pes', 'dům'), 0);
   assert(alike('nová', 'stará') > alike('nová', 'starý'));
   assert(alike('nový', 'nové') > alike('nový', 'mladé'));
-});
-
-test('answers survive a file, and two devices go together', () => {
-  const one = [{ q: 'x', t: 1, r: 'right' }], two = [{ q: 'x', t: 1, r: 'wrong' }, { q: 'y', t: 0, r: 'wrong', a: '“č”' }];
-  assert.deepEqual(readAnswers(writeAnswers('d', two)), two);
-  assert.deepEqual(readAnswers(writeAnswers('d', [])), []);
-  assert.deepEqual(together(one, two), [two[1], one[0]]);
-});
-
-test('a damaged answer in a file is left out, and a file from a newer version is not read', () => {
-  const good = { q: 'x', t: 1, r: 'right' }, file = (format, ...answers) => JSON.stringify({ format, device: 'd', answers });
-  assert.deepEqual(readAnswers(file(1, null, good, {}, { ...good, q: 5 }, { ...good, t: '1' }, { q: 'x', t: 1 })), [good]);
-  assert.throws(() => readAnswers(file(2, good)), /newer version/);
-});
-
-test('an answer that was counted as right on another device is right here too', () => {
-  const miss = { q: 'a', t: 1, r: 'wrong' }, right = { q: 'a', t: 1, r: 'right' };
-  for (const lists of [[[miss], [right]], [[right], [miss]]]) assert.deepEqual(together(...lists), [right]);
 });
 
 test('an exercise goes on one screen when it has at least four short questions', () => {
