@@ -53,9 +53,9 @@ An exercise that you can't do without its recording (`listen` in [FORMAT.md](FOR
 
 ## The sync
 
-Each device writes only its own file, `progress/<device>.json`, and reads those of the others. So two devices can't overwrite each other. The app syncs when it opens, when you come back to it, when you stop or leave the app, 15 seconds after an answer, and at least every 2 minutes while you go on. When a sync fails for a reason that doesn't pass by itself, such as a token that has expired, the first screen says so, with the number of answers that are only on this device.
+Each device writes only its own file, `progress/<device>.json`, and reads those of the others. So two devices can't overwrite each other. The app syncs when it opens, when you come back to it, when you stop or leave the app, 15 seconds after an answer, and at least every 2 minutes while you go on. When a sync fails for a reason that doesn't pass by itself, such as a token that has expired, the first screen says so, with the number of answers that are only on this device. It also does after Disconnect, as soon as there are new answers.
 
-Connect on the Settings screen with a GitHub token that can only reach the private repository, with “Contents” set to “Read and write”. The app refuses a public repository.
+Connect on the Settings screen with a GitHub token that can only reach the private repository, with “Contents” set to “Read and write”. The app refuses a public repository. When the token stops working, make a new one and give it to “Use a new token” on the same screen. The old one stays until the new one works. Disconnect asks first, because to connect again you need a new token.
 
 ## Put it online
 

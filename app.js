@@ -6,7 +6,7 @@ import { daysOf, statesOf } from './rules.js';
 import { celebrate } from './screens/goal.js';
 import { showHome } from './screens/home.js';
 import { leavePractice, startPractice } from './screens/practice.js';
-import { showSettings } from './screens/settings.js';
+import { showSettings, showSync } from './screens/settings.js';
 import './screens/taps.js';
 
 const state = { courses: [], states: new Map(), days: new Map(), problems: [], unsent: 0 };
@@ -40,7 +40,7 @@ async function go(name, ...details) {
 function draw(...details) {
   if (current === 'home') showHome(screens.home, state, sync.status, go);
   if (current === 'practice') startPractice(screens.practice, state, go, ...details);
-  if (current === 'settings') showSettings(screens.settings, go, () => current === 'settings');
+  if (current === 'settings') showSettings(screens.settings, state, go, () => current === 'settings');
 }
 
 // News from the sync never redraws a question that you are working on.
@@ -50,7 +50,7 @@ async function news() {
   await refresh();
   if (mine === turn) draw();
 }
-sync.watch(() => { if (current === 'settings') draw(); }, news);
+sync.watch(showSync, news);
 
 // Goes over to a new version, but never in the middle of something.
 function update() { if (newVersion && current === 'home' && !document.querySelector('dialog') && store.allSaved()) location.reload(); }

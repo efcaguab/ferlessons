@@ -24,7 +24,7 @@ const server = createServer(async (request, reply) => {
   const name = new URL(request.url, 'http://x').pathname.slice(1) || 'index.html';
   try {
     const body = changed[name] ?? await readFile(new URL(`../../${name}`, import.meta.url));
-    reply.writeHead(200, { 'content-type': TYPES[extname(name)], 'cache-control': 'no-cache' }).end(body);
+    reply.writeHead(200, { 'content-type': TYPES[extname(name)], 'cache-control': 'no-cache', 'last-modified': 'Fri, 01 Jan 2027 23:59:00 GMT' }).end(body);
   } catch { reply.writeHead(404).end(); }
 });
 await new Promise(done => server.listen(0, '127.0.0.1', done));
@@ -71,8 +71,9 @@ async function openTab(context, before) {
 // What the tests call the parts of the screens.
 const PARTS = {
   title: 'h1', message: 'main:not([hidden]) > [role=status]', celebration: '.goal-met', sheet: '.sheet',
-  // The first screen. `start` has the large buttons at the top, and `notice` says that the sync doesn’t work.
-  start: '.start', notice: '.notice', goal: '.goal', weekday: '.week li',
+  // The first screen. `start` has the large buttons at the top, and `notice` says that the sync doesn’t work, like on the
+  // Settings screen.
+  start: '.start', notice: 'main:not([hidden]) .notice:not([hidden])', goal: '.goal', weekday: '.week li',
   lesson: '.lesson', lessonName: '.lesson h3', exercise: '.exercise', exerciseBelow: '.exercise.with',
   // What belongs to the exercise. A `chip` opens more of it over the page. `place` says where a question is from, and whether you have seen it before.
   context: '#context', task: '#context h2', place: '.place', example: '.example', chip: '.chip', player: '.player', playerAt: '.player > small',

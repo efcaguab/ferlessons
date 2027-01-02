@@ -39,7 +39,7 @@ button:disabled { opacity: .35; cursor: default }
 /* A small button for something on the side. It can be tapped a little above and below it too */
 .chip { position: relative; min-height: 36px; padding: 4px 14px; border: 0; border-radius: 18px; background: var(--blank); font-size: 16px; line-height: 1.2 }
 .chip::before { content: ""; position: absolute; inset: -5px 0 }
-input, textarea { min-height: 48px; padding: 8px 12px; background: var(--bg); border: 1.5px solid var(--soft); border-radius: 10px }
+input:not([type=checkbox]), textarea { min-height: 48px; padding: 8px 12px; background: var(--bg); border: 1.5px solid var(--soft); border-radius: 10px }
 :focus-visible { outline: 3px solid var(--ink); outline-offset: 2px }
 input:focus-visible, textarea:focus-visible { outline-width: 2px; outline-offset: -1px }
 svg { display: block; flex: none; width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round }
@@ -61,6 +61,7 @@ header h1 { flex: 1 }
 .big b { font-size: 22px; font-weight: 500; line-height: 1.2 }
 .notice { display: grid; gap: 2px; text-align: left; border-color: transparent; background: var(--blank) }
 .notice b { font-weight: 600 }
+p.notice { padding: 10px 16px; border-radius: 10px }
 .lesson > summary { display: grid; gap: 8px; padding: 8px 0 12px }
 .open { width: 100%; margin-bottom: 12px }
 summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; cursor: pointer; list-style: none }
@@ -268,3 +269,6 @@ textarea:read-only { border-color: var(--line) }
 /* Settings */
 form { display: grid; gap: 12px }
 label { display: grid; gap: 4px }
+.switch { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 48px }
+form p:empty { padding: 0 }
+#settings > .link { justify-self: start; align-self: start; margin: -4px 0 0 -4px }
