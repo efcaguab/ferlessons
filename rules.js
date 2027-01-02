@@ -16,7 +16,7 @@ export const asRight = ({ q, t }) => ({ q, t, r: 'right' });
 
 // ---- Checking
 
-const tidy = text => String(text).normalize('NFC').toLowerCase().replace(/[.,!?…„“”"'’–-]/g, ' ').replace(/\s+/g, ' ').trim();
+const tidy = text => String(text).normalize('NFC').toLowerCase().replace(/[.,:;!?…„“”"‚‘’'()–—-]/g, ' ').replace(/\s+/g, ' ').trim();
 const bare = text => tidy(text).normalize('NFD').replace(/\p{M}/gu, '');
 
 // One gap. `accepted` is a text, or a list of texts that are all right.

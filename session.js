@@ -24,7 +24,8 @@ export class Session {
   // ---- What is next
 
   // Takes the questions for the next screen: one, or all that come next of an exercise with short ones. None at the end.
-  // When a test is over, its results come first.
+  // Look at testIsOver first, because then the results of the test come before the next question. And take them once for each
+  // screen, because they aren't in the queue any more after this.
   take() {
     const [first] = this.queue;
     if (!first) return [];
@@ -74,6 +75,7 @@ export class Session {
     if (this.tries.get(question) === 1) this.missed.delete(question);
   }
 
+  // Questions that you left without an answer on a screen with several. Those that you had missed before are for another day.
   skip(questions) { for (const q of questions) (this.tries.has(q) ? this.later : this.skipped).add(q); }
 
   // ---- Tests
@@ -88,7 +90,7 @@ export class Session {
     return !this.takenBefore(this.test);
   }
 
-  takenBefore(test) { return this.all.every(q => q.section !== test || this.states.has(q.key)); }
+  takenBefore(test) { const mine = this.all.filter(q => q.section === test); return mine.length > 0 && mine.every(q => this.states.has(q.key)); }
 
   get testIsOver() { return this.test !== null && this.queue[0]?.section !== this.test; }
 

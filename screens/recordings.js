@@ -32,6 +32,9 @@ export function voiceOf({ voice, lesson }) {
   return found;
 }
 
+// In a test there is nothing to hear.
+export const SILENT = { ready: Promise.resolve() };
+
 // What you hear when the answer shows: the two notes if you had it right, and then the voice. Never throws: without sound,
 // all else still works.
 export function playAnswer(voice, result) {
