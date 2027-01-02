@@ -40,6 +40,39 @@ test('an answer that is fine but not in the key can count as right', async t => 
   await it.sees('start', 'Continue'); assert.doesNotMatch((await it.texts('start')).join(), /again/);
 });
 
+test('lines to put in order get a number where they are', async t => {
+  const lines = ['– Ahoj!', '– Ahoj!', '– Jak se máš?', '– Dobře.'];  // the same words twice
+  const hub = githubWith([section('S', [exercise('o', { kind: 'order', options: undefined, items: [question('1', '', ...lines)] })])]), it = await device(t, { github: hub });
+  await it.connect(); await it.press(/^Start/);
+  const line = (text, n = 0) => it.part('choice').filter({ hasText: text }).nth(n), number = (...which) => line(...which).locator('b').textContent();
+  const places = () => it.part('choice').evaluateAll(all => all.map(e => `${e.querySelector('span').textContent} ${e.getBoundingClientRect().y}`));
+  await line('Dobře').waitFor(); const before = await places();
+  await it.tap(line('Dobře')); await it.tap(line('Jak')); await it.sees('footer', /2 of 4/); assert(await it.button('Check').isDisabled());
+  await it.tap(line('Dobře'));  // takes the 1 back, and the next one gets it
+  await it.tap(line('Ahoj', 1)); await it.tap(line('Ahoj')); await it.tap(line('Dobře'));
+  assert.deepEqual([await number('Ahoj', 1), await number('Jak'), await number('Ahoj'), await number('Dobře')], ['1', '2', '3', '4']);
+  await it.press('Check'); await it.sees('verdict', /Not yet.*1\. – Ahoj!2\. – Ahoj!3\. – Jak se máš\?4\. – Dobře\./);
+  // Now each has the number that it should have, and says whether it had it.
+  const marks = async (...which) => [await number(...which), await line(...which).getAttribute('class')];
+  assert.deepEqual([await marks('Ahoj', 1), await marks('Ahoj'), await marks('Jak'), await marks('Dobře')], [['1', 'chosen right'], ['2', 'chosen wrong'], ['3', 'chosen wrong'], ['4', 'chosen right']]);
+  assert.deepEqual(await places(), before, 'nothing moved'); assert.equal(hub.answers().length, 0);
+  await it.press('Count as right'); await it.press('Done'); await eventually(() => hub.answers().map(({ r }) => r), ['right']);
+});
+
+test('what you wrote is compared with the example, letter by letter, when they are nearly the same', async t => {
+  const talk = { kind: 'self', options: undefined };
+  const it = await device(t, { github: githubWith([section('S', [
+    exercise('e', { ...talk, items: [question('1', 'Co si dáš?', 'Dám si kávu.'), question('2', 'A ty?', 'Dám si čaj.')] }),
+    exercise('f', { ...talk, items: ['1', '2', '3', '4'].map(id => question(id, `Cena ${id}`, 'sto korun')) })])]) });
+  await it.connect(); await it.press(/^Start/);
+  await it.write('dam si kavu', 'Your answer'); await it.press('Show an example answer');
+  assert.deepEqual([await it.texts('mine'), await it.texts('letters')], [['dam si kavu'], ['a', 'a', 'á', 'á']]); await it.press('Got it');
+  await it.sees('question', 'A ty?'); await it.write('Nic, děkuju.', 'Your answer'); await it.press('Show an example answer'); await it.sees('model', 'Dám si čaj.');
+  assert.equal(await it.part('box').inputValue(), 'Nic, děkuju.'); assert.deepEqual([await it.count('mine'), await it.count('letters')], [0, 0], 'something else');
+  await it.press('Got it'); await it.row(1).write('sto korum', 'Your answer'); await it.row(1).press('Show');  // several questions on one screen
+  assert.deepEqual([await it.row(1).texts('mine'), await it.row(1).texts('letters')], [['sto korum'], ['m', 'n']]);
+});
+
 test('an answer without anything in it is a miss, and the exercise says that it isn’t from the book', async t => {
   const it = await device(t, { github: githubWith([section('S', [exercise('e', { kind: 'type', options: undefined, added: true, items: [question('1', 'Ano?', 'ano')] })])]) });
   await it.connect(); await it.press(/^Start/); await it.sees('place', 'p. 1 · not an exercise in the book');

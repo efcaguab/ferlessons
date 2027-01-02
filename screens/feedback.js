@@ -1,11 +1,15 @@
 // What the app says about an answer: whether it is right, and if not, what is right, what you gave, and the rule.
 import { el, fill, icon, sheet } from './dom.js';
-import { bookText, explains, ruleFor, solution } from './text.js';
+import { bookText, explains, gapsOf, ruleFor, solution } from './text.js';
 
 export const VERDICTS = { right: 'Right', accents: 'Check the accents', wrong: 'Not yet' };
 
 // What you answered, to compare. `answer` is what is saved, here and below.
-export const yours = ({ exercise, lesson }, answer) => el('p', { class: 'soft' }, exercise.kind === 'type' ? 'You wrote: ' : 'You chose: ', el('span', { lang: lesson.language }, answer.a || 'nothing'));
+export function yours(question, answer) {
+  const { exercise, lesson } = question, given = gapsOf(question, answer).flatMap(({ given }, i) => i ? [' / ', given] : [given]);
+  return el('p', { class: 'yours soft' }, exercise.kind === 'type' ? 'You wrote: ' : 'You chose: ',
+    el('span', { lang: lesson.language }, !answer.a ? 'nothing' : given.includes(undefined) ? answer.a : given));
+}
 
 // Shows it in `place`, at the bottom of the screen. `hear` is a button to hear the right answer, if there is a recording of
 // it, and `forgive` is what “Count as right” does.
@@ -24,7 +28,7 @@ export function explain(question, answer, { forgive }) {
 }
 
 const whatIsRight = (question, answer) => [
-  el('p', { class: 'solution', lang: question.lesson.language }, solution(question)),
+  el('p', { class: 'solution', lang: question.lesson.language }, solution(question, answer)),
   question.exercise.kind !== 'order' && yours(question, answer),
 ];
 const whatToDo = (question, answer, forgive) => [

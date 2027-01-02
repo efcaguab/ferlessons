@@ -81,10 +81,11 @@ const PARTS = {
   // A question and its answer. `model` is the example answer. After an answer, what you gave is green (`right`) or red
   // (`wrong`), with a small `sign`, and `heard` says it to VoiceOver on a screen with several questions. After a miss, `rule`
   // has what the grammar says about it. There, the line that explains it is `marked`, and each `gender` has its colour.
-  question: '.sentence', hint: '.hint', choice: '.choices button', placed: '.placed button', box: '#question textarea',
+  // In what you wrote, and in what is right, the `letters` that differ have a line below them.
+  question: '.sentence', hint: '.hint', choice: '.choices button', number: '.number', box: '#question textarea',
   model: '.model', verdict: '#verdict',
   right: '.gap.right b, .choices .right, input.right', wrong: '.gap.wrong b, .choices .wrong, input.wrong', sign: '.sign', heard: '.only-heard',
-  chosen: '.choices .chosen', rule: '.rule', marked: '.rule .this', gender: '.row b',
+  chosen: '.choices .chosen', rule: '.rule', marked: '.rule .this', gender: '.row b', letters: 'u', mine: '.mine',
   // Several questions on one screen. `row` is one of them. What you type or say has its result below it.
   row: '.rows li', result: '.result.shown', footer: '#practice footer',
   // The end.

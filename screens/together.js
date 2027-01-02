@@ -5,6 +5,9 @@ import { AS_TYPED, el, fill, icon } from './dom.js';
 import { explain, showPanel, VERDICTS } from './feedback.js';
 import { kinds } from './kinds.js';
 import { hearButton, playAnswer, voiceOf } from './recordings.js';
+import { compared, gapsOf } from './text.js';
+
+const longest = accepted => [accepted].flat().reduce((long, text) => text.length > long.length ? text : long);
 
 // What it needs from practice.js:
 // session            what you are practising, see session.js. It keeps the score
@@ -99,7 +102,7 @@ export function askTogether(questions, { session, save, next }) {
 
   // The result of a typed answer is right below it, because the keyboard is over the lower part of the screen.
   function typed(q) {
-    const voice = voiceOf(q), sign = el('span', { class: 'mark' }, icon('wrong')), verdict = el('b', {}, `${VERDICTS.accents}: `), right = el('span', cs, q.a.map(a => [a].flat()[0]).join(' … '));
+    const voice = voiceOf(q), sign = el('span', { class: 'mark' }, icon('wrong')), verdict = el('b', {}, `${VERDICTS.accents}: `), right = el('span', cs, q.a.map(longest).join(' … '));
     const why = el('button', { class: 'link' }, 'Why?'), line = el('div', { class: 'result', role: 'status' }, sign, el('p', {}, verdict, right), why, hearAgain(q, voice));
     const { parts, check, mark, ...form } = kinds.type(q, (r, given) => {
       answered(q, voice, r, given, (result, answer, forgive) => {
@@ -107,6 +110,7 @@ export function askTogether(questions, { session, save, next }) {
         line.style.minHeight = `${line.getBoundingClientRect().height}px`;  // a shorter text keeps the room
         sign.replaceChildren(icon(result));
         verdict.textContent = result === 'right' ? VERDICTS.right : `${VERDICTS[result]}: `;
+        fill(right, gapsOf(q, answer).flatMap((gap, i) => i ? [' … ', gap.right] : [gap.right]));
         for (const e of [right, why]) e.classList.toggle('none', result === 'right');
         why.textContent = result === 'wrong' && exercise.note ? 'Why?' : 'More';
         why.onclick = () => explain(q, answer, { forgive });
@@ -136,14 +140,16 @@ export function askTogether(questions, { session, save, next }) {
     const voice = voiceOf(q), [name] = exercise.write ?? [''];
     const box = name === undefined ? el('span') : el('textarea', { ...cs, ...AS_TYPED, rows: 1, 'aria-label': name || 'Your answer', placeholder: 'Say it, or write it', enterkeyhint: 'done',
       onkeydown: e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); show(); } } });
-    const model = el('div', { class: 'result', role: 'status' }, hearAgain(q, voice), el('p', cs, el('b', {}, q.a[0])));
+    const example = el('b', {}, q.a[0]), model = el('div', { class: 'result', role: 'status' }, hearAgain(q, voice), el('p', cs, example));
     const button = el('button', { onclick: () => done.has(q) ? toggle() : show() }, 'Show');
     const keep = () => { const text = box.value?.trim(), saved = answerTo(q, 'wrong', text && [name ? `${name}: ${text}` : text]); open.set(q, saved); save(saved); };
     function show() {
       if (done.has(q)) return;
       box.blur();  // puts the keyboard away
       box.readOnly = true;
-      if (!box.value?.trim()) box.placeholder = 'Said out loud';
+      const text = box.value?.trim(), marks = text && compared(text, q.a[0]);
+      if (!text) box.placeholder = 'Said out loud';
+      if (marks) { box.replaceWith(el('span', { class: 'mine', ...cs }, marks.given)); fill(example, marks.right); }
       session.count(q, 'right');
       done.add(q);
       keep();

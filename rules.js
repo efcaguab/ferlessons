@@ -200,6 +200,28 @@ export function alike(x, y) {
   return 2 * shared / all;
 }
 
+// Compares two texts. Both come back in parts, { text, differs }: the letters that differ are not in the other one. `common`
+// is how much of them is the same, from 0 to 1. Capitals and punctuation make no difference, as in gradeGap().
+export function letterByLetter(one, two) {
+  const a = [...one.normalize('NFC')], b = [...two.normalize('NFC')], same = (i, j) => a[i].toLowerCase() === b[j].toLowerCase();
+  // How many letters they share, in the same order, from letter i of one and letter j of the other.
+  const shared = Array.from({ length: a.length + 1 }, () => new Uint16Array(b.length + 1));
+  for (let i = a.length - 1; i >= 0; i--) for (let j = b.length - 1; j >= 0; j--) shared[i][j] = same(i, j) ? shared[i + 1][j + 1] + 1 : Math.max(shared[i + 1][j], shared[i][j + 1]);
+  const inA = new Set(), inB = new Set();  // the places of those letters
+  for (let i = 0, j = 0; i < a.length && j < b.length;) {
+    if (same(i, j)) { inA.add(i++); inB.add(j++); } else if (shared[i + 1][j] >= shared[i][j + 1]) i++; else j++;
+  }
+  return { one: inParts(a, inA), two: inParts(b, inB), common: 2 * inA.size / (a.length + b.length || 1) };
+}
+function inParts(letters, shared) {
+  const parts = [];
+  letters.forEach((letter, i) => {
+    const differs = !shared.has(i) && /[\p{L}\d]/u.test(letter);
+    if (parts.at(-1)?.differs === differs) parts.at(-1).text += letter; else parts.push({ text: letter, differs });
+  });
+  return parts;
+}
+
 export function shuffled(list, random = Math.random) {
   const copy = [...list];
   for (let i = copy.length - 1; i > 0; i--) { const j = Math.floor(random() * (i + 1)); [copy[i], copy[j]] = [copy[j], copy[i]]; }

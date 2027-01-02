@@ -159,6 +159,13 @@ details details:not(.fold) > summary { border-top: 1.5px solid var(--line); font
 .choices button { position: relative; text-align: left; line-height: 1.3 }
 .choices button:disabled { opacity: 1; border-color: var(--line); color: var(--soft) }
 .choices .chosen:disabled { border-color: var(--ink); color: var(--ink); background: var(--blank) }
+/* In a test, where another tap changes it */
+.choices [aria-pressed=true]:enabled { background: var(--ink); color: var(--bg) }
+/* Lines to put in order. The number of each has its room from the start */
+.choices.lines button { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 12px; padding: 8px 12px }
+.number { display: grid; place-items: center; width: 26px; height: 26px; border: 1.5px solid var(--line); border-radius: 50%; font-size: 15px; font-weight: 600 }
+.chosen > .number { background: var(--ink); border-color: var(--ink); color: var(--bg) }
+:is(.right, .wrong) > .number { background: var(--mark); border-color: var(--mark); color: var(--bg) }
 .choices.short, .abreast .choices:not(.lines) { display: flex; flex-wrap: wrap }
 .choices.short button, .abreast .choices:not(.lines) button { min-width: 64px; text-align: center }
 /* What helps when a question is too long for the screen. room.js tries these one by one */
@@ -177,13 +184,13 @@ details details:not(.fold) > summary { border-top: 1.5px solid var(--line); font
 .sign { position: absolute; top: -8px; right: -8px; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--mark); color: var(--bg) }
 .sign svg { width: 14px; height: 14px; stroke-width: 3.2 }
 .gap > .sign { top: -10px; right: -4px; grid-area: auto }
-.placed { list-style: none; display: grid; gap: 6px }
-.placed button { width: 100%; text-align: left; line-height: 1.3; background: var(--blank); border-color: transparent }
-.placed button:disabled { opacity: 1 }
 .model { display: grid; gap: 4px; padding: 12px; border-radius: 10px; background: var(--blank) }
 .model p { white-space: pre-line }
 textarea { display: block; width: 100%; line-height: 1.4; resize: none; field-sizing: content }
 textarea:read-only { border-color: var(--line) }
+/* What you wrote, next to the example, and the letters that are different */
+.mine { display: block; min-height: 48px; padding: 8px 12px; border: 1.5px solid var(--line); border-radius: 10px; line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere }
+u { text-decoration-thickness: 2px; text-underline-offset: 3px }
 /* What the app says, apart from the words of the book */
 .hint { color: var(--soft); font-size: 16px; line-height: 1.35 }
 #verdict { display: grid; gap: 8px; padding: 14px; border: 1.5px solid var(--line); border-radius: 12px }
@@ -245,7 +252,7 @@ textarea:read-only { border-color: var(--line) }
 .tapped:not(.done) > .round { visibility: hidden }
 .line { display: grid; grid-template-columns: minmax(0, 1fr) 116px; gap: 8px; align-items: start }
 .line button { padding: 8px }
-.line textarea { padding-block: 11px }
+.line :is(textarea, .mine) { padding-block: 11px }
 .line button[aria-pressed=true] { background: var(--ink); color: var(--bg) }
 .line textarea::placeholder { color: var(--soft); opacity: 1 }
 /* The result of a typed answer comes in the place of “Check”: beside a short question, and below a long one */

@@ -97,7 +97,8 @@ test('what matters stays in sight, however long the page is', async t => {
   await inSight('#verdict', '#verdict > .link', '.rule .link', '#practice footer > button', '.solution', '.rule .this');
   await scrollTo(it, 'top'); await inSight('#verdict');
   await it.press('Next'); await it.press('ano'); await it.press('Next');
-  while (await it.count('choice')) await it.tap(it.part('choice').last());
+  await it.sees('footer', /0 of 12/); await inSight('#practice footer .main', '#practice footer small');
+  for (const line of (await it.part('choice').all()).reverse()) await it.tap(line);
   await it.press('Check'); await it.sees('verdict', /Not yet/);
   await inSight('#verdict', '#verdict .link', '#practice footer > button');
   assert(await it.page.locator('.solution.more').count(), 'shows that there is more');
@@ -149,8 +150,9 @@ test('with several questions on a screen, choices come closer together when that
 });
 
 test('nothing moves on a screen with several questions, and its sound stays in sight', async t => {
-  const items = ['1', '2', '3', '4'].map(id => question(id, `Volba ${id} {}`, 'ano'));
-  const it = await device(t, { github: githubWith([section('S', [exercise('e', { audio: 'a.mp3', items })])]) });
+  const items = ['1', '2', '3', '4'].map(id => question(id, `Volba ${id} {}`, 'ano')), long = 'zelený čaj s citronem a taky s medem, ale bez mléka, prosím';
+  const it = await device(t, { github: githubWith([section('S', [exercise('e', { audio: 'a.mp3', items }),
+    exercise('f', { kind: 'type', options: undefined, items: items.map(i => ({ ...i, a: [['čaj', long]] })) })])]) });
   await it.connect(); await measure(it); await it.press(/^Start/); await it.sees('row', 'Volba 4');
   const now = async () => { await scrollTo(it, 'top'); return places(it, '.rows li, .rows .sentence, .rows .choices button'); }, start = await now();
   await it.row(1).press('ano'); await it.row(1).sees('right', 'ano'); assert.equal(await now(), start, 'right');
@@ -159,4 +161,6 @@ test('nothing moves on a screen with several questions, and its sound stays in s
   await it.page.setViewportSize({ width: 390, height: 400 }); await scrollTo(it, 'bottom');
   const [stop, sound] = await Promise.all([it.button('Stop'), it.part('player')].map(part => part.boundingBox()));
   assert(stop.y < 20 && sound.y >= stop.y + stop.height && sound.y < 80, 'the sound is right below the first line');
+  await it.press('Stop'); await it.press(/Task f/); await it.sees('row', 'Volba 4'); const typed = await now();
+  await it.row(1).write(long.replace('ý', 'y')); await it.row(1).press('Check'); await it.row(1).sees('result', long); assert.equal(await now(), typed, 'the longest of the right answers');
 });
