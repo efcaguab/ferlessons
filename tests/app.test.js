@@ -7,16 +7,17 @@ import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { extname } from 'node:path';
 import { rowsOf } from '../rules.js';
+import { read, versionOf } from './helpers/version.js';
 
 let chromium;
 try { ({ chromium } = createRequire(import.meta.url)('playwright')); } catch {
   throw new Error('This test needs Playwright. Run: npm install --no-save playwright && npx playwright install chromium');
 }
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.woff2': 'font/woff2', '.json': 'application/json', '.webmanifest': 'application/manifest+json' };
-let release = text => text;  // what to change in sw.js, as if there is a new version
+const changed = {};  // files that the server gives instead of the real ones: { name: text }
 const server = createServer(async (request, reply) => {
   const name = new URL(request.url, 'http://x').pathname.slice(1) || 'index.html';
-  try { let body = await readFile(new URL(`../${name}`, import.meta.url)); if (name === 'sw.js') body = release(body.toString()); reply.writeHead(200, { 'content-type': TYPES[extname(name)], 'cache-control': 'no-cache' }).end(body); } catch { reply.writeHead(404).end(); }
+  try { const body = changed[name] ?? await readFile(new URL(`../${name}`, import.meta.url)); reply.writeHead(200, { 'content-type': TYPES[extname(name)], 'cache-control': 'no-cache' }).end(body); } catch { reply.writeHead(404).end(); }
 });
 await new Promise(done => server.listen(0, '127.0.0.1', done));
 const url = `http://127.0.0.1:${server.address().port}/`, browser = await chromium.launch();
@@ -114,11 +115,14 @@ test('an answer that is fine but not in the key can count as right', async t => 
   assert.equal(await page.getByRole('button', { name: /^Review/ }).count(), 0);
 });
 
+// Waits until the app has a copy of its files on the device.
+const kept = page => page.evaluate(async () => { await navigator.serviceWorker.ready; while (!navigator.serviceWorker.controller) await new Promise(r => setTimeout(r, 20)); });
+
 test('you can stop anywhere, and go on after closing the app, also without a connection', async t => {
   const { page, context, press } = await phone(t);
   await press(/^Start/); await press('red');
   await press('Next'); await sees(page, '.sentence', 'zelený');  // the answer is saved by then
-  await page.evaluate(async () => { await navigator.serviceWorker.ready; while (!navigator.serviceWorker.controller) await new Promise(r => setTimeout(r, 20)); });
+  await kept(page);
   await context.setOffline(true);
   await page.reload();
   await press(/^Continue/);
@@ -714,20 +718,45 @@ test('two tabs on one device lose nothing', async t => {
   await until('both answers', () => answersIn(hub).length === 2);
 });
 
+// Puts a new version of the app online. Until all of its files are there, the server still gives the old copy of one.
+function publish(t) {
+  const text = `${read('rules.js')}\n// Newer`, version = versionOf({ 'rules.js': text });
+  changed['sw.js'] = read('sw.js').replace(/VERSION = '\w+'/, `VERSION = '${version}'`);
+  t.after(() => { for (const name in changed) delete changed[name]; });
+  return { cache: `ferlessons-${version}`, complete: () => { changed['rules.js'] = text; } };
+}
+const cachesOf = page => page.evaluate(async () => (await caches.keys()).join()).catch(() => '');  // or it is loading again
+
 test('a new version of the app comes in when you are on the first screen', async t => {
   const it = await phone(t);
-  await it.page.evaluate(async () => { await navigator.serviceWorker.ready; while (!navigator.serviceWorker.controller) await new Promise(r => setTimeout(r, 20)); });
+  await kept(it.page);
   await it.page.reload(); await sees(it.page, 'h1', 'Ferlessons');
   await it.press(/^Start/);
-  release = text => text.replace(/VERSION = '\w+'/, "VERSION = 'newer'");
-  t.after(() => { release = text => text; });
+  const next = publish(t); next.complete();
   await it.page.evaluate(() => { window.old = true; });
   await turnTo(it.page, 'visible');
-  await until('the new files', () => it.page.evaluate(async () => (await caches.keys()).join() === 'ferlessons-newer'));
+  await until('the new files', async () => await cachesOf(it.page) === next.cache);
   assert.equal(await it.page.evaluate(() => window.old), true, 'not in the middle of a question');
   await it.press('Stop');
   await until('a reload', () => it.page.evaluate(() => !window.old).catch(() => false));
   await sees(it.page, 'h1', 'Ferlessons');
+});
+
+test('a new version waits until the server has all of its files, so that two versions are never mixed', async t => {
+  const { page } = await phone(t);
+  await kept(page);
+  const old = await cachesOf(page), next = publish(t);
+  const result = await page.evaluate(async () => {
+    const registration = await navigator.serviceWorker.getRegistration();
+    await registration.update();
+    const worker = registration.installing;
+    while (worker.state === 'installing') await new Promise(done => worker.addEventListener('statechange', done, { once: true }));
+    return worker.state;
+  });
+  assert.equal(result, 'redundant'); assert.equal(await cachesOf(page), old);
+  next.complete(); await turnTo(page, 'visible');
+  await until('the new files', async () => await cachesOf(page) === next.cache);
+  await sees(page, 'h1', 'Ferlessons');
 });
 
 // ---- The goal for the day

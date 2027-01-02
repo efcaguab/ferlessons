@@ -55,7 +55,7 @@ Settings → Pages → Deploy from a branch → `main`, folder `/ (root)`. On an
 
 ## Change it
 
-After changing a file, run `node --test`. It checks the rules, uses the app in a browser with the size of a phone, and says which `VERSION` to put in `sw.js`. Without a new version, installed copies keep the old files. An open app goes over to a new version when it is on the first screen. It needs Node 22 and [Playwright](https://playwright.dev).
+After changing a file, run `node --test`. It checks the rules, uses the app in a browser with the size of a phone, and says which `VERSION` to put in `sw.js`. Without a new version, installed copies keep the old files, and with a wrong one too: a device only takes files that belong to the `VERSION` that came with them, so that two versions are never mixed. An open app goes over to a new version when it is on the first screen. It needs Node 22 and [Playwright](https://playwright.dev).
 
 Run it on a computer with `python3 -m http.server`, then open http://localhost:8000.
 

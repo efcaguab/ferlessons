@@ -1,11 +1,7 @@
 // The list of files that installed copies of the app keep, and the version that makes them fetch new ones. No browser needed.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
-
-const read = name => readFileSync(new URL(`../${name}`, import.meta.url));
-const sw = read('sw.js').toString(), files = [...sw.match(/FILES = \[([^]*?)\]/)[1].matchAll(/'(.*?)'/g)].map(([, name]) => name === './' ? 'index.html' : name);
+import { files, read, versionOf } from './helpers/version.js';
 
 test('every file that the app uses is kept for when there is no connection', () => {
   const used = new Set(['index.html']);
@@ -18,8 +14,5 @@ test('every file that the app uses is kept for when there is no connection', () 
 });
 
 test('the version is new when a file has changed', () => {
-  const hash = createHash('sha256');
-  for (const name of files) hash.update(read(name));
-  const version = hash.digest('hex').slice(0, 10);
-  assert(sw.includes(`VERSION = '${version}'`), `Files changed: set VERSION in sw.js to '${version}'`);
+  assert(read('sw.js').includes(`VERSION = '${versionOf()}'`), `Files changed: set VERSION in sw.js to '${versionOf()}'`);
 });
