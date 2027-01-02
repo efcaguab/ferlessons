@@ -105,6 +105,9 @@ export class Session {
 
   // ---- The end
 
+  // Whether anything comes after the results of a test: more questions, or a last screen with something to say.
+  get goesOn() { return this.queue.length + this.scored.size + this.skipped.size + this.later.size > 0; }
+
   // `right` is the number that you had right the first time, and `missed` has the other questions.
   summary() {
     const { scored, missed, skipped, later } = this;

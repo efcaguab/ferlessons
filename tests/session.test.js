@@ -100,6 +100,18 @@ test('a test gives its results at the end, and then asks the misses again', () =
   assert.deepEqual([session.summary().asked, session.summary().later], [2, 1], 'a test has its own score');
 });
 
+test('after the results of a test there is more when questions are left, or the last screen has something to say', () => {
+  const goesOn = (result, ...more) => {
+    const session = new Session(all(section('Test', [speaking('s', 1)], { test: true }), ...more));
+    session.answer(session.take()[0], result);
+    session.endTest();
+    return session.goesOn;
+  };
+  assert.equal(goesOn('right'), false);
+  assert.equal(goesOn('wrong'), true, 'it says that there is something left for another day');
+  assert.equal(goesOn('right', section('S', [single('a', 1)])), true);
+});
+
 test('when you stopped a test half way, the results have the answers from before too', () => {
   const questions = all(section('Test', [speaking('s', 1), many('t', 4)], { test: true })), before = { s1: 'right', t1: 'wrong', t2: 'right' };
   const states = new Map(questions.filter(q => nameOf(q) in before).map(q => [q.key, { last: { q: q.key, t: 1, r: before[nameOf(q)] } }]));

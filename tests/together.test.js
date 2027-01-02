@@ -55,7 +55,7 @@ test('speaking questions on one screen are kept when you stop or leave the app, 
   await it.row(3).press('Show'); await it.page.clock.runFor(16000);
   const third = () => hub.answersTo('c/l1/s/3').map(a => a.r);
   await eventually(third, ['wrong']); await it.leave(); await eventually(third, ['right']); await it.comeBack();
-  await it.press('Stop');
+  await it.row(4).press('Show'); await it.press('Stop');  // this one counts as right too
   await it.press(/^Review.*2 questions/); await it.sees('question', 'Cena'); assert.equal(await it.count('row'), 0);
 });
 

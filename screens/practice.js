@@ -5,7 +5,7 @@ import { answerTo, asRight, choicesFor } from '../rules.js';
 import { Session } from '../session.js';
 import * as store from '../store.js';
 import { soon } from '../sync.js';
-import { el, icon, plural, withFile } from './dom.js';
+import { el, fill, icon, plural, withFile } from './dom.js';
 import { celebrate, countAnswers, goalLine } from './goal.js';
 import { hintFor, kinds, solution, VERDICTS, yours } from './kinds.js';
 import * as recordings from './recordings.js';
@@ -23,15 +23,17 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 export function startPractice(screen, state, go, questions, { review = false } = {}) {
   const session = current = new Session(questions, { review, states: state.states, all: state.courses.flatMap(c => c.lessons).flatMap(l => l.questions) });
   let shown = null;  // the exercise that is on the screen
-  const goal = goalLine(state), context = el('div', { id: 'context' }), body = el('div', { id: 'question' }), foot = el('footer');
+  const goal = goalLine(state), stop = el('button', { class: 'round', 'aria-label': 'Stop', onclick: leave }, icon('close'));
   const notice = el('p', { class: 'soft', role: 'status', hidden: true }, 'Your last answers aren’t saved yet. They are kept aside, and the app tries again with the next one.');
-  screen.replaceChildren(el('header', {}, el('button', { class: 'round', 'aria-label': 'Stop', onclick: async () => { body.inert = true; await settle?.(); if (session === current) go('home'); } }, icon('close')), goal), notice, context, body, foot);
+  // What belongs to the whole exercise, the question itself, and at the bottom the verdict and the button to go on.
+  const context = el('div', { id: 'context' }), body = el('div', { id: 'question' }), foot = el('footer');
+  fill(screen, el('header', {}, stop, goal), notice, context, body, foot);
   next();
 
   function next() {
     settle = null;
     context.classList.remove('set');
-    foot.replaceChildren();
+    fill(foot);
     recordings.hush();
     if (session.testIsOver) return showResults();
     // Not in the middle of a test, and without the tune over a recording that plays on.
@@ -43,32 +45,16 @@ export function startPractice(screen, state, go, questions, { review = false } =
     screen.scrollTop = 0;
   }
 
-  // What belongs to the whole exercise. After the first question it folds (foldContext), but the sound stays and plays on.
-  function showContext(question) {
-    const { exercise: e, lesson } = question;
-    shown = e;
-    recordings.stop();
-    const fold = (title, text) => text && el('details', { class: 'fold' }, el('summary', {}, title), el('p', {}, text));
-    context.replaceChildren(
-      el('small', {}, e.added ? `${e.source} · not an exercise in the book` : e.source),
-      el('h2', { lang: lesson.language }, e.task),
-      ...(session.inTest(question) ? [el('p', { class: 'hint' }, 'This is a test. You see the results at the end.')] : []),
-      ...[e.example && el('p', { class: 'example' }, e.example), fold('Grammar from the book', e.note), fold('From the teacher’s guide', e.tip), e.text && el('details', { class: 'fold text' }, el('summary', e.textTitle ? { lang: lesson.language } : {}, e.textTitle ?? 'Read the text'), el('p', {}, e.text))].filter(Boolean));
-    if (e.audio) context.append(el('div', { class: 'player' }, recordings.playerFor(question)));
+  // Goes on when an answer is saved, unless you have stopped in the meantime.
+  async function nextAfter(saving) {
+    await saving;
+    if (session === current) next();
   }
 
-  // After the first question, the instructions are one line that opens with a tap. A text to read and the sound stay.
-  function foldContext({ lesson }) {
-    if (context.querySelector('.brief')) return;
-    const parts = [...context.children].filter(e => !e.matches('h2, .text, .player'));
-    context.querySelector('h2').remove();
-    context.prepend(el('details', { class: 'fold brief' }, el('summary', {}, el('span', { lang: lesson.language }, shown.task)), el('div', { class: 'inside' }, parts, el('p', { class: 'hint what' }))));
-  }
-
-  // What to do: with the question, or in the folded instructions.
-  function hint(question) {
-    const text = hintFor(question), folded = context.querySelector('.what');
-    if (folded) folded.textContent = text; else return el('p', { class: 'hint' }, text);
+  async function leave() {
+    body.inert = true;
+    await settle?.();
+    if (session === current) go('home');
   }
 
   // Never stands in the way of the next question. An answer that can't be saved now is kept, and goes with the next one.
@@ -80,50 +66,58 @@ export function startPractice(screen, state, go, questions, { review = false } =
     try { await saving; notice.hidden = true; } catch { notice.hidden = false; }
   }
 
+  // ---- The exercise
+
+  // After the first question this folds (foldContext), but the sound stays and plays on.
+  function showContext(question) {
+    const { exercise, lesson } = question, { source, added, task, example, note, tip, text, textTitle, audio } = exercise, { language: lang } = lesson;
+    const box = (title, inside) => inside && el('details', { class: 'fold' }, el('summary', {}, title), el('p', {}, inside));
+    shown = exercise;
+    recordings.stop();
+    fill(context,
+      el('small', {}, added ? `${source} · not an exercise in the book` : source),
+      el('h2', { lang }, task),
+      session.inTest(question) && el('p', { class: 'hint' }, 'This is a test. You see the results at the end.'),
+      example && el('p', { class: 'example' }, example),
+      box('Grammar from the book', note),
+      box('From the teacher’s guide', tip),
+      text && el('details', { class: 'fold text' }, el('summary', textTitle ? { lang } : {}, textTitle ?? 'Read the text'), el('p', {}, text)),
+      audio && el('div', { class: 'player' }, recordings.playerFor(question)));
+  }
+
+  // After the first question, the instructions are one line that opens with a tap. A text to read and the sound stay.
+  function foldContext({ lesson }) {
+    if (context.querySelector('.brief')) return;
+    const parts = [...context.children].filter(e => !e.matches('h2, .text, .player'));
+    context.querySelector('h2').remove();
+    context.prepend(el('details', { class: 'fold brief' },
+      el('summary', {}, el('span', { lang: lesson.language }, shown.task)),
+      el('div', { class: 'inside' }, parts, el('p', { class: 'hint what' }))));
+  }
+
+  // What to do: with the question, or in the folded instructions.
+  function hint(question) {
+    const text = hintFor(question), folded = context.querySelector('.what');
+    if (folded) folded.textContent = text; else return el('p', { class: 'hint' }, text);
+  }
+
+  // ---- One question
+
   // `before` is an answer in a test that you want to change: what was given, and the choices that were shown.
   function showQuestion(question, before) {
-    const { exercise: { kind }, lesson } = question;
-    const picture = question.image && el('div', { class: 'picture' }, withFile(el('img', { alt: 'The picture for this question' }), lesson.folder + question.image, 'picture'));
+    const { image, exercise: { kind }, lesson } = question, options = before?.options ?? choicesFor(question);
+    const picture = image && el('div', { class: 'picture' }, withFile(el('img', { alt: 'The picture for this question' }), lesson.folder + image, 'picture'));
     const voice = session.inTest(question) ? {} : recordings.voiceOf(question);  // silent in a test
-    let answeredNow = false;
-    const options = before?.options ?? choicesFor(question);
-    const { parts, check } = kinds[kind](question, answer, { options, before: before?.given, hear: () => hear(voice) });
-    body.replaceChildren(...[hint(question), picture, ...parts, check].filter(Boolean));
+    const { parts, check } = kinds[kind](question, answered, { options, before: before?.given, hear: () => hear(voice) });
+    fill(body, hint(question), picture, parts, check);
 
     // `given` is what was typed or chosen, one text for each gap.
-    async function answer(result, given) {
-      if (answeredNow) return;  // a double tap
-      answeredNow = true;
-      const saved = answerTo(question, result, given);
-      if (session.inTest(question) && kind !== 'self') return hold(question, saved, given, options);
+    function answered(result, given) {
+      const answer = answerTo(question, result, given);
+      if (session.inTest(question) && kind !== 'self') return showNoted(question, answer, { given, options });
       session.answer(question, result);
-      const write = save(saved);
-      if (kind === 'self') { await write; if (session === current) next(); return; }
-
-      const on = el('button', { class: 'main', 'aria-describedby': 'said', onclick: async () => { on.disabled = true; await write; if (session === current) next(); } }, 'Next');
-      // A long text in the verdict scrolls on its own, and fades out at the bottom while there is more.
-      const long = [], fade = p => p.classList.toggle('more', p.scrollHeight - p.scrollTop - p.clientHeight > 4);
-      const scrolling = (props, ...text) => { const p = el('p', { ...props, onscroll: () => fade(p) }, ...text); long.push(p); return p; };
-      const said = el('div', { id: 'said', role: 'status' }, el('p', {}, icon(result), el('b', {}, VERDICTS[result]))), verdict = el('div', { id: 'verdict', class: result, lang: 'en' }, said);
-      if (result !== 'right') {
-        said.append(scrolling({ class: 'solution', lang: lesson.language }, ...solution(question)));
-        if (kind !== 'order') said.append(yours(question, saved));
-      }
-      if (result !== 'right') said.append(el('button', { class: 'link', onclick: async () => {
-        for (const b of [on, ...verdict.querySelectorAll('button')]) b.disabled = true;
-        await write;
-        await save(asRight(saved));
-        session.forgive(question);
-        if (session === current) next();
-      } }, 'Count as right'));
-      const again = hear(voice, result);
-      if (again) verdict.append(again);
-      // After a miss, the rule is there without a tap.
-      if (result === 'wrong' && question.exercise.note) verdict.append(el('div', { class: 'rule' }, el('small', {}, 'Grammar from the book'), scrolling({}, question.exercise.note)));
-      foot.replaceChildren(verdict, on);  // together at the bottom, so that it shows however long the page is
-      long.forEach(fade);
-      on.focus({ preventScroll: true });
-      // The page itself stays where it is: after a miss, the verdict has the whole sentence too.
+      const saving = save(answer);
+      if (kind === 'self') nextAfter(saving); else showVerdict(question, answer, saving, voice);
     }
   }
 
@@ -133,7 +127,43 @@ export function startPractice(screen, state, go, questions, { review = false } =
     return voice.address && recordings.hearButton(voice, { class: 'link hear' }, 'Hear it');
   }
 
-  // Several questions on one screen. The misses come back together, right after it.
+  // Right or not, and what it should have been. This is at the bottom, so that it shows however long the page is. The page
+  // itself stays where it is, because after a miss the whole sentence is here too.
+  function showVerdict(question, answer, saving, voice) {
+    const { exercise: { kind, note }, lesson } = question, { r: result } = answer;
+    const on = el('button', { class: 'main', 'aria-describedby': 'said', onclick: () => { on.disabled = true; nextAfter(saving); } }, 'Next');
+    const fine = el('button', { class: 'link', onclick: () => {
+      for (const b of foot.querySelectorAll('button')) b.disabled = true;
+      session.forgive(question);
+      nextAfter(saving.then(() => save(asRight(answer))));
+    } }, 'Count as right');
+    const said = el('div', { id: 'said', role: 'status' }, el('p', {}, icon(result), el('b', {}, VERDICTS[result])), result !== 'right' && [
+      el('p', { class: 'solution', lang: lesson.language }, ...solution(question)),
+      kind !== 'order' && yours(question, answer),
+      fine,
+    ]);
+    // After a miss, the rule is there without a tap.
+    const rule = result === 'wrong' && note && el('div', { class: 'rule' }, el('small', {}, 'Grammar from the book'), el('p', {}, note));
+    fill(foot, el('div', { id: 'verdict', class: result, lang: 'en' }, said, hear(voice, result), rule), on);
+    for (const text of foot.querySelectorAll('.solution, .rule p')) fadeOut(text);
+    on.focus({ preventScroll: true });
+  }
+
+  // An answer in a test: nothing about right or wrong, and you can still change it. It is saved when you go on.
+  function showNoted(question, answer, before) {
+    const on = el('button', { class: 'main', onclick: () => {
+      for (const b of foot.querySelectorAll('button')) b.disabled = true;
+      nextAfter(session.note(question, answer) && save(answer));
+    } }, 'Next');
+    const change = el('button', { class: 'link', onclick: () => { fill(foot); showQuestion(question, before); } }, 'Change my answer');
+    const noted = question.exercise.kind === 'order' ? el('p', {}, 'Your order is noted.') : yours(question, { a: before.given.join(' / ') });
+    fill(foot, el('div', { id: 'verdict', role: 'status', lang: 'en' }, noted, change), on);
+    on.focus({ preventScroll: true });
+  }
+
+  // ---- Several questions on one screen
+
+  // The misses come back together, right after it.
   function showSet(questions) {
     const set = askTogether(questions, {
       session, save,
@@ -146,25 +176,15 @@ export function startPractice(screen, state, go, questions, { review = false } =
     });
     settle = set.settle;
     context.classList.add('set');
-    body.replaceChildren(...[hint(questions[0]), set.page].filter(Boolean));
-    foot.replaceChildren(...set.footer);
+    fill(body, hint(questions[0]), set.page);
+    fill(foot, set.footer);
   }
 
-  // An answer in a test: nothing about right or wrong, and you can still change it. It is saved when you go on.
-  function hold(question, answer, given, options) {
-    const on = el('button', { class: 'main', onclick: async () => {
-      for (const b of foot.querySelectorAll('button')) b.disabled = true;
-      if (session.note(question, answer)) await save(answer);
-      if (session === current) next();
-    } }, 'Next');
-    const change = el('button', { class: 'link', onclick: () => { foot.replaceChildren(); showQuestion(question, { given, options }); } }, 'Change my answer');
-    foot.replaceChildren(el('div', { id: 'verdict', role: 'status', lang: 'en' }, question.exercise.kind === 'order' ? el('p', {}, 'Your order is noted.') : yours(question, { a: given.join(' / ') }), change), on);
-    on.focus({ preventScroll: true });
-  }
+  // ---- The end
 
   // The end of a test: the score, and every miss with the right answer. Then the misses are asked again, now like other questions.
   function showResults() {
-    const { section, results, unsaved } = session.endTest(), write = unsaved.length && save(...unsaved);
+    const { section, results, unsaved } = session.endTest(), saving = unsaved.length && save(...unsaved);
     if (!results.size) return next();
     shown = null;
     recordings.stop();
@@ -173,41 +193,46 @@ export function startPractice(screen, state, go, questions, { review = false } =
     screen.scrollTop = 0;
 
     function draw() {
-      const { asked, skipped, later } = session.summary(), more = asked || skipped || later;  // something to say on the last screen
       const misses = [...results].filter(([, { r }]) => r !== 'right'), wrong = misses.filter(([, { r }]) => r === 'wrong').map(([q]) => q);
-      context.replaceChildren(el('small', {}, section.title), el('h1', {}, `${results.size - misses.length} of ${results.size}`), el('p', {}, 'right in this test'));
-      body.replaceChildren(...misses.map(([q, answer]) => el('div', { class: 'missed' },
-        el('p', { class: 'solution', lang: q.lesson.language }, ...solution(q)),
+      fill(context, el('small', {}, section.title), el('h1', {}, `${results.size - misses.length} of ${results.size}`), el('p', {}, 'right in this test'));
+      fill(body, misses.map(([question, answer]) => el('div', { class: 'missed' },
+        el('p', { class: 'solution', lang: question.lesson.language }, ...solution(question)),
         answer.r === 'accents' && el('p', { class: 'soft' }, VERDICTS.accents),
-        q.exercise.kind !== 'order' && yours(q, answer),
+        question.exercise.kind !== 'order' && yours(question, answer),
         el('button', { class: 'link', onclick: async e => {
           e.target.disabled = true;
-          const right = asRight(answer);
-          results.set(q, right);
-          await write;
-          await save(right);
+          results.set(question, asRight(answer));
+          await saving;
+          await save(asRight(answer));
           if (session === current && !left) draw();
         } }, 'Count as right'))));
-      foot.replaceChildren(el('button', { class: 'main', onclick: () => {
+      fill(foot, el('button', { class: 'main', onclick: () => {
         if (left) return;
         left = true;
         session.askAgain(wrong.filter(q => results.get(q).r === 'wrong'));
-        if (session.queue.length || more) next(); else go('home');
-      } }, wrong.length ? 'Practise the misses' : session.queue.length || more ? 'Next' : 'Done'));
+        if (session.goesOn) next(); else go('home');
+      } }, wrong.length ? 'Practise the misses' : session.goesOn ? 'Next' : 'Done'));
     }
   }
 
+  // The last screen: the score, and what you missed.
   function finish() {
+    const { asked, right, missed, skipped, later } = session.summary();
     shown = null;
     recordings.stop();
-    const { asked, right, missed, skipped, later } = session.summary();
-    context.replaceChildren(...[
+    fill(context,
       el('h1', {}, asked ? `${right} of ${asked}` : skipped ? 'Done for now' : 'All done'),
       asked > 0 && el('p', {}, 'right the first time'),
       skipped > 0 && el('p', { class: 'hint' }, `You skipped ${plural(skipped, 'question')}.`),
-      later > 0 && el('p', { class: 'hint' }, 'What you still want to practise is under Review on the first screen.'),
-    ].filter(Boolean));
-    body.replaceChildren(...missed.map(q => el('p', { class: 'missed', lang: q.lesson.language }, ...solution(q))));
-    foot.replaceChildren(el('button', { class: 'main', onclick: () => go('home') }, 'Done'));
+      later > 0 && el('p', { class: 'hint' }, 'What you still want to practise is under Review on the first screen.'));
+    fill(body, missed.map(q => el('p', { class: 'missed', lang: q.lesson.language }, ...solution(q))));
+    fill(foot, el('button', { class: 'main', onclick: () => go('home') }, 'Done'));
   }
+}
+
+// A long text scrolls on its own, and fades out at the bottom while there is more.
+function fadeOut(text) {
+  const fade = () => text.classList.toggle('more', text.scrollHeight - text.scrollTop - text.clientHeight > 4);
+  text.onscroll = fade;
+  fade();
 }

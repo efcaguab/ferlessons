@@ -44,6 +44,15 @@ test('stopping right after the answer that meets the goal, and stopping from the
   await second.sees('start', 'Continue'); assert.equal(await second.count('celebration'), 0);
 });
 
+test('stopping while the answer that meets the goal is still being saved', async t => {
+  const it = await device(t, { github: withAnswers(single(8), 39) });
+  await it.connect(); await it.press(/^Start/); await it.sees('question', 'Question 1');
+  const saved = await it.busy();
+  await it.press('ano'); await it.press('Next'); await it.press('Stop'); await saved();
+  await it.sees('celebration', 'Done for today'); assert.equal(await it.button('Keep going').count(), 0, 'you have stopped already');
+  await it.press('Done'); await it.sees('start', 'Continue'); assert.equal(await it.count('celebration'), 0);
+});
+
 test('a test isn’t interrupted by the goal', async t => {
   const it = await device(t, { github: withAnswers([{ ...single(4)[0], test: true }], 38) });
   await it.connect(); await it.press(/^Start/);

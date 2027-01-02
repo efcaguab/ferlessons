@@ -8,9 +8,11 @@ export function el(tag, props = {}, ...children) {
     if (value === undefined || value === false) continue;
     if (name.startsWith('on')) element[name] = value; else element.setAttribute(name, value === true ? '' : value);
   }
-  element.append(...children.flat().filter(c => c !== undefined && c !== null && c !== false));
+  fill(element, ...children);
   return element;
 }
+// Puts these in an element, in place of what was there. A child that is false, null or undefined is left out.
+export function fill(element, ...children) { element.replaceChildren(...children.flat().filter(c => c !== undefined && c !== null && c !== false)); }
 
 // For a field whose text has to stay as you type it: the phone doesn't correct it or finish it for you.
 export const AS_TYPED = { autocomplete: 'off', autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false' };
