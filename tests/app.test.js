@@ -103,7 +103,7 @@ test('an answer that is fine but not in the key can count as right', async t => 
   const { page, press, verdict } = await phone(t);
   await press(/Write the verb/);
   await page.getByLabel('Gap 1').fill('my jsme'); await press('Check'); assert.equal(await verdict(), 'Not yet');
-  await page.getByRole('button', { name: 'Count as right' }).dblclick();
+  await twice(page, page.getByRole('button', { name: 'Count as right' }));
   await sees(page, '.sentence', /Vlak/);
   await page.getByLabel('Gap 1').fill('je'); await page.getByLabel('Gap 2').fill('jsou'); await press('Check'); await press('Next');
   await page.getByLabel('Gap 1').fill('dobrý den'); await press('Check'); await press('Next');
@@ -407,27 +407,32 @@ test('short questions share a screen: nothing moves, the misses come back togeth
   assert.deepEqual(['c/2', 'c/3', 'c/4', 's/1', 's/2', 's/3'].map(last), ['wrong,right', 'right', '', 'right', 'wrong,right', 'right']); assert.equal(answersIn(hub).find(a => a.q === 'c/l1/s/1').a, 'sto');
 });
 
+// Touches the same place twice, as in a double tap: 60 points from the left of something, or with -60 from the right.
+// Returns what is there by then. The app sees the times that are given here, so a busy computer makes no difference.
+async function twice(page, what, from = 60) {
+  const finger = await page.context().newCDPSession(page), { x, y, width, height } = await what.boundingBox();
+  const place = { x: from < 0 ? x + width + from : x + from, y: y + height / 2 }, now = Date.now() / 1000;
+  const touch = async timestamp => {
+    await finger.send('Input.dispatchTouchEvent', { type: 'touchStart', timestamp, touchPoints: [place] });
+    await finger.send('Input.dispatchTouchEvent', { type: 'touchEnd', timestamp: timestamp + 0.02, touchPoints: [] });
+  };
+  await touch(now); await page.waitForTimeout(100);
+  const there = await page.evaluate(({ x, y }) => document.elementFromPoint(x, y).closest('button')?.textContent, place);
+  await touch(now + 0.12);
+  return there;
+}
+
 test('a double tap or a double Enter on a shared screen answers and skips nothing by accident', async t => {
   const it = await phone(t, withSets()), { page, press } = it, row = n => page.locator('.rows li').nth(n - 1);
   await connect(it); await press(/Choose/);
   for (const n of [1, 2, 3, 4]) { await row(n).getByRole('button', { name: 'ano', exact: true }).click(); await row(n).locator('.result.right').waitFor(); }
-  await page.locator('#practice footer button').dblclick();
+  assert.equal(await twice(page, page.locator('#practice footer button')), 'Skip these');
   await sees(page, '#context h2', 'Write');
   await row(1).locator('input').fill('káva');
-  const check = row(1).getByText('Check', { exact: true }), { width } = await check.boundingBox();
-  await check.click({ clickCount: 2, position: { x: width - 60, y: 20 } }); await row(1).locator('.result.wrong').waitFor();
+  assert.equal(await twice(page, row(1).getByText('Check', { exact: true }), -60), 'Count as right'); await row(1).locator('.result.wrong').waitFor();
   await row(2).locator('input').fill('čaj'); await page.keyboard.press('Enter'); await page.keyboard.press('Enter');
   await row(2).locator('.result.right').waitFor(); assert.equal(await page.locator('.result.shown').count(), 2);
 });
-
-// Touches the same place twice, as in a double tap: near the left, where the links of a verdict are. Returns what is there by then.
-async function twice(page, what) {
-  const { x, y, height } = await what.boundingBox(), place = [x + 60, y + height / 2];
-  await page.touchscreen.tap(...place); await page.waitForTimeout(120);
-  const there = await page.evaluate(place => document.elementFromPoint(...place).closest('button')?.textContent, place);
-  await page.touchscreen.tap(...place);
-  return there;
-}
 
 test('a double tap never counts a miss as right, and never answers the next question', async t => {
   // Long choices that go down to the end of the screen, where the verdict and “Next” come.
