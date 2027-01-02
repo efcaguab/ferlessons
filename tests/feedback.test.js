@@ -44,7 +44,7 @@ test('on a screen with several questions a miss comes over the page, until “OK
   const it = await device(t, { github: githubWith([section('S', [exercise('e', more({ options: ['škola', 'školu'], items }))])]) });
   await it.connect(); await it.press(/^Start/);
   await it.row(1).press('škola'); await it.sees('verdict', /Not yet.*Vidím 1 školu.*You chose: škola/); await it.sees('marked', 'F: malou');
-  await it.press('OK'); await it.gone('verdict'); await it.sees('footer', /1 of 4 answered.*Skip the other 3/);
+  await it.press('OK'); await it.gone('verdict'); await it.sees('footer', /1 of 4 answered.*Skip the rest/);
   await it.row(2).press('škola'); await it.sees('verdict', /Vidím 2/); await it.row(3).press('školu'); await it.gone('verdict');
   await it.row(3).sees('right', 'školu'); await it.sees('heard', 'Right'); assert.equal(await it.row(3).count('wrong'), 0);
   // Nothing is left behind it, so one tap is enough.

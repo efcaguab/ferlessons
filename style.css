@@ -105,8 +105,16 @@ details details:not(.fold) > summary { border-top: 1.5px solid var(--line); font
 @keyframes draw { from { stroke-dashoffset: 24 } }
 @media (prefers-reduced-motion: reduce) { .goal-met, .goal-met * { animation: none !important } }
 
-/* Practice */
-#practice header { gap: 16px }
+/* Practice. Its first line and its footer stay in sight. They are as wide as the page, and have the space at its edges, so that
+   nothing shows beside them */
+#practice { --over: max(12px, env(safe-area-inset-top)); --under: max(16px, env(safe-area-inset-bottom)); --head: calc(var(--over) + 44px); padding-block: 0; scroll-padding-block: calc(8px + var(--head)) calc(16px + var(--under)) }
+#practice > header { position: sticky; top: 0; z-index: 2; gap: 16px; min-height: var(--head); margin-inline: -16px; padding: var(--over) 16px 0; background: var(--bg) }
+#practice > footer { position: sticky; bottom: 0; z-index: 2; display: grid; gap: 10px; margin: auto -16px 0; padding: 8px 16px var(--under); background: var(--bg) }
+#practice > footer:empty { padding-top: 0 }
+/* While there is more below, the page fades out, with an arrow when you still have to answer */
+#practice > footer::before { content: ""; position: absolute; inset: auto 0 100%; height: 36px; background: linear-gradient(transparent, var(--bg)); opacity: 0; pointer-events: none }
+#practice > footer.more::before { opacity: 1 }
+#practice > footer:empty.more::after { content: ""; position: absolute; top: -4px; left: 50%; width: 11px; height: 11px; border: solid var(--soft); border-width: 0 2.5px 2.5px 0; transform: translateX(-50%) rotate(45deg) }
 #context, #question { display: grid; gap: 12px }
 .place { margin-bottom: -4px }
 .place:empty { display: none }
@@ -199,25 +207,19 @@ textarea:read-only { border-color: var(--line) }
 .sheet .text p { white-space: pre-line }
 .sheet .text > .link { justify-self: start; margin-left: -4px }
 .sheet .solution, .sheet .rule p { max-height: none }
-/* The footer has the space at the bottom too, so that nothing shows below it */
-#practice { padding-bottom: 0; scroll-padding-bottom: calc(16px + max(16px, env(safe-area-inset-bottom))) }
-#practice footer { position: sticky; bottom: 0; display: grid; gap: 10px; margin: auto -16px 0; padding: 8px 16px max(16px, env(safe-area-inset-bottom)); background: var(--bg) }
-#practice footer:empty { padding-top: 0 }
-/* While there is more below, the page fades out, with an arrow when you still have to answer */
-#practice footer::before { content: ""; position: absolute; inset: auto 0 100%; height: 36px; background: linear-gradient(transparent, var(--bg)); opacity: 0; pointer-events: none }
-#practice footer.more::before { opacity: 1 }
-#practice footer:empty.more::after { content: ""; position: absolute; top: -4px; left: 50%; width: 11px; height: 11px; border: solid var(--soft); border-width: 0 2.5px 2.5px 0; transform: translateX(-50%) rotate(45deg) }
 
 /* Several questions on one screen. The sound stays in sight, so the context is no box of its own here */
 #context.set { display: contents }
 #context.set > * { flex: none }
-#context.set .player { position: sticky; top: 0; z-index: 1; margin: -8px 0; padding: 8px 0; background: var(--bg) }
+#context.set .player { position: sticky; top: var(--head); z-index: 1; margin: -8px 0; padding: 8px 0; background: var(--bg) }
 .rows { list-style: none }
-.rows li { padding: 14px 0 6px; border-top: 1.5px solid var(--line) }
-.parts { display: grid; gap: 6px }
+.rows li { padding: 10px 0; border-top: 1.5px solid var(--line) }
+.parts { display: grid; gap: 8px }
 .rows .sentence { font-size: 20px }
-.rows .choices { display: flex; flex-wrap: wrap }
-.rows .choices button { min-width: 64px; text-align: center }
+.rows .choices { display: flex; flex-wrap: wrap; gap: 8px 6px }
+.rows .choices button { min-width: 52px; min-height: 44px; padding: 6px 12px; text-align: center; font-size: 16px }
+/* Only when more of them fit on one line that way (room.js) */
+.tight .rows .choices button { min-width: 44px; padding-inline: 8px }
 /* “Hear it” is beside the question, once it is answered */
 .tapped { grid-template-columns: minmax(0, 1fr) auto }
 .tapped > * { grid-column: 1 / -1 }
@@ -229,9 +231,11 @@ textarea:read-only { border-color: var(--line) }
 .line textarea { padding-block: 11px }
 .line button[aria-pressed=true] { background: var(--ink); color: var(--bg) }
 .line textarea::placeholder { color: var(--soft); opacity: 1 }
-/* The result and “Check” are in the same place, one after the other */
-.swap { display: grid; min-height: 48px }
+/* The result of a typed answer comes in the place of “Check”: beside a short question, and below a long one */
+.typed { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px }
+.typed > .swap { flex: 1 1 140px; display: grid; min-height: 44px }
 .swap > * { grid-area: 1 / 1 }
+.swap > button { justify-self: start; min-width: 96px; min-height: 44px }
 .result { display: flex; align-items: center; gap: 8px; min-height: 44px; visibility: hidden }
 .result.shown { visibility: visible }
 .none { visibility: hidden }
@@ -240,7 +244,10 @@ textarea:read-only { border-color: var(--line) }
 .result .link { flex: none }
 .result .round { margin: 0 -8px }
 .result :is(.mark, .mark + p b) { color: var(--mark) }
-#practice footer small { text-align: center }
+/* How far you are, and the one button. It has all the room when everything is answered */
+.foot { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 16px; min-height: 48px }
+.foot:has([hidden]) { grid-template-columns: 1fr }
+.foot .link { justify-self: end }
 
 /* Settings */
 form { display: grid; gap: 12px }

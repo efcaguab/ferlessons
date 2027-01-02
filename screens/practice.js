@@ -15,12 +15,12 @@ import { bookText, solution } from './text.js';
 import { askTogether } from './together.js';
 
 let current = null;  // the session on the screen. What was still going on in an earlier one sees here that it is over
-let settle = null;  // what to do before you leave a screen with several questions
+let set = null;  // the questions that share the screen now, if there are several (together.js)
 
-export function leavePractice() { current = null; settle = null; recordings.stop(); }
+export function leavePractice() { current = null; set = null; recordings.stop(); }
 
 // The app may not come back from the background, so what is on the screen is settled now.
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') settle?.(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') set?.settle(); });
 
 // `questions` is what to practise, in this order. `back` are the first of them that came back from earlier, and `rest` the
 // others that did.
@@ -38,7 +38,7 @@ export function startPractice(screen, state, go, questions, { back = [], rest = 
   next();
 
   function next() {
-    settle = null;
+    set = null;
     context.classList.remove('set');
     fill(foot);
     recordings.hush();
@@ -62,7 +62,7 @@ export function startPractice(screen, state, go, questions, { back = [], rest = 
 
   async function leave() {
     body.inert = true;
-    await settle?.();
+    await set?.leave();
     if (session === current) go('home');
   }
 
@@ -164,7 +164,7 @@ export function startPractice(screen, state, go, questions, { back = [], rest = 
 
   // The misses come back together, right after it.
   function showSet(questions) {
-    const set = askTogether(questions, {
+    set = askTogether(questions, {
       session, save,
       next: (again, left) => {
         if (session !== current) return;
@@ -173,11 +173,10 @@ export function startPractice(screen, state, go, questions, { back = [], rest = 
         next();
       },
     });
-    settle = set.settle;
     context.classList.add('set');
-    body.className = '';
     fill(body, set.page);
     fill(foot, set.footer);
+    fit(screen, body);
   }
 
   // ---- The end
