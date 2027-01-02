@@ -62,18 +62,20 @@ let looked = null;
 // Tap an earlier day to see its date and its number of questions in place of today’s, and tap it again, or today, to go back.
 export function goalToday(state, more) {
   const now = today(), done = doneOn(state.days, now), withGoal = done >= GOAL || more;
-  const line = (title, n) => el('p', {}, el('b', {}, title), n !== undefined && el('small', {}, questions(n)));
+  const row = (title, n) => el('p', {}, el('b', {}, title), n !== undefined && el('small', {}, questions(n)));
   // All lines are there from the start, unseen, so that the longest one has its room and nothing moves.
-  const lines = new Map(weekOf(now).filter(day => day < now).map(day => [day, line(date(day, { weekday: 'short', day: 'numeric', month: 'short' }), doneOn(state.days, day))]));
-  lines.set(now, withGoal ? line(done < GOAL ? `${done} of ${GOAL} today` : 'Done for today', done > GOAL ? done : undefined) : line('Today', done));
+  const lines = new Map(weekOf(now).filter(day => day < now).map(day => [day, row(date(day, { weekday: 'short', day: 'numeric', month: 'short' }), doneOn(state.days, day))]));
+  lines.set(now, withGoal ? row(done < GOAL ? `${done} of ${GOAL} today` : 'Done for today', done > GOAL ? done : undefined) : row('Today', done || undefined));
   const bar = withGoal && el('progress', { max: GOAL, 'aria-hidden': 'true' });
+  let shown;
   const show = day => {
+    shown = day;
     looked = day === now ? null : day;
     for (const [d, p] of lines) p.classList.toggle('shown', d === day);
     if (bar) bar.value = Math.min(doneOn(state.days, day), GOAL);
   };
   show(lines.has(looked) ? looked : now);
-  const look = day => { show(day === looked ? now : day); return looked; };
+  const look = day => { show(day === shown ? now : day); return looked; };
   return el('section', { class: 'goal', 'aria-label': withGoal ? 'Goal for today' : 'This week' }, el('div', { class: 'lines' }, [...lines.values()]), bar, week(state, look));
 }
 

@@ -267,6 +267,10 @@ class Device {
     const tick = day.querySelector('svg') ? '✓ ' : '', bold = getComputedStyle(day.querySelector('small')).fontWeight > 500;
     return `${tick}${day.querySelector('[aria-label]').ariaLabel}${bold ? ' (today)' : ''}`;
   })));
+  // The day of the week that is marked because you look at it, if any.
+  dayLookedAt = () => this.page.locator('.week [aria-pressed=true]').evaluateAll(all => all.map(e => e.ariaLabel).join());
+  // What a key press goes to, such as “Monday: goal met, 41 questions”.
+  inFocus = () => this.page.evaluate(() => document.activeElement.ariaLabel);
   // Whether the phone shows its keyboard, because you are in something to write in. The browser needs a moment to leave a
   // field that was switched off.
   keyboardIsUp = () => this.page.evaluate(() => new Promise(done => {
