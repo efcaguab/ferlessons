@@ -1,7 +1,7 @@
 // All questions of an exercise on one screen, for exercises with short questions. rules.js says which ones (fitsOneScreen).
 // Nothing moves when a result shows: it has its room from the start, unseen, or it comes over the page.
 import { answerTo, asRight, choicesFor } from '../rules.js';
-import { AS_TYPED, el, fill, icon } from './dom.js';
+import { AS_TYPED, el, fill, icon, say } from './dom.js';
 import { explain, showPanel, VERDICTS } from './feedback.js';
 import { kinds } from './kinds.js';
 import { hearButton, playAnswer, voiceOf } from './recordings.js';
@@ -15,50 +15,66 @@ const longest = accepted => [accepted].flat().reduce((long, text) => text.length
 // next(again, left)  go on: the questions to ask again, and those without an answer
 // Returns the elements for the page and the footer, and what to call when you go:
 //   settle()  what you don't want to be asked again counts as done. Also for when the app goes to the background
-//   leave()   the same, but first checks what you filled in, so that none of it gets lost
+//   leave()   the same, but first checks or shows what you filled in, so that none of it gets lost
 export function askTogether(questions, { session, save, next }) {
   const { exercise, lesson } = questions[0], cs = { lang: lesson.language };
   const done = new Set(), again = new Set(), open = new Map();  // open: question → its answer that isn't settled yet
-  const forms = new Map();  // question → its isFull() and finish(), see kinds.js, when its answer has to be checked
-  let misses = [], atOnce = false;  // what shows each miss that you haven't seen yet, and whether you check several questions at once
+  const forms = new Map();  // question → its isFull() and finish(), see kinds.js, when its answer has to be checked or shown
+  const isSpoken = exercise.kind === 'self';
+  let misses = [];  // what shows each miss that you haven't seen yet
+  let results = null;  // while you check several questions at once, how each of them went
+  let writing = null;  // the question that you wrote in last
   const panel = el('div'), heard = el('p', { class: 'only-heard', role: 'status' });
   const count = el('small', { role: 'status' }), on = el('button');
   const rows = questions.map(q => el('li', {}, { pick: tapped, type: typed, self: spoken }[exercise.kind](q)));
-  const list = el('ol', { class: 'rows', oninput: draw, onclick: draw }, rows);
+  const list = el('ol', { class: 'rows', onclick: draw, oninput: e => { writing = questions[rows.findIndex(row => row.contains(e.target))]; draw(); } }, rows);
   draw();
   return { page: list, footer: [heard, panel, el('div', { class: 'foot' }, count, on)], settle, leave };
 
   // One button at the bottom, for what makes sense now.
   function draw() {
-    const left = questions.length - done.size, full = filled();
+    const left = questions.length - done.size, full = filled(), name = isSpoken ? 'Show' : 'Check';
     const [text, act, isQuiet] = isCovered() ? ['OK', showMiss]
-      : full.length ? [full.length > 1 ? `Check ${full.length}` : 'Check', () => check(full)]
+      : full.length ? [full.length > 1 ? `${name} ${full.length}` : name, () => check(full)]
       : left ? [done.size ? 'Skip the rest' : 'Skip this exercise', goOn, true]
       : [again.size ? `Ask me ${again.size} again` : 'Next', goOn];
     Object.assign(on, { textContent: text, onclick: act, className: isQuiet ? 'link' : 'main' });
-    count.textContent = `${done.size} of ${questions.length} answered`;
+    say(count, `${done.size} of ${questions.length} answered`);
     count.hidden = !left;
   }
 
   // Whether the panel about a miss is over questions that you still have to answer, or there is another miss to show. The
   // next answer takes the panel away too.
   function isCovered() { return misses.length > 0 || Boolean(panel.firstChild) && done.size < questions.length; }
-  function showMiss() { fill(panel); misses.shift()?.(); draw(); }
+  // At the end of the page the panel gives it room to scroll further. That room stays when the panel goes, so nothing moves.
+  function showMiss() {
+    const page = list.closest('main'), at = page.scrollTop;
+    list.style.paddingBottom = '';
+    fill(panel);
+    misses.shift()?.();
+    draw();
+    const missing = at - (page.scrollHeight - page.clientHeight);
+    if (missing > 0) { list.style.paddingBottom = `${missing}px`; page.scrollTop = at; }
+  }
 
-  // What you filled in but didn't check yet.
-  function filled() { return [...forms].filter(([q, { isFull }]) => !done.has(q) && isFull()).map(([, form]) => form); }
+  // The questions that you filled in but didn't check yet.
+  function filled() { return [...forms.keys()].filter(q => !done.has(q) && forms.get(q).isFull()); }
 
   // Several at once make only one sound, when all of them are right, and their misses show one after the other.
   function check(full) {
-    if (full.length === 1) return full[0].finish();
-    const before = again.size;
-    finishAll(full);
-    const wrong = again.size - before;
-    heard.textContent = `${full.length - wrong} of ${full.length} right`;
-    if (!wrong) playAnswer({}, 'right');
+    if (full.length === 1) return forms.get(full[0]).finish();
+    const right = finishAll(full).filter(r => r === 'right').length;
+    if (!isSpoken) heard.textContent = `${right} of ${full.length} right`;
+    if (right === full.length) playAnswer({}, 'right');
     showMiss();
   }
-  function finishAll(full) { misses = []; atOnce = true; for (const { finish } of full) finish(); atOnce = false; }
+  function finishAll(full) {
+    const all = results = [];
+    misses = [];
+    for (const q of full) forms.get(q).finish();
+    results = null;
+    return all;
+  }
 
   async function goOn() {
     on.disabled = list.inert = true;
@@ -68,15 +84,15 @@ export function askTogether(questions, { session, save, next }) {
 
   // Counts and keeps an answer. `tell(result, answer, forgive)` shows it, and after “Count as right” once more.
   function answered(q, voice, result, given, tell) {
-    const answer = answerTo(q, result, given), show = result => { tell(result, answer, forgive); if (!atOnce) showMiss(); };
+    const answer = answerTo(q, result, given), show = result => { tell(result, answer, forgive); if (!results) showMiss(); };
     function forgive() { again.delete(q); save(asRight(answer)); session.forgive(q); show('right'); }
     session.count(q, result);
     done.add(q);
     if (result === 'wrong') again.add(q);
     save(answer);
-    if (!atOnce) misses = [];
+    if (results) results.push(result); else misses = [];
     show(result);
-    if (!atOnce) playAnswer(voice, result);
+    if (!results) playAnswer(voice, result);
   }
 
   // The button has its room from the start too. It stays unseen when the voice isn't on the device yet.
@@ -116,21 +132,22 @@ export function askTogether(questions, { session, save, next }) {
         why.onclick = () => explain(q, answer, { forgive });
         line.className = `result shown ${result}`;
       });
-      // After Enter, on to the next question, so that the keyboard stays.
-      if (entered) rows.slice(questions.indexOf(q) + 1).map(li => li.querySelector('input:enabled')).find(Boolean)?.focus();
+      if (entered) goToNext(q);
     }, {});
     let entered = false;
     const group = el('div', { class: 'parts typed' }, parts, el('div', { class: 'swap' }, line, check));
     forms.set(q, form);
     check.className = '';  // the one at the bottom is the main button
     for (const input of group.querySelectorAll('input')) input.enterKeyHint = 'next';
-    group.addEventListener('keydown', e => {
-      entered = e.key === 'Enter' && e.target.matches('input');
-      // Enter twice would answer the next question with nothing. “Check” can still do that.
-      if (entered && (e.repeat || [...group.querySelectorAll('input')].every(i => !i.value.trim()))) { e.preventDefault(); e.stopPropagation(); }
-    }, true);
+    group.addEventListener('keydown', e => { entered = e.key === 'Enter' && e.target.matches('input'); }, true);
     group.addEventListener('click', () => { entered = false; }, true);
     return group;
+  }
+  // After Enter, so that the keyboard stays. The button at the bottom may not be in front of it.
+  function goToNext(q) {
+    const input = rows.slice(questions.indexOf(q) + 1).map(row => row.querySelector('input:enabled')).find(Boolean);
+    input?.focus();
+    input?.scrollIntoView({ block: 'nearest' });
   }
 
   // Nothing to get right: say or write it, look at the example, and choose whether to be asked again.
@@ -142,6 +159,7 @@ export function askTogether(questions, { session, save, next }) {
       onkeydown: e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); show(); } } });
     const example = el('b', {}, q.a[0]), model = el('div', { class: 'result', role: 'status' }, hearAgain(q, voice), el('p', cs, example));
     const button = el('button', { onclick: () => done.has(q) ? toggle() : show() }, 'Show');
+    if (name !== undefined) forms.set(q, { isFull: () => box.value.trim() !== '', finish: show });
     const keep = () => { const text = box.value?.trim(), saved = answerTo(q, 'wrong', text && [name ? `${name}: ${text}` : text]); open.set(q, saved); save(saved); };
     function show() {
       if (done.has(q)) return;
@@ -156,7 +174,7 @@ export function askTogether(questions, { session, save, next }) {
       model.classList.add('shown');
       button.textContent = 'Ask again';
       button.setAttribute('aria-pressed', 'false');
-      playAnswer(voice);
+      if (!results) playAnswer(voice);
       draw();
     }
     function toggle() {
@@ -167,7 +185,11 @@ export function askTogether(questions, { session, save, next }) {
     return el('div', { class: 'parts' }, el('p', { class: 'sentence', ...cs }, q.q), el('div', { class: 'line' }, box, button), model);
   }
 
-  async function leave() { finishAll(filled()); await settle(); }
+  // You may stop in the middle of a word. So what you wrote last only counts when it's right, or when there is no right or wrong.
+  async function leave() {
+    finishAll(filled().filter(q => q !== writing || isSpoken || forms.get(q).isRight()));
+    await settle();
+  }
 
   // What you don't want to be asked again counts as done.
   async function settle() {

@@ -41,6 +41,7 @@ export class GitHub {
     this.log.push(`${method} ${path}`);
     if (failure) return reply(failure.status ?? failure, failure.body, failure.headers);
     await this.#held.get(path);
+    if (method === 'POST' && path === 'git/blobs') return this.files.size ? reply(201, { sha: this.shaOf(request.postDataJSON().content) }) : reply(409);
     return method === 'PUT' ? this.write(path.replace('contents/', ''), request.postDataJSON(), reply) : this.read(path, reply);
   }
   read(path, reply) {

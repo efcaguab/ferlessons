@@ -9,7 +9,8 @@ import { compared } from './text.js';
 //   parts    the elements of the question
 //   check    the button to tap when you are done. With one gap to choose for there is none, because the tap is the answer
 //   mark     shows a result where you gave the answer, and after “Count as right” once more. Not for `self`
-//   isFull   whether every gap has something in it, and `finish` does what the button does. Only for `pick` and `type`
+//   isFull   whether every gap has something in it, and `finish` does what the button does. Only for `pick` and `type`, and
+//            for `type` also isRight, whether what is there now is right
 // It gets
 //   options  the choices to show
 //   isTest   whether the result has to wait. Then there is always a button, “Next”, and you can change the answer until you tap it
@@ -79,18 +80,29 @@ function pick(question, answered, { options, isTest }) {
 }
 
 function type(question, answered, { isTest }) {
-  const { a } = question, size = x => Math.max(...[x].flat().map(t => t.length));
-  const inputs = a.map((x, i) => el('input', { ...AS_TYPED, 'aria-label': `Gap ${i + 1}`, size: Math.min(size(x) + 2, 26), enterkeyhint: i < a.length - 1 ? 'next' : 'go',
-    onkeydown: e => { if (e.key !== 'Enter' || e.isComposing) return; e.preventDefault(); if (inputs[i + 1]) inputs[i + 1].focus(); else finish(); } }));
-  const check = doneButton(isTest, finish);
+  const { a } = question, size = x => Math.max(...[x].flat().map(t => t.length)), came = performance.now();
+  const inputs = a.map((x, i) => el('input', { ...AS_TYPED, 'aria-label': `Gap ${i + 1}`, size: Math.min(size(x) + 2, 26), enterkeyhint: i < a.length - 1 ? 'next' : 'go', onkeydown: e => {
+    if (e.key !== 'Enter' || e.isComposing) return;
+    e.preventDefault();
+    if (!e.repeat) onEnter(i);
+  } }));
+  const given = () => inputs.map(i => i.value.trim()), isFull = () => given().every(Boolean);
+  // Goes to the next gap, and at the end checks. Never with an empty gap, because after Enter twice that is the next question.
+  // Only the button can give an answer with nothing in it.
+  function onEnter(i) {
+    const next = inputs[i + 1] ?? inputs.find(input => !input.value.trim());
+    if (next) next.focus(); else finish();
+  }
+  // In a test “Next” is in the same place again for the next question, so another tap on it right away is no answer.
+  const check = doneButton(isTest, () => { if (!isTest || given().some(Boolean) || performance.now() - came > 1500) finish(); });
   function finish() {
-    const given = inputs.map(i => i.value.trim());
+    const texts = given();
     for (const i of inputs) i.disabled = true;
     check.remove();
-    answered(grade(given, a), given);
+    answered(grade(texts, a), texts);
   }
   const mark = result => inputs.forEach((input, i) => show(input, result === 'right' ? result : gradeGap(input.value, a[i]), false));
-  return { parts: sentence(question, inputs), check, mark, finish, isFull: () => inputs.every(i => i.value.trim()) };
+  return { parts: sentence(question, inputs), check, mark, finish, isFull, isRight: () => grade(given(), a) === 'right' };
 }
 
 // Tap the lines in the right order. Each gets its number where it is, so nothing moves. Another tap takes the number back,

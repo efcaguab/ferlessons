@@ -1,7 +1,7 @@
 // The settings: the sound, the connection with GitHub, and how to put the app on the Home Screen.
 import { isOn, turn } from '../sound.js';
 import { connect, disconnect, status, sync } from '../sync.js';
-import { el, icon, plural, sheet } from './dom.js';
+import { el, icon, plural, say, sheet } from './dom.js';
 
 // Shows what a sync changes on this screen. It leaves the fields alone, because you may be typing.
 let update = () => {};
@@ -35,10 +35,10 @@ function connected(unsent) {
     parts: [el('p', {}, `Connected to ${status.repo}.`), line, trouble, syncNow, fold, leave],
     show() {
       for (const b of [syncNow, button, leave]) b.disabled = status.busy;
-      line.textContent = status.busy ? progress() : status.last ? `Last sync: ${dateOf(status.last)}` : '';
+      say(line, status.busy ? progress() : status.last ? `Last sync: ${dateOf(status.last)}` : '');
       trouble.hidden = !status.problem;
       const waiting = status.last === last && unsent;  // a sync since then has sent them
-      trouble.textContent = `${status.problem}${waiting ? ` ${plural(waiting, 'answer')} only on this device.` : ''}`;
+      say(trouble, `${status.problem}${waiting ? ` ${plural(waiting, 'answer')} only on this device.` : ''}`);
       if (status.refused && !wasRefused) fold.open = true;
       wasRefused = status.refused;
     },
@@ -48,7 +48,8 @@ function connected(unsent) {
 function askToDisconnect() {
   const close = sheet('Disconnect this device?',
     el('p', {}, 'Your answers stay on this device, and what was sent stays on GitHub. To connect again you need a new token. Until then, new answers are only here.'),
-    el('div', { class: 'two' }, el('button', { onclick: () => { close(); disconnect(); } }, 'Disconnect'), el('button', { class: 'main', onclick: () => close() }, 'Cancel')));
+    // In this order, because “Cancel” comes near “Disconnect this device”, where you may tap once more.
+    el('div', { class: 'two' }, el('button', { class: 'main', onclick: () => close() }, 'Cancel'), el('button', { onclick: () => { close(); disconnect(); } }, 'Disconnect')));
 }
 
 function notConnected(then) {
@@ -58,7 +59,7 @@ function notConnected(then) {
       el('p', {}, 'Your lessons and answers live in a private GitHub repository.'),
       !matchMedia('(display-mode: standalone)').matches && el('p', { class: 'soft' }, 'On an iPhone, first put the app on your Home Screen (Share, then Add to Home Screen) and connect there. Safari and the Home Screen app keep separate copies.'),
       aboutToken('the one with your lessons'), form, line],
-    show() { button.disabled = status.busy; line.textContent = status.busy ? progress() : ''; },
+    show() { button.disabled = status.busy; say(line, status.busy ? progress() : ''); },
   };
 }
 

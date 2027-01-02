@@ -78,7 +78,7 @@ test('an answer that is fine but not in the key can count as right', async t => 
   const it = await device(t);
   await it.press(/Write the verb/);
   await it.write('my jsme'); await it.press('Check'); assert.equal(await it.verdict(), 'Not yet');
-  await it.twice(it.button('Count as right'));
+  await it.page.waitForTimeout(700); await it.twice(it.button('Count as right'));
   await it.sees('question', /Vlak/); await it.write('je'); await it.write('jsou', 'Gap 2'); await it.press('Check'); await it.press('Next');
   await it.write('dobrý den'); await it.press('Check'); await it.press('Next');
   // On into the next exercises. The last one, for speaking, has no score.

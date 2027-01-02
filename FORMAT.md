@@ -57,7 +57,7 @@ A lesson has `format` (1), `id`, `title`, an optional `number`, an optional `abo
 | `a` | A list with one answer for each gap. An answer can be a list of texts that are all right. The first one is shown, or after a typed answer the one that is most like it |
 | `image` | Optional: a file, from the folder of the lesson. Pictures can be jpg, png, webp, gif or svg, and sound mp3, m4a or wav |
 | `voice` | Optional: a sound file, from the folder of the lesson, that says the answer. The app plays it after you answer, or with the example answer of a `self` question, which then needs an `a`. In a test it is silent until the results. The best thing to say is the whole sentence with the answer in it |
-| `rule` | Optional: which line of the `note` explains the answer. It is how that line begins, such as `"F:"`, or a list when there are more of them: `["F:", "být:"]`. After a miss the app shows these lines, with those around them up to the next empty one, and a button for the rest. Without a `rule`, the app shows the whole `note`. But when another question of the exercise has one, even an empty list `[]`, it means that no line explains this answer, and there is only the button |
+| `rule` | Optional, and not for `self`: which line of the `note` explains the answer. It is how that line begins, such as `"F:"`, or a list when there are more of them: `["F:", "být:"]`. After a miss the app shows these lines, with those around them up to the next empty one, and a button for the rest. Without a `rule`, the app shows the whole `note`. But when another question of the exercise has one, even an empty list `[]`, it means that no line explains this answer, and there is only the button |
 
 | Kind | What you do | `a` |
 | --- | --- | --- |

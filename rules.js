@@ -205,8 +205,9 @@ export function alike(x, y) {
   return 2 * shared / all;
 }
 
-// Compares two texts. Both come back in parts, { text, differs }: the letters that differ are not in the other one. `common`
-// is how much of them is the same, from 0 to 1. Capitals and punctuation make no difference, as in gradeGap().
+// Compares two texts. Both come back in parts, { text, differs }: the letters that differ are not in the other one, and a
+// space can differ too. `common` is how much of them is the same, from 0 to 1. Capitals and punctuation make no difference,
+// as in gradeGap().
 export function letterByLetter(one, two) {
   const a = [...one.normalize('NFC')], b = [...two.normalize('NFC')], same = (i, j) => a[i].toLowerCase() === b[j].toLowerCase();
   // How many letters they share, in the same order, from letter i of one and letter j of the other.
@@ -221,7 +222,7 @@ export function letterByLetter(one, two) {
 function inParts(letters, shared) {
   const parts = [];
   letters.forEach((letter, i) => {
-    const differs = !shared.has(i) && /[\p{L}\d]/u.test(letter);
+    const differs = !shared.has(i) && /[\p{L}\d ]/u.test(letter);
     if (parts.at(-1)?.differs === differs) parts.at(-1).text += letter; else parts.push({ text: letter, differs });
   });
   return parts;

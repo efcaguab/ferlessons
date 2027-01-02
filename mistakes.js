@@ -64,6 +64,7 @@ function problemsInQuestion({ q, a, image, voice, options, rule }, e, has) {
   const problems = [...problemsWithFile(image, 'image', has), ...problemsWithFile(voice, 'audio', has), ...problemsInRule(rule, e.note)];
   const choices = options ?? e.options ?? [];
   if (e.kind === 'self' && voice !== undefined && a === undefined) problems.push('a voice needs an answer to say');
+  if (e.kind === 'self' && rule !== undefined) problems.push('a rule explains a miss, and here there is none');
   if (!isString(q)) problems.push('has no q');
   else if (!isListOf(isString, choices)) problems.push('options should be a list of texts');
   else problems.push(...problemsInAnswers(a, { kind: e.kind, gaps: gapsIn(q), choices }));

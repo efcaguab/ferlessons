@@ -21,7 +21,7 @@ test('an answer that the database doesn’t take is kept, also when you close th
 // Taps on all of these while the phone is still busy with saving. Some of them may be switched off by then.
 async function whileBusy(it, first, ...names) {
   const done = await it.busy();
-  await it.press(first); await it.page.waitForTimeout(450);
+  await it.press(first); await it.page.waitForTimeout(750);
   for (const name of names) { await it.button(name).click({ force: true }); await it.page.waitForTimeout(450); }
   await done();
 }

@@ -116,10 +116,13 @@ details details:not(.fold) > summary { border-top: 1.5px solid var(--line); font
 
 /* Practice. Its first line and its footer stay in sight. They are as wide as the page, and have the space at its edges, so that
    nothing shows beside them */
-#practice { --over: max(12px, env(safe-area-inset-top)); --under: max(16px, env(safe-area-inset-bottom)); --head: calc(var(--over) + 44px); padding-block: 0; scroll-padding-block: calc(8px + var(--head)) calc(16px + var(--under)) }
+#practice { --over: max(12px, env(safe-area-inset-top)); --under: max(16px, env(safe-area-inset-bottom)); --head: calc(var(--over) + max(44px, 1.3rem)); padding-block: 0; scroll-padding-block: calc(8px + var(--head)) calc(72px + var(--under)) }
 #practice > header { position: sticky; top: 0; z-index: 2; gap: 16px; min-height: var(--head); margin-inline: -16px; padding: var(--over) 16px 0; background: var(--bg) }
 #practice > footer { position: sticky; bottom: 0; z-index: 2; display: grid; gap: 10px; margin: auto -16px 0; padding: 8px 16px var(--under); background: var(--bg) }
 #practice > footer:empty { padding-top: 0 }
+/* With very large text a miss can need more than the whole screen. Then it scrolls, and the button stays below it */
+#practice > footer:has(#verdict) { grid-template-rows: minmax(0, 1fr) auto; max-height: calc(100dvh - var(--head)) }
+#practice > footer > :has(> #verdict) { overflow-y: auto }
 /* While there is more below, the page fades out, with an arrow when you still have to answer */
 #practice > footer::before { content: ""; position: absolute; inset: auto 0 100%; height: 36px; background: linear-gradient(transparent, var(--bg)); opacity: 0; pointer-events: none }
 #practice > footer.more::before { opacity: 1 }
@@ -145,9 +148,9 @@ details details:not(.fold) > summary { border-top: 1.5px solid var(--line); font
 .player .round svg { width: 30px; height: 30px; stroke-width: 1.7 }
 .player .round small { position: absolute; font-size: 10px; font-weight: 600; color: inherit }
 .player .chip { min-width: 52px; padding-inline: 8px }
-/* Not once you have answered, and not on a screen with several questions, which has its own button for this */
+/* Not once you have seen the answer, and not on a screen with several questions, which has its own button for this */
 .skip { justify-self: start; margin: -8px 0 -4px -4px; color: var(--soft) }
-#practice:has(#verdict) .skip { visibility: hidden }
+#practice:has(#verdict, .model) .skip { visibility: hidden }
 #context.set > .skip { display: none }
 /* The room is there before the picture, and stays when it isn't on the device */
 .picture { height: 200px }
@@ -163,7 +166,7 @@ details details:not(.fold) > summary { border-top: 1.5px solid var(--line); font
 .gap.next { border-color: var(--ink); box-shadow: 0 1px var(--ink) }
 .gap:disabled { opacity: 1 }
 .choices { display: grid; gap: 8px }
-.choices button { position: relative; text-align: left; line-height: 1.3 }
+.choices button { position: relative; text-align: left; line-height: 1.3; overflow-wrap: anywhere }
 .choices button:disabled { opacity: 1; border-color: var(--line); color: var(--soft) }
 .choices .chosen:disabled { border-color: var(--ink); color: var(--ink); background: var(--blank) }
 /* In a test, where another tap changes it */
@@ -237,7 +240,8 @@ u { text-decoration-thickness: 2px; text-underline-offset: 3px }
 .sheet .text { display: grid; gap: 8px; align-content: start; padding: 4px 16px max(16px, env(safe-area-inset-bottom)); overflow-y: auto }
 .sheet .text p { white-space: pre-line }
 .sheet .text > .link { justify-self: start; margin-left: -4px }
-.sheet .solution, .sheet .rule p { max-height: none }
+/* Here all of it scrolls together, so nothing in it scrolls on its own */
+.sheet .solution, .sheet .rule p { max-height: none; overflow: visible }
 
 /* Several questions on one screen. The sound stays in sight, so the context is no box of its own here */
 #context.set { display: contents }

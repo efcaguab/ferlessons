@@ -41,6 +41,7 @@ export function startPractice(screen, state, go, questions, { back = [], rest = 
   function next() {
     newOnScreen();
     set = null;
+    keepStill(false);
     context.classList.remove('set');
     fill(foot);
     recordings.hush();
@@ -56,13 +57,15 @@ export function startPractice(screen, state, go, questions, { back = [], rest = 
     screen.scrollTop = 0;
   }
 
-  // Goes on when an answer is saved, unless you have stopped in the meantime. Until then the buttons at the bottom are off:
-  // to go on twice would leave a question out.
+  // Goes on when an answer is saved, unless you have stopped in the meantime.
   async function nextAfter(saving) {
-    for (const b of foot.querySelectorAll('button')) b.disabled = true;
+    keepStill(true);
     await saving;
     if (session === current) next();
   }
+
+  // Until then nothing on the page can be tapped: to answer or to go on twice would leave a question out.
+  function keepStill(still) { for (const part of [context, body, foot]) part.inert = still; }
 
   async function leave() {
     body.inert = true;

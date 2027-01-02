@@ -14,6 +14,9 @@ export function el(tag, props = {}, ...children) {
 // Puts these in an element, in place of what was there. A child that is false, null or undefined is left out.
 export function fill(element, ...children) { element.replaceChildren(...children.flat().filter(c => c !== undefined && c !== null && c !== false)); }
 
+// Changes a line of text that VoiceOver reads aloud each time that it changes, and only then.
+export function say(element, text) { if (element.textContent !== text) element.textContent = text; }
+
 // For a field whose text has to stay as you type it: the phone doesn't correct it or finish it for you.
 export const AS_TYPED = { autocomplete: 'off', autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false' };
 
