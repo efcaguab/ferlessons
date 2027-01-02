@@ -20,7 +20,7 @@ test('a test gives nothing away until the end, then asks the misses again', asyn
   assert.doesNotMatch(await screen(), /Who wrote it/);
   await it.press('Next'); await it.sees('question', 'Před'); await it.press('ano'); await it.press('Next');  // put right before the test, not in it
   const waves = await it.waves();
-  await it.sees('context', /results at the end/);
+  await it.sees('context', /results at the end/); assert.deepEqual(await it.texts('place'), ['p. 1']);
   const quiet = async said => {
     await it.sees('verdict', said);
     assert.equal(await it.part('verdict').getAttribute('class'), null, 'without a colour');
@@ -31,7 +31,7 @@ test('a test gives nothing away until the end, then asks the misses again', asyn
   await it.sees('question', 'Dva'); await it.press('ne'); await it.press('Next');
   await it.sees('question', 'Tři'); await it.press('ano'); await quiet('You chose: ano');
   assert.equal(await it.waves(), waves, 'no sound');
-  await it.press('Next'); await it.sees('title', '1 of 3');
+  await it.press('Next'); await it.sees('title', '1 of 3'); assert.deepEqual(await it.texts('place'), ['']);
   assert.deepEqual(await it.texts('solution'), ['Dva → ano', 'Tři → ne']); assert.doesNotMatch(await screen(), /Who wrote it/);
   await it.part('missed').last().getByRole('button', { name: 'Count as right' }).click(); await it.sees('title', '2 of 3');
   await it.press('Practise the misses');
@@ -49,7 +49,7 @@ test('a test that you stop half way goes on later, and its misses wait until the
   await it.sees('start', /^ContinueFirst · The test$/);
   await it.press(/^Continue/); await it.sees('question', 'Dva'); await it.press('ano'); await it.press('Next'); await it.press('ne'); await it.press('Next');
   await it.sees('title', '2 of 3'); await it.sees('missed', /Jedna → ano.*You chose: ne/); await it.press('Stop');
-  await it.sees('start', /^Continue1 question to see again, thenAfter$/); await it.press(/^Continue/); await it.sees('question', 'Jedna'); await it.press('ano'); await it.sees('verdict', 'Right');
+  await it.sees('start', /^Continue1 question to see again, thenFirst · After$/); await it.press(/^Continue/); await it.sees('question', 'Jedna'); await it.press('ano'); await it.sees('verdict', 'Right');
   await it.press('Next'); await it.sees('question', 'Po'); await it.press('Stop');
   // Taking it again leaves no trace until its end.
   await it.sees('lesson', /First/); await it.press(/Task t/);

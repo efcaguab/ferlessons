@@ -102,28 +102,40 @@ export function dueOn(questions, states, day) {
   return questions.filter(q => states.get(q.key)?.due <= day && !unfinished.has(q.section)).sort((a, b) => states.get(a.key).due - states.get(b.key).due);
 }
 
-// What “Continue” asks: `back`, questions that came back, and then `fresh`, what is new in the lesson that you are in. When
-// nothing is new, all that came back.
+// What “Continue” asks, in this order: `back`, some of what came back; `fresh`, what is new in the lesson that you are in;
+// and `rest`, all else that came back, when nothing else is new. Without anything new, `back` has all of it.
 export function toContinue(lessons, states, day) {
-  const lesson = lessonNow(lessons, states), fresh = lesson ? unanswered(lesson.questions, states) : [];
-  return { lesson, fresh, back: backOn(lessons.flatMap(l => l.questions), states, day, fresh.length ? MOST_BACK : Infinity) };
+  const all = lessons.flatMap(l => l.questions), lesson = lessonNow(lessons, states);
+  const fresh = lesson ? unanswered(lesson.questions, states) : [], waiting = inTurn(all, states, day);
+  const many = fresh.length ? beforeNew(waiting, all, states, day) : waiting.length;
+  const last = fresh.length === unanswered(all, states).length;
+  return { lesson, back: waiting.slice(0, many), fresh, rest: last ? waiting.slice(many) : [] };
 }
 
-// Only some of what came back, at most `most` in one go, so that there is something new too. What you missed always comes
-// first. Others follow until you have seen `most` questions again that day: one from each exercise in turn, and first from
-// the exercise that you haven't seen for the longest time. It counts for the whole day, because otherwise a day with many
-// short sittings would bring nothing new.
+// What you missed, until you have had it right on two other days.
+const isMiss = ({ level }) => level < FIRST_TIME_RIGHT;
+
+// What came back, in the order to ask it. First what you missed, and of that speaking last, because it takes longer. Then
+// one question from each exercise in turn, beginning with the exercise that you haven't seen for the longest time.
+export function inTurn(all, states, day) {
+  const due = dueOn(all, states, day), state = q => states.get(q.key), spoken = q => q.exercise.kind === 'self';
+  const misses = due.filter(q => isMiss(state(q))), others = due.filter(q => !isMiss(state(q)));
+  const seen = new Map();  // exercise → when you last saw it
+  for (const q of all) if (state(q)) seen.set(q.exercise, Math.max(seen.get(q.exercise) ?? 0, state(q).last.t));
+  const turn = new Map(), turns = new Map();  // question → its turn, and exercise → how many of its questions have one
+  for (const q of others) { turn.set(q, turns.get(q.exercise) ?? 0); turns.set(q.exercise, turn.get(q) + 1); }
+  return [...misses.sort((a, b) => spoken(a) - spoken(b)),
+    ...others.sort((a, b) => turn.get(a) - turn.get(b) || seen.get(a.exercise) - seen.get(b.exercise))];
+}
+
+// How many of those go before what is new: at most MOST_BACK in one go, so that you get to something new. What you missed
+// is always among them. The others stop when you have seen MOST_BACK questions again that day. It counts for the whole
+// day, because otherwise a day with many short sittings would bring nothing new.
 export const MOST_BACK = 10;
-export function backOn(questions, states, day, most = MOST_BACK) {
-  const due = dueOn(questions, states, day), known = questions.filter(q => states.has(q.key)), state = q => states.get(q.key);
-  const missed = q => state(q).level < FIRST_TIME_RIGHT, spoken = q => q.exercise.kind === 'self';
-  const misses = due.filter(missed).sort((a, b) => spoken(a) - spoken(b));  // speaking takes longer, so it comes last
-  const seen = new Map(), turns = new Map();  // exercise → when you last saw it, and how many of its questions have a turn
-  for (const { key, exercise } of known) seen.set(exercise, Math.max(seen.get(exercise) ?? 0, states.get(key).last.t));
-  const others = due.filter(q => !missed(q)).map(q => { const turn = turns.get(q.exercise) ?? 0; turns.set(q.exercise, turn + 1); return { q, turn }; })
-    .sort((a, b) => a.turn - b.turn || seen.get(a.q.exercise) - seen.get(b.q.exercise)).map(({ q }) => q);
-  const today = known.filter(q => dayOf(state(q).first) < day && dayOf(state(q).last.t) === day).length;
-  return [...misses, ...others].slice(0, Math.min(most, Math.max(misses.length, most - today)));
+function beforeNew(waiting, all, states, day) {
+  const misses = waiting.filter(q => isMiss(states.get(q.key))).length;
+  const today = all.map(q => states.get(q.key)).filter(s => s && dayOf(s.first) < day && dayOf(s.last.t) === day).length;
+  return Math.min(MOST_BACK, Math.max(misses, MOST_BACK - today));
 }
 
 // An exercise that you choose yourself: what is left of it, or else the questions that you know least well. A test that you

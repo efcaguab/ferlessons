@@ -3,12 +3,12 @@
 import { COMES_BACK, isSet } from './rules.js';
 
 export class Session {
-  // `questions` is what to practise, in this order. The first `back` of them came back from another day. These go one at a
+  // `questions` is what to practise, in this order. Those that are also in `back` came back from earlier. They go one at a
   // time, and when they are from a test, they are like all others.
   // `states` is what earlier answers say about a question, by its key (statesOf in rules.js), and `all` has the questions of
   // all lessons. They are for a test of which you did a part before.
-  constructor(questions, { back = 0, states = new Map(), all = questions } = {}) {
-    this.back = new Set(questions.slice(0, back));
+  constructor(questions, { back = [], states = new Map(), all = questions } = {}) {
+    this.back = new Set(back);
     this.states = states;
     this.all = all;
     this.queue = [...questions];  // still to ask
@@ -67,8 +67,9 @@ export class Session {
   // questions that share a screen: then just after them.
   putBack(question) {
     const { queue } = this, test = queue.findIndex(q => this.inTest(q));
+    const inMiddle = at => [queue[at - 1], queue[at]].every(q => q && this.sharesScreen(q)) && queue[at - 1].exercise === queue[at].exercise;
     let at = test < 0 ? COMES_BACK : Math.min(COMES_BACK, test);
-    while (queue[at] && this.sharesScreen(queue[at]) && queue[at].exercise === queue[at - 1]?.exercise) at++;
+    while (inMiddle(at)) at++;
     queue.splice(at, 0, question);
   }
 

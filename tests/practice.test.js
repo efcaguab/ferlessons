@@ -65,7 +65,7 @@ test('a speaking exercise: write, compare, and see it again later instead of ove
   await it.sees('context', 'Opakujte');  // on to the next exercise
   assert.equal(await it.count('box'), 0); await it.press('Got it');
   await it.sees('context', 'Mluvte'); await it.press('Show an example answer'); await it.press('Ask me again');  // the only one left
-  await it.sees('context', /comes first the next time/); await it.sees('title', 'All done'); await it.press('Done');
+  await it.sees('context', /comes back the next time/); await it.sees('title', 'All done'); await it.press('Done');
   await it.sees('start', /1 question to see again/);
   await eventually(() => hub.answersTo('c/l1/e/1').some(({ a }) => a === 'jídlo: guláš'), true);
 });

@@ -60,16 +60,30 @@ test('on another day, “Continue” starts with what came back, also without a 
   await it.press(/^Start/); await it.press('red'); await it.press('Next'); await it.press('Stop');
   await it.sees('start', 'Continue'); assert.doesNotMatch(await start(), /again/);
   await it.later(8); await it.comeBack();
-  await it.sees('start', /^Continue1 question to see again, thenOne of each kind$/);
+  await it.sees('start', /^Continue1 question to see again, thenTry it out · One of each kind$/);
   await it.press(/^Continue/); await it.sees('place', /^To see again · 1 of 1 · Sample, ex. 1$/); await it.sees('question', 'červený');
   await it.press('green'); await it.press('Next'); await it.sees('question', 'zelený'); assert.deepEqual(await it.texts('place'), ['Sample, ex. 1'], 'this one is new');
   await it.press('green'); await it.press('Stop');
   await it.sees('start', /^Continue1 question to see again, then/);  // missed, and not put right yet
 });
 
+test('after the last new question comes all else that came back', async t => {
+  const known = Array.from({ length: 12 }, (_, i) => question(`${i + 1}`, `Known ${i + 1}`, 'ano'));
+  const hub = githubWith([section('S', [exercise('e', { items: known })]), section('T', [exercise('n', { items: [question('1', 'Something new', 'ano')] })])],
+    answersOf('other', known.map(({ id }) => ({ q: `c/l1/e/${id}`, t: Date.now() - 8 * 864e5, r: 'right' }))));
+  const it = await device(t, { github: hub });
+  await it.connect(); await it.sees('start', /^Continue10 questions to see again, thenFirst · T$/); await it.press(/^Continue/);
+  for (let i = 1; i <= 10; i++) { await it.sees('place', `To see again · ${i} of 10`); await it.press('ano'); await it.press('Next'); }
+  await it.sees('question', 'Something new'); await it.press('ano'); await it.press('Next');
+  for (const n of [11, 12]) { await it.sees('question', `Known ${n}`); assert.deepEqual(await it.texts('place'), ['To see again · p. 1']); await it.press('ano'); await it.press('Next'); }
+  await it.sees('title', '13 of 13');
+});
+
 test('when nothing is new, the button is for what came back', async t => {
   const it = await device(t, { github: githubWith(ONE, answersOf('other', ['1', '2'].map(id => ({ q: `c/l1/e/${id}`, t: Date.now() - 8 * 864e5, r: 'right' })))) });
   await it.connect(); await it.sees('start', /^Review2 questions to see again$/);
-  await it.press(/^Review/); await it.press('ano'); await it.press('Next'); await it.sees('place', 'To see again · 2 of 2 · p. 1'); await it.press('ne'); await it.press('Next'); await it.press('Done');
+  await it.sees('goal', '0 of 40 today');
+  await it.press(/^Review/); await it.press('ne'); await it.press('Next'); await it.sees('place', 'To see again · 2 of 2 · p. 1'); await it.press('ne'); await it.press('Next');
+  await it.sees('place', /^Once more · p\. 1$/); await it.press('ano'); await it.press('Next'); await it.sees('title', '1 of 2'); assert.deepEqual(await it.texts('place'), ['']); await it.press('Done');
   await it.sees('start', /All done for today/);
 });

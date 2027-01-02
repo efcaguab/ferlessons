@@ -128,16 +128,26 @@ test('the answers of a test that you take again are saved at the end', () => {
   }
 });
 
+// A session with these questions, of which the first `n` came back.
+const startingWith = (n, questions) => new Session(questions, { back: questions.slice(0, n) });
+
 test('what came back goes first, one at a time, and then the new questions', () => {
   const questions = from(many('a', 6), single('b', 1)), [a1, a2, ...others] = questions;
-  assert.equal(play(new Session(questions, { back: 2 })), 'a1 a2 (a3 a4 a5 a6) b1');
-  assert.equal(play(new Session(questions, { back: 2 }), { misses: 'a1' }), 'a1 a2 (a3 a4 a5 a6) a1 b1', 'a miss waits until the questions that share a screen are done');
-  assert.equal(play(new Session([a1, ...others.slice(0, 2), a2], { back: 1 }), { misses: 'a1' }), 'a1 (a3 a4 a2) a1', 'and it isn’t one of them');
-  assert.equal(play(new Session(questions.slice(0, 4), { back: 4 })), 'a1 a2 a3 a4');
+  assert.equal(play(startingWith(2, questions)), 'a1 a2 (a3 a4 a5 a6) b1');
+  assert.equal(play(new Session(questions, { back: [a1, others.at(-1)] })), 'a1 (a2 a3 a4 a5 a6) b1', 'others can come back after the new ones');
+  assert.equal(play(startingWith(4, questions.slice(0, 4))), 'a1 a2 a3 a4');
+});
+
+test('a miss among what came back is never one of the questions that share a screen, but can come just before them', () => {
+  const [a1, a2, ...others] = from(many('a', 6), single('b', 1));
+  assert.equal(play(startingWith(2, [a1, a2, ...others]), { misses: 'a1' }), 'a1 a2 (a3 a4 a5 a6) a1 b1');
+  assert.equal(play(startingWith(1, [a1, ...others.slice(0, 2), a2]), { misses: 'a1' }), 'a1 (a3 a4 a2) a1');
+  assert.equal(play(startingWith(5, from(single('m', 1), single('x', 3), many('c', 6))), { misses: 'm1' }), 'm1 x1 x2 x3 c1 m1 (c2 c3 c4 c5 c6)');
+  assert.equal(play(startingWith(1, from(single('m', 1), many('b', 4), many('c', 4))), { misses: 'm1' }), 'm1 (b1 b2 b3 b4) m1 (c1 c2 c3 c4)', 'or between two of these screens');
 });
 
 test('what came back from a test is like all other questions', () => {
-  const session = new Session(all(section('Test', [many('t', 6)], { test: true })), { back: 6 });
+  const session = startingWith(6, all(section('Test', [many('t', 6)], { test: true })));
   assert.equal(play(session, { misses: 't1' }), 't1 t2 t3 t4 t5 t1 t6');
   assert.equal(session.summary().asked, 6);
 });

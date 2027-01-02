@@ -8,7 +8,7 @@ import { exercise, githubWith, question, section } from './helpers/lessons.js';
 const four = (q, a) => ['1', '2', '3', '4'].map(id => ({ ...question(id, `${q} ${id} {}`, a), voice: 'v.mp3' }));
 const withSets = () => githubWith([section('S', [
   exercise('p', { task: 'One by one', example: 'Like this', note: 'A rule.', items: four('Jedna', 'ano').slice(0, 2) }),
-  exercise('c', { task: 'Choose', note: 'A rule.', audio: 'a.mp3', items: four('Volba', 'ano') }),
+  exercise('c', { task: 'Choose', source: 'p. 2', note: 'A rule.', audio: 'a.mp3', items: four('Volba', 'ano') }),
   exercise('t', { task: 'Write', kind: 'type', options: undefined, items: four('Slovo', 'čaj') }),
   exercise('s', { task: 'Say it', kind: 'self', options: undefined, items: four('Cena', 'sto korun').map(i => ({ ...i, q: i.q.replace(' {}', '') })) })])]);
 
@@ -20,7 +20,7 @@ test('short questions share a screen: the misses come back together, and what yo
   await it.unfold('One by one'); await it.sees('example', 'Like this');
   await it.press('ano'); await it.press('Next');
   // The miss waits until after the four that belong together.
-  await it.sees('task', 'Choose'); assert.equal(await it.count('row'), 4); await it.sees('footer', /0 of 4 answered.*Skip these/);
+  await it.sees('task', 'Choose'); assert.equal(await it.count('row'), 4); assert.deepEqual(await it.texts('place'), ['p. 2']); await it.sees('footer', /0 of 4 answered.*Skip these/);
   await it.row(1).press('ano'); await it.row(1).sees('result', 'Right'); assert(!await it.row(1).button('Count as right').isVisible());
   await it.row(2).press('ne'); await it.row(2).sees('result', /Not yet: ano/);
   await it.row(3).press('ne'); await it.row(3).press('Count as right'); await it.row(3).sees('result', 'Right');

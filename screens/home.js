@@ -8,13 +8,13 @@ const nameOf = lesson => lesson.number ? `${lesson.number}. ${lesson.title}` : l
 
 export function showHome(screen, state, sync, go) {
   const { courses, states, problems, unsent } = state;
-  const lessons = courses.flatMap(c => c.lessons), { lesson: now, back, fresh } = toContinue(lessons, states, dayOf(Date.now())), next = fresh[0];
+  const lessons = courses.flatMap(c => c.lessons), { lesson: now, back, fresh, rest } = toContinue(lessons, states, dayOf(Date.now())), next = fresh[0];
 
   // One button: first what came back, and then on with the lesson.
   const start = [], again = back.length > 0 && `${plural(back.length, 'question')} to see again`;
-  if (next || again) start.push(el('button', { class: 'main big', onclick: () => go('practice', [...back, ...fresh], { back: back.length }) },
+  if (next || again) start.push(el('button', { class: 'main big', onclick: () => go('practice', [...back, ...fresh, ...rest], { back, rest }) },
     el('b', {}, !next ? 'Review' : fresh.length < now.questions.length ? 'Continue' : 'Start'),
-    again && el('span', {}, next ? `${again}, then` : again), next && el('span', {}, again ? next.section.title : `${nameOf(now)} · ${next.section.title}`)));
+    again && el('span', {}, next ? `${again}, then` : again), next && el('span', {}, `${nameOf(now)} · ${next.section.title}`)));
   else start.push(el('p', { class: 'soft' }, lessons.length ? 'All done for today. Questions come back in the next days.' : 'No lessons here yet.'));
 
   // No connection is fine for a few days. A problem that doesn't pass by itself needs you now.

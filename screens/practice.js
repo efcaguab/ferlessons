@@ -19,9 +19,10 @@ export function leavePractice() { current = null; settle = null; recordings.stop
 // The app may not come back from the background, so what is on the screen is settled now.
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') settle?.(); });
 
-// `questions` is what to practise, in this order. The first `back` of them came back from another day.
-export function startPractice(screen, state, go, questions, { back = 0 } = {}) {
-  const session = current = new Session(questions, { back, states: state.states, all: state.courses.flatMap(c => c.lessons).flatMap(l => l.questions) });
+// `questions` is what to practise, in this order. `back` are the first of them that came back from earlier, and `rest` the
+// others that did.
+export function startPractice(screen, state, go, questions, { back = [], rest = [] } = {}) {
+  const session = current = new Session(questions, { back: [...back, ...rest], states: state.states, all: state.courses.flatMap(c => c.lessons).flatMap(l => l.questions) });
   let shown = null;  // the exercise that is on the screen
   const goal = goalLine(state), stop = el('button', { class: 'round', 'aria-label': 'Stop', onclick: leave }, icon('close'));
   const notice = el('p', { class: 'soft', role: 'status', hidden: true }, 'Your last answers aren’t saved yet. They are kept aside, and the app tries again with the next one.');
@@ -70,11 +71,12 @@ export function startPractice(screen, state, go, questions, { back = 0 } = {}) {
 
   // ---- The exercise
 
-  // Where the question is from, and whether you have seen it before.
+  // Where the question is from, and before that, whether it came back.
   function showPlace(question) {
-    const { source, added } = question.exercise, back = [...session.back], at = back.indexOf(question) + 1;
-    const again = session.askedBefore(question) ? 'Once more · ' : at ? `To see again · ${at} of ${back.length} · ` : '';
-    place.textContent = `${again}${source}${added ? ' · not an exercise in the book' : ''}`;
+    const { source, added } = question.exercise, parts = [source, added && 'not an exercise in the book'];
+    if (session.askedBefore(question)) parts.unshift('Once more');
+    else if (session.back.has(question)) parts.unshift('To see again', back.includes(question) && `${back.indexOf(question) + 1} of ${back.length}`);
+    place.textContent = parts.filter(Boolean).join(' · ');
   }
 
   // After the first question this folds (foldContext), but the sound stays and plays on.
@@ -237,7 +239,7 @@ export function startPractice(screen, state, go, questions, { back = 0 } = {}) {
       el('h1', {}, asked ? `${right} of ${asked}` : skipped ? 'Done for now' : 'All done'),
       asked > 0 && el('p', {}, 'right the first time'),
       skipped > 0 && el('p', { class: 'hint' }, `You skipped ${plural(skipped, 'question')}.`),
-      later > 0 && el('p', { class: 'hint' }, 'What you still want to practise comes first the next time.'));
+      later > 0 && el('p', { class: 'hint' }, 'What you still want to practise comes back the next time.'));
     fill(body, missed.map(q => el('p', { class: 'missed', lang: q.lesson.language }, ...solution(q))));
     fill(foot, el('button', { class: 'main', onclick: () => go('home') }, 'Done'));
   }
