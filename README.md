@@ -14,11 +14,13 @@ Plain JavaScript, no framework, no build step.
 | `mistakes.js` | Finds mistakes in a lesson, such as an answer that isn't one of the choices. |
 | `store.js` | Keeps the answers and a copy of the lessons in the browser's database (IndexedDB). |
 | `sync.js` | Gets lessons from the private repository, and saves answers there. |
+| `packs.js` | Takes the small files of a lesson out of a pack, so that a lesson needs few requests to GitHub. |
 | `sound.js` | Makes the short sound for a right answer, and the one for the goal of the day. |
 | `app.js` | Starts the app, and switches between the screens. |
 | `screens/` | One file for each screen, and `dom.js` with what they share. `practice.js` shows one question at a time, and `together.js` several. Both use `kinds.js`, which has the four kinds of questions, and `recordings.js`, which plays the sound of an exercise and says the answer after you have answered. `goal.js` shows the goal for the day, and `taps.js` ignores the second half of a double tap. |
 | `sw.js` | Keeps a copy of the app's files on the device, so it opens offline. |
 | `tools/check.js` | Checks lessons for mistakes before they go to the private repository. |
+| `tools/pack.js` | Puts the small files of each lesson together in packs. [FORMAT.md](FORMAT.md) explains them. |
 
 ## The rules
 
@@ -47,6 +49,10 @@ A question can have a recording that says the answer (`voice` in [FORMAT.md](FOR
 ## The sync
 
 Each device writes only its own file, `progress/<device>.json`, and reads those of the others. So two devices can't overwrite each other. The app syncs when it opens, when you come back to it, when you stop or leave the app, 15 seconds after an answer, and at least every 2 minutes while you go on. When a sync fails for a reason that doesn't pass by itself, such as a token that has expired, the first screen says so, with the number of answers that are only on this device.
+
+A sync goes in this order: the texts of the lessons and the answers of other devices, then your own answers, and last the pictures and the sound, because those take longest and may not fit. What has come in stays, so after a failure the next sync goes on with the rest.
+
+GitHub allows 5,000 requests an hour, together with everything else that you do there. The small files of a lesson come in packs, so a lesson needs about 30. At the limit GitHub says when it takes requests again, and the app asks nothing before that, for an hour at most. Your answers wait on the device.
 
 Connect on the Settings screen with a GitHub token that can only reach the private repository, with “Contents” set to “Read and write”. The app refuses a public repository.
 
