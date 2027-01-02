@@ -1,8 +1,8 @@
 // The sound of a right answer, and the voice that says the answer.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { device } from './helpers/device.js';
-import { exercise, githubWith, question, section } from './helpers/lessons.js';
+import { device, eventually } from './helpers/device.js';
+import { exercise, githubWith, question, recording, section } from './helpers/lessons.js';
 
 test('only a right answer makes a sound, and not through a recording or in a speaking exercise', async t => {
   const sky = n => Array.from({ length: n }, (_, i) => question(`${i + 1}`, 'Nebe', 'modré'));
@@ -15,8 +15,8 @@ test('only a right answer makes a sound, and not through a recording or in a spe
   assert.equal(await write('bílé'), 'red'); assert.equal(await it.waves(), 0); await it.press('Next');
   assert.equal(await write('modre'), 'none'); assert.equal(await it.waves(), 0); await it.press('Next');
   assert.equal(await write('modré'), 'green'); assert.equal(await it.waves(), 6, 'two notes of three waves'); await it.press('Next');
-  await it.playSound(); await it.press('modré'); assert.equal(await it.verdict(), 'Right'); assert.equal(await it.waves(), 6); await it.press('Next');
-  await it.pauseSound(); await it.press('modré'); assert.equal(await it.waves(), 12); await it.press('Next');
+  await it.press('Play'); await it.press('modré'); assert.equal(await it.verdict(), 'Right'); assert.equal(await it.waves(), 6); await it.press('Next');
+  await it.press('Pause'); await it.press('modré'); assert.equal(await it.waves(), 12); await it.press('Next');
   // The missed one comes back after four others: here that is before the last exercise.
   assert.equal(await write('modré'), 'green'); assert.equal(await it.waves(), 18); await it.press('Next');
   await it.press('Show an example answer'); await it.press('Got it'); await it.sees('title', '3 of 5');
@@ -90,11 +90,11 @@ test('a recording plays on while you answer its questions, and stops when they a
   const exercises = [exercise('a', { audio: 'a.mp3' }), exercise('b', { audio: 'a.mp3', items: [question('1', 'Tři', 'ano')] })];
   const it = await device(t, { github: githubWith([section('S', exercises)]) });
   await it.connect(); await it.press(/^Start/);
-  await it.playSound(); await it.press('ano'); await it.press('Next'); await it.sees('question', 'Dva');
+  await it.press('Play'); await it.press('ano'); await it.press('Next'); await it.sees('question', 'Dva');
   assert.deepEqual(await it.playing(), ['the sound']);
   await it.press('ne'); await it.press('Next'); await it.sees('task', 'Task b');
   assert.deepEqual(await it.playing(), [], 'another exercise, so it starts when you want');
-  await it.playSound(); await it.press('ano'); await it.press('Next'); await it.sees('title', '3 of 3');
+  await it.press('Play'); await it.press('ano'); await it.press('Next'); await it.sees('title', '3 of 3');
   assert.deepEqual(await it.playing(), [], 'the end');
 });
 
@@ -124,7 +124,7 @@ test('the voice says the answer after you answer, but not in a test or through a
   await it.press('Next'); await it.press('modré'); assert.equal(await hear.count(), 0, 'without a voice');
   await it.press('Next'); await it.press('Show an example answer'); await hear.waitFor();
   assert.deepEqual(await it.listen(), ['notes', 'one', 'one', 'two', 'notes', 'three']); await it.press('Got it');
-  await it.sees('task', 'Task d'); await it.playSound();
+  await it.sees('task', 'Task d'); await it.press('Play');
   await it.press('modré'); assert.equal((await it.listen()).at(-1), 'the sound', 'not through the recording');
   await it.press('Hear it'); assert.deepEqual(await it.playing(), ['four'], 'and the recording stops');
   await it.press('Next'); await it.press('modré'); await it.press('Next');  // the missed one
@@ -144,7 +144,7 @@ test('going on at once leaves the voice behind', async t => {
 test('the voice stops when you stop, play the recording or leave the app, and a speaking question in a test has none', async t => {
   const items = [{ ...question('1', 'Nebe?', 'ano'), voice: 'v.mp3' }];
   const it = await device(t, { github: githubWith([
-    section('S', [exercise('a', { task: 'Alone', items }), exercise('b', { task: 'Sound', audio: 'a.mp3', items })]),
+    section('S', [exercise('a', { task: 'Alone', items }), exercise('b', { task: 'Recorded', audio: 'a.mp3', items })]),
     section('T', [exercise('s', { task: 'Speak', kind: 'self', options: undefined, items })], { test: true })]) });
   await it.connect();
   await it.press(/Alone/); await it.listen();
@@ -154,9 +154,63 @@ test('the voice stops when you stop, play the recording or leave the app, and a 
   await it.leave(); assert.deepEqual(await it.playing(), [], 'another app'); await it.comeBack();
   await it.press('Hear it'); assert.deepEqual(await it.playing(), ['a voice'], 'works after that');
   await it.press('Stop'); assert.deepEqual(await it.playing(), []);
-  await it.press(/Sound/); await it.listen();
-  await it.button('ano').press('Enter'); await it.playSound(); await it.listen();
+  await it.press(/Recorded/); await it.listen();
+  await it.button('ano').press('Enter'); await it.press('Play'); await it.listen();
   assert.deepEqual(await it.playing(), ['the sound'], 'the recording starts while it waits');
   await it.press('Stop'); await it.press(/Speak/); await it.listen();
   await it.press('Show an example answer'); await it.listen(); assert.deepEqual(await it.playing(), [], 'in a test');
+});
+
+test('the speaker at the top turns off what plays by itself, and keeps it off', async t => {
+  const items = ['1', '2', '3', '4', '5', '6'].map(id => ({ ...question(id, `Otázka ${id} {}`, 'ano'), voice: 'v.mp3', image: 'a.jpg' }));
+  const it = await device(t, { github: githubWith([section('S', [exercise('a', { items })])]) });
+  await it.connect(); await it.press(/^Start/);
+  await it.press('ano'); await it.press('Hear it'); await it.press('Sound'); assert.deepEqual(await it.playing(), [], 'stops at once');
+  await it.press('Next'); const before = await it.listen();
+  await it.press('ano'); assert.deepEqual(await it.listen(), before); await it.press('Next'); await it.press('ne'); assert.deepEqual(await it.listen(), before);
+  await it.press('Hear it'); assert.deepEqual(await it.playing(), ['a voice'], 'what you tap always plays');
+  await it.reopen(); await it.press(/^Continue/); await it.press('ano'); assert.deepEqual(await it.listen(), [], 'as you left it');
+  await it.press('Next'); await it.press('Sound'); await it.press('ano'); assert.deepEqual(await it.listen(), ['notes', 'a voice']);
+  await it.reopen(); await it.press(/^Continue/); await it.press('ano'); assert.deepEqual(await it.listen(), ['notes', 'a voice']);
+});
+
+test('on an iPhone, what you tap to hear plays alone and in silent mode, and what plays by itself does not', async t => {
+  const items = ['1', '2', '3', '4'].map(id => ({ ...question(id, `Otázka ${id} {}`, 'ano'), voice: 'v.mp3' }));
+  const it = await device(t, { github: githubWith([section('S', [exercise('a', { audio: 'a.mp3', items })])]) }), heard = () => it.heard({ silent: true });
+  await it.connect(); await it.press(/^Start/);
+  await it.row(1).press('ano'); assert.deepEqual(await it.listen(), ['notes', 'a voice']); assert.deepEqual(await heard(), []);
+  await it.press('Play'); assert.deepEqual(await heard(), ['the sound']);
+  const asks = () => it.page.evaluate(() => navigator.audioSession.type); assert.equal(await asks(), 'playback'); await it.press('Pause'); await eventually(asks, 'ambient');  // or your own music stays off
+  await it.row(2).press('ano'); assert.equal((await it.listen()).length, 5); assert.deepEqual(await heard(), ['the sound'], 'when the recording stops, it is as before');
+  for (const button of [it.row(1).button('Hear it'), it.row(2).button('Hear it'), it.button('Play'), it.row(1).button('Hear it')]) await it.tap(button);
+  await it.row(3).press('ano'); assert.equal((await it.listen()).length, 11);
+  assert.deepEqual(await heard(), ['the sound', 'a voice', 'a voice', 'the sound', 'a voice'], 'not the notes that come right after it');
+});
+
+test('the player says where you are, goes back five seconds, and plays slower', async t => {
+  const exercises = ['a', 'b'].map(id => exercise(id, { audio: 'minute.wav', items: [question('1', 'Co?', 'ano')] }));
+  const it = await device(t, { github: githubWith([section('S', exercises)], { 'courses/c/l1/minute.wav': recording(60) }) });
+  await it.connect(); await it.press(/^Start/);
+  await it.sees('playerAt', '1:00'); assert.equal(await it.speed(), 1);
+  await it.write('30', 'Place in the recording'); await it.sees('playerAt', '0:30');
+  await it.press('Back 5 seconds'); await it.sees('playerAt', '0:25'); await it.button('Pause').waitFor();
+  await it.twice(it.button('Back 5 seconds'), 20); await it.sees('playerAt', '0:15');
+  await it.write('3', 'Place in the recording'); await it.press('Back 5 seconds'); await it.sees('playerAt', '1:00');
+  await it.press('Pause'); await it.button('Play').waitFor(); assert.deepEqual(await it.playing(), []);
+  await it.press('Speed 1×'); assert.equal(await it.speed(), 0.8);
+  await it.press('ano'); await it.press('Next'); await it.sees('task', 'Task b'); await it.sees('playerAt', '1:00'); assert.equal(await it.speed(), 0.8, 'as you left it');
+  await it.press('Speed 0.8×'); await it.press('Speed 0.6×'); assert.equal(await it.speed(), 1);
+});
+
+test('when you can’t listen now, one tap skips what needs sound', async t => {
+  const four = ['1', '2', '3', '4'].map(id => question(id, `Otázka ${id}`, 'ano')), sound = (id, more) => exercise(id, { audio: 'a.mp3', listen: true, items: four.slice(0, 1), ...more });
+  const it = await device(t, { github: githubWith([section('S', [exercise('a', { audio: 'a.mp3', items: four.slice(0, 1) }), sound('b'), sound('s', { kind: 'self', options: undefined }), sound('c'), sound('d', { items: four }), exercise('e', { items: four.slice(0, 1) }), sound('f', { items: four })])]) });
+  const skip = it.button('Can’t listen now? Skip this');
+  await it.connect(); await it.press(/^Start/); await it.sees('task', 'Task a'); assert.equal(await skip.count(), 0, 'this one can do without');
+  await it.press('ano'); await it.press('Next'); await it.sees('task', 'Task b'); await skip.waitFor(); await it.press('ano'); assert.equal(await skip.count(), 0, 'too late for that');
+  await it.press('Next'); await it.sees('task', 'Task s'); await skip.waitFor(); await it.press('Show an example answer'); assert.equal(await skip.count(), 0, 'nor after the example'); await it.press('Got it');
+  await it.sees('task', 'Task c'); await it.tap(skip); await it.sees('task', 'Task e'); await it.press('ano'); await it.press('Next');
+  await it.sees('task', 'Task f'); assert.equal(await skip.count(), 0, 'the button at the bottom does this'); await it.press('Skip this exercise');
+  await it.sees('title', '3 of 3'); await it.sees('context', 'You skipped 9 questions.'); await it.press('Done');
+  await it.press(/^Continue/); await it.sees('task', 'Task c');
 });

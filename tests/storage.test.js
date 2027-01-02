@@ -19,8 +19,9 @@ test('an answer that the database doesn’t take is kept, also when you close th
 });
 
 // Taps on all of these while the phone is still busy with saving. Some of them may be switched off by then.
-async function whileBusy(it, ...names) {
+async function whileBusy(it, first, ...names) {
   const done = await it.busy();
+  await it.press(first); await it.page.waitForTimeout(750);
   for (const name of names) { await it.button(name).click({ force: true }); await it.page.waitForTimeout(450); }
   await done();
 }
@@ -36,7 +37,7 @@ test('on a slow phone, tapping again neither answers nor skips the next question
   await whileBusy(it, 'ano', 'Next', 'Next'); await it.sees('question', 'Dva');
   await whileBusy(it, 'ne', 'Count as right', 'Count as right'); await it.sees('question', 'Tři');
   await whileBusy(it, 'ne', 'Count as right', 'Next'); await it.sees('task', 'Task t'); await it.sees('question', 'Jedna');
-  await whileBusy(it, 'ano', 'Next', 'Next'); await it.sees('question', 'Dva');
+  await whileBusy(it, 'ano', 'Next', 'ne', 'Next'); await it.sees('question', 'Dva');
   await it.press('ano'); await it.press('Next'); await it.sees('question', 'Tři'); await it.press('ne'); await it.press('Next');
   await it.sees('title', '2 of 3'); await whileBusy(it, 'Count as right', 'Practise the misses');
   await it.page.waitForTimeout(100);
@@ -58,7 +59,7 @@ test('on a slow phone, a second tap below several questions doesn’t skip the n
   for (const n of [1, 2, 3, 4]) await it.row(n).press('Show');
   const done = await it.busy(), next = it.button('Next');
   await it.press('Next'); await it.page.waitForTimeout(450); await next.click({ force: true });
-  await done(); await it.sees('row', 'Dva 4'); await it.press('Skip these'); await it.sees('row', 'Tři 4');
+  await done(); await it.sees('row', 'Dva 4'); await it.press('Skip this exercise'); await it.sees('row', 'Tři 4');
   // After “Stop” nothing counts any more.
   await it.row(1).press('Show'); const stopped = await it.busy();
   await it.press('Stop'); await it.row(2).button('Show').click({ force: true });

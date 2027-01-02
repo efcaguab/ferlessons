@@ -29,7 +29,7 @@ test('without a connection your lessons are there with their sound, and the app 
   await it.connect(); await it.installed();
   hub.online = false; await it.context.setOffline(true);
   await it.reopen(); await it.press(/^Start/);
-  await it.playSound(); assert.deepEqual(await it.playing(), ['the sound']);
+  await it.press('Play'); assert.deepEqual(await it.playing(), ['the sound']);
   await it.press('ano'); await it.press('Next'); await it.press('Stop'); await it.sees('lessonName', /1\/2/);
   const failed = it.page.waitForEvent('requestfailed');  // the first look at GitHub
   await it.reopen(); await failed; await it.page.waitForTimeout(100); await it.sees('lessonName', /1\/2/); assert.equal(await it.count('notice'), 0);

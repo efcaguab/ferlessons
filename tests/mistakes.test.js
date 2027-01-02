@@ -18,7 +18,7 @@ const withQuestion = (more, kind = 'pick') => withExercise({ kind, items: [{ ...
 const everything = lesson({ number: 3, about: 'What it is for', sections: [{ title: 's', test: true, exercises: [
   {
     ...exercise, example: 'Like this', note: 'A rule', text: 'Tea 20', textTitle: 'Menu', added: true, with: true, tip: 'Why', hint: 'Look',
-    audio: 'a.mp3', unkeyed: true, from: 'A guide', items: [{ ...question, options: ['a', 'c'], image: 'a.jpg', voice: 'a.m4a' }],
+    audio: 'a.mp3', listen: true, unkeyed: true, from: 'A guide', items: [{ ...question, options: ['a', 'c'], image: 'a.jpg', voice: 'a.m4a', rule: 'A' }],
   },
   { ...exercise, id: 'f', kind: 'self', write: ['One', ''] },
 ] }] });
@@ -38,7 +38,7 @@ test('a lesson without mistakes has none', () => {
 });
 
 test('each mistake in a lesson is named, and named once', () => {
-  const texts = ['hint', 'tip', 'from', 'note', 'text', 'example'], truths = ['with', 'added', 'unkeyed'];
+  const texts = ['hint', 'tip', 'from', 'note', 'text', 'example'], truths = ['with', 'added', 'unkeyed', 'listen'];
   const exercises = list => lesson({ sections: [{ title: 's', exercises: list }] });
   const wrong = {
     'format should be 1': [lesson({ format: 2 }), lesson({ format: undefined })],
@@ -56,7 +56,8 @@ test('each mistake in a lesson is named, and named once', () => {
     'e: textTitle should be a text': [withExercise({ text: 'Tea 20', textTitle: 5 })],
     'e: textTitle needs a text': [withExercise({ textTitle: 'Menu' })],
     'e: textTitle is empty': [withExercise({ text: 'Tea 20', textTitle: '' })],
-    ...Object.fromEntries(truths.map(field => [`e: ${field} should be true or false`, ['x', 1, null].map(value => withExercise({ [field]: value }))])),
+    ...Object.fromEntries(truths.map(field => [`e: ${field} should be true or false`, ['x', 1, null].map(value => withExercise({ audio: 'a.mp3', [field]: value }))])),
+    'e: listen needs an audio': [withExercise({ listen: true })],
     'e: write is only for self': [withExercise({ write: ['a'] })],
     'e: write should be a list of headings': ['a', [1], null].map(write => withExercise({ kind: 'self', write })),
     'e: items should be a list of questions': [withExercise({ items: [] }), withExercise({ items: 'abc' }), withExercise({ items: [null] })],
@@ -88,6 +89,16 @@ test('each mistake in a lesson is named, and named once', () => {
   }
   assert(problemsInLesson(null).length);
   assert.deepEqual(problemsInLesson(everything, file => file !== 'a.jpg'), ['e question 1: no file a.jpg']);
+});
+
+test('a rule is how one line of the grammar box begins', () => {
+  const problems = (rule, note) => problemsInLesson(withExercise({ note, items: [{ ...question, rule }] }));
+  const note = 'Vidím…\nMa: psa\nF: kočku\n\nF: also this';
+  for (const rule of ['Ma:', ['Ma:', 'Vidím'], []]) assert.deepEqual(problems(rule, note), []);
+  assert.deepEqual(problems(['Ma:', 'N:', 'F:'], note), ['e question 1: “N:” should be how one line of the note begins', 'e question 1: “F:” should be how one line of the note begins']);
+  assert.deepEqual(problems('Ma:'), ['e question 1: “Ma:” should be how one line of the note begins']);
+  for (const rule of ['', 5, [5], null]) assert.deepEqual(problems(rule, note), ['e question 1: rule should be a text, or a list of texts']);
+  assert.deepEqual(problemsInLesson(withExercise({ note, kind: 'self', items: [{ ...question, rule: 'Ma:' }] })), ['e question 1: a rule explains a miss, and here there is none']);
 });
 
 test('each mistake in a list of lessons is named', () => {

@@ -11,6 +11,13 @@ export const section = (title, exercises, more) => ({ title, exercises, ...more 
 export const lesson = (id, title, sections, more) => JSON.stringify({ format: 1, id, title, sections, ...more });
 export const course = (...ids) => JSON.stringify({ format: 1, id: 'c', title: 'My course', language: 'cs', lessons: ids.map(id => ({ id, file: `${id}/lesson.json` })) });
 
+// A recording that a browser can really play, with so many seconds of silence. It is a WAV file with only such signs that it
+// can be a text, like all other files here.
+export function recording(seconds) {
+  const size = 8000 * seconds, number = (n, bytes) => String.fromCharCode(...Array.from({ length: bytes }, (_, i) => (n >> (8 * i)) & 255));
+  return `RIFF${number(size + 36, 4)}WAVEfmt ${[[16, 4], [1, 2], [1, 2], [8000, 4], [8000, 4], [1, 2], [8, 2]].map(([n, bytes]) => number(n, bytes)).join('')}data${number(size, 4)}${'@'.repeat(size)}`;
+}
+
 // GitHub with one course, and in it the lesson “First” with these sections. Its recordings are the sound of an exercise, and
 // a voice that says an answer. `files` has others to put there, or null to leave one out.
 export const ONE = [section('S', [exercise('e', { task: 'Choose', audio: 'a.mp3' })])];

@@ -35,12 +35,14 @@ test('at GitHub’s limit the app asks nothing until GitHub says so, and then go
 
 test('a new token works at once, also while the app waits for GitHub', async t => {
   const hub = githubWith(), it = await device(t, { github: hub });
-  await it.connect();
-  hub.fail = () => limited({ 'retry-after': '3000' });
-  await it.press('Settings'); await it.press('Sync now'); await it.page.getByText(/Too many requests/).waitFor();
-  hub.fail = () => 0;
-  await it.press('Disconnect'); await it.button('Connect').waitFor(); await it.press('Back'); await it.connect();
-  assert.equal(await it.count('notice'), 0);
+  await it.connect(); await it.press('Settings');
+  const connectAgain = async () => { await it.disconnect(); await it.press('Back'); await it.connect(); };
+  for (const change of [() => it.useToken('good'), connectAgain]) {
+    hub.fail = () => limited({ 'retry-after': '3000' });
+    await it.press('Sync now'); await it.sees('notice', 'Too many requests');
+    hub.fail = () => 0;
+    await change(); await it.gone('notice');
+  }
 });
 
 // A phone with an answer that isn't on GitHub yet, and a new recording that it doesn't have. Before the connection comes
@@ -112,7 +114,7 @@ test('when the list of files is cut off, nothing is removed from the phone', asy
   await it.connect();
   hub.files.set('courses/c/l1/new.mp3', 'a new sound'); hub.cut = 2;  // the list has no sound any more
   await it.sync();
-  await it.press(/^Start/); await it.playSound(); assert.deepEqual(await it.playing(), ['the sound']);
+  await it.press(/^Start/); await it.press('Play'); assert.deepEqual(await it.playing(), ['the sound']);
 });
 
 test('after a failure the app asks for no more files', async t => {
@@ -126,7 +128,7 @@ test('after a failure the app asks for no more files', async t => {
 test('the Settings screen counts down the files that are still to come', async t => {
   const hub = githubWith(ONE, { 'courses/c/l1/b.mp3': 'another sound' }), it = await device(t, { github: hub });
   const go = hub.hold('another sound');
-  await it.tryToConnect(); await it.page.getByText('Getting 1 files…').waitFor();
+  await it.tryToConnect(); await it.page.getByText('Getting 1 file…').waitFor();
   go(); await it.button('Settings').waitFor();
 });
 
@@ -135,7 +137,7 @@ test('when the phone stops the app while the sound comes in, the rest comes when
   await first.tryToConnect(); await eventually(() => hub.asked(sound), 1);
   const it = await first.stopAndOpen(); go();
   await it.sees('lessonName', 'First'); await eventually(() => hub.asked(sound), 2);
-  await it.press(/^Start/); await it.playSound(); assert.deepEqual(await it.playing(), ['the sound']);
+  await it.press(/^Start/); await it.press('Play'); assert.deepEqual(await it.playing(), ['the sound']);
 });
 
 test('the same when the phone had cleared the database before', async t => {
@@ -146,7 +148,7 @@ test('the same when the phone had cleared the database before', async t => {
   await first.reopen(); await eventually(() => hub.asked(sound), asked + 1);
   const it = await first.stopAndOpen(); go();
   await eventually(() => hub.asked(sound), asked + 2);
-  await it.press(/^Start/); await it.playSound(); assert.deepEqual(await it.playing(), ['the sound']);
+  await it.press(/^Start/); await it.press('Play'); assert.deepEqual(await it.playing(), ['the sound']);
 });
 
 test('a wait of more than an hour is not believed, because then the clock was changed', async t => {
@@ -222,6 +224,6 @@ test('after you made room and connected again, the sound comes in', async t => {
   const { hub, it } = await behind(t, long, { room: 200000 });
   await it.sees('notice', /no room left/);
   hub.files.set('courses/c/l1/new.mp3', 'a short sound');  // now it fits
-  await it.press('Settings'); await it.press('Disconnect'); await it.button('Connect').waitFor(); await it.press('Back'); await it.connect();
+  await it.press('Settings'); await it.disconnect(); await it.press('Back'); await it.connect();
   assert.equal(hub.asked(`git/blobs/${shaOf('a short sound')}`), 1); assert.equal(await it.count('notice'), 0);
 });

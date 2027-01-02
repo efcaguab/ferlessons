@@ -24,7 +24,7 @@ const server = createServer(async (request, reply) => {
   const name = new URL(request.url, 'http://x').pathname.slice(1) || 'index.html';
   try {
     const body = changed[name] ?? await readFile(new URL(`../../${name}`, import.meta.url));
-    reply.writeHead(200, { 'content-type': TYPES[extname(name)], 'cache-control': 'no-cache' }).end(body);
+    reply.writeHead(200, { 'content-type': TYPES[extname(name)], 'cache-control': 'no-cache', 'last-modified': 'Fri, 01 Jan 2027 23:59:00 GMT' }).end(body);
   } catch { reply.writeHead(404).end(); }
 });
 await new Promise(done => server.listen(0, '127.0.0.1', done));
@@ -84,20 +84,27 @@ async function openTab(context, before) {
 
 // What the tests call the parts of the screens.
 const PARTS = {
-  title: 'h1', message: 'main:not([hidden]) > [role=status]', celebration: 'dialog',
-  // The first screen. `start` has the large buttons at the top, and `notice` says that the sync doesn’t work.
-  start: '.start', notice: '.notice', goal: '.goal', goalBar: '.goal progress', weekday: '.week li',
+  title: 'h1', message: 'main:not([hidden]) > [role=status]', celebration: '.goal-met', sheet: '.sheet',
+  // The first screen. `start` has the large buttons at the top, and `notice` says that the sync doesn’t work, like on the
+  // Settings screen.
+  start: '.start', notice: 'main:not([hidden]) .notice:not([hidden])', goal: '.goal', goalBar: '.goal progress', weekday: '.week li',
   course: '#home h2', lesson: '.lesson', lessonName: '.lesson h3', lessonPart: '.lesson details:not(.fold) > summary',
   exercise: '.exercise', exerciseBelow: '.exercise.with',
-  // What belongs to the exercise. Later it is folded into one line: `brief`.
-  context: '#context', task: '#context h2', brief: '.brief summary', example: '.example', textTitle: '.text summary', sound: '#practice audio',
+  // What belongs to the exercise. A `chip` opens more of it over the page. `place` says where a question is from, and
+  // whether you have seen it before.
+  context: '#context', task: '#context h2', place: '.place', example: '.example', chip: '.chip', player: '.player', playerAt: '.player > small',
   goalLine: '.goal-line small', goalLineBar: '.goal-line progress',
-  // A question and its answer. `model` is the example answer, and `rule` the grammar that shows after a miss.
-  question: '.sentence', hint: '.hint', choice: '.choices button', gap: '.gap', nextGap: '.gap.next', placed: '.placed button', box: '#question textarea',
-  model: '.model', verdict: '#verdict', rule: '#verdict .rule',
-  // Several questions on one screen. `row` is one of them, and `result` shows once it is answered.
-  // `goOn` is the button below them, once it stands out.
-  row: '.rows li', result: '.result.shown', resultRight: '.result.right', footer: '#practice footer', goOn: '#practice footer .main',
+  // A question and its answer. `model` is the example answer. After an answer, what you gave is green (`right`) or red
+  // (`wrong`), with a small `sign`, and `heard` says it to VoiceOver on a screen with several questions. After a miss, `rule`
+  // has what the grammar says about it. There, the line that explains it is `marked`, and each `gender` has its colour.
+  // In what you wrote, and in what is right, the `letters` that differ have a line below them.
+  question: '.sentence', hint: '.hint', choice: '.choices button', gap: '.gap', nextGap: '.gap.next', number: '.number', box: '#question textarea',
+  model: '.model', verdict: '#verdict',
+  right: '.gap.right b, .choices .right, input.right', wrong: '.gap.wrong b, .choices .wrong, input.wrong', sign: '.sign', heard: '.only-heard',
+  chosen: '.choices .chosen', rule: '.rule', marked: '.rule .this', gender: '.row b', letters: 'u', mine: '.mine',
+  // Several questions on one screen. `row` is one of them. What you type or say has its result below it. `goOn` is the
+  // button at the bottom, once it stands out.
+  row: '.rows li', result: '.result.shown', footer: '#practice footer', goOn: '#practice footer .main',
   // The end.
   missed: '.missed', solution: '.missed .solution',
 };
@@ -113,11 +120,15 @@ class Device {
 
   // ---------- What a person does ----------
 
-  // The app ignores a second tap in the same place within a moment (screens/taps.js). Then this taps again, as a person
-  // would, so one press can be two taps with half a second in between.
+  // The app ignores a tap that comes too soon after another one (screens/taps.js). Then this taps again, as a person would:
+  // after half a second, and if need be after a second more.
   async tap(what) {
     await what.click();
-    if (await this.page.evaluate(() => window.ignored).catch(() => false)) { await this.page.waitForTimeout(450); await what.click(); }
+    for (const wait of [450, 1050, 1050]) {
+      if (!await this.page.evaluate(() => window.ignored).catch(() => false)) return;
+      await this.page.waitForTimeout(wait);
+      await what.click();
+    }
   }
   press = name => this.tap(this.button(name));
   unfold = title => this.tap(this.where.locator('summary', { hasText: title }));
@@ -169,6 +180,9 @@ class Device {
     await this.write(token, 'Token');
     await this.press('Connect');
   }
+  // These two start on the Settings screen, and stay there.
+  async useToken(token) { await this.unfold('Use a new token'); await this.write(token, 'New token'); await this.press('Use this token'); }
+  async disconnect() { await this.press('Disconnect this device'); await this.press('Disconnect'); await this.button('Connect').waitFor(); }
   // Syncs from the Settings screen, and goes back.
   async sync() {
     await this.press('Settings'); await this.press('Sync now');
@@ -274,18 +288,18 @@ class Device {
 
   // ---------- What a person hears ----------
 
-  // Starts and stops the recording of the exercise.
-  playSound = () => this.page.locator('#practice audio[src]').evaluate(e => e.play());
-  pauseSound = () => this.page.locator('#practice audio').evaluate(e => e.pause());
   // Everything so far, in order: 'notes' for a sound that the app makes, or the text in the file of a recording (see ears.js).
-  async heard() {
+  // `silent` is for what you would also hear in the silent mode of an iPhone.
+  async heard({ silent = false } = {}) {
     await this.page.waitForFunction(() => window.heard.every(({ what }) => what));
-    return this.page.evaluate(() => window.heard.map(({ what }) => what).filter((what, i, all) => what !== 'notes' || all[i - 1] !== 'notes'));
+    return this.page.evaluate(silent => window.heard.filter(({ alone }) => alone || !silent).map(({ what }) => what).filter((what, i, all) => what !== 'notes' || all[i - 1] !== 'notes'), silent);
   }
   // The voice waits for the sound of a right answer, so this waits a little longer before it says what there was to hear.
   listen = async () => { await this.page.waitForTimeout(600); return this.heard(); };
   // The recordings that play now.
   playing = async () => { await this.heard(); return this.page.evaluate(() => [...window.playing.values()].map(({ what }) => what)); };
+  // How fast the recording of the exercise plays, such as 0.8.
+  speed = () => this.page.locator('.player audio').evaluate(e => e.playbackRate);
   // How many waves the app has made for its own sounds. Each note is three of them.
   waves = () => this.page.evaluate(() => window.heard.filter(({ what }) => what === 'notes').length);
 }

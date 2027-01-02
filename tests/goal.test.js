@@ -14,9 +14,9 @@ const device = (t, options) => anyDevice(t, { date: noon(TODAY), ...options });
 const answersOn = (day, n) => Array.from({ length: n }, (_, i) => ({ q: `c/l1/old/${i}`, t: noon(day) - 36e5 + i, r: 'right' }));
 // GitHub with these sections, and `today` answers of another device.
 const withAnswers = (sections, today, earlier = []) => githubWith(sections, answersOf('other', [...earlier, ...answersOn(TODAY, today)]));
-// The line at the top while you practise, such as '38/40'. Its bar has to say the same.
+// The line at the top while you practise, such as '38/40' or 'Goal met: 41'. Its bar has to say the same.
 async function line(it) {
-  const text = await it.read('goalLine'), [done, goal] = text.split('/').map(Number);
+  const text = await it.read('goalLine'), [done, goal = 40] = text.match(/\d+/g).map(Number);
   assert.equal(await it.filled('goalLineBar'), Math.min(done / goal, 1), 'the bar at the top');
   return text;
 }
@@ -27,14 +27,14 @@ test('the goal counts every question once, also from another device, and says so
   await it.press(/^Start/); assert.equal(await line(it), '37/40');
   await it.press('ne'); assert.equal(await it.verdict(), 'Not yet'); assert.equal(await line(it), '38/40');
   await it.press('Count as right'); await it.sees('question', 'Question 2'); assert.equal(await line(it), '38/40');
-  await it.press('ano'); await it.press('Next'); await it.press('ano'); assert.equal(await line(it), '40/40');
+  await it.press('ano'); await it.press('Next'); await it.press('ano'); assert.equal(await line(it), 'Goal met: 40');
   assert.equal(await it.count('celebration'), 0, 'not over the verdict');
   const waves = await it.waves();
   await it.press('Next'); await it.sees('celebration', /Done for today[^]*40 questions\. That makes 2 days this week\./);
   assert.equal(await it.waves() - waves, 12, 'four notes of three waves');
   await it.press('Keep going'); assert.equal(await it.count('celebration'), 0);
   await it.sees('question', 'Question 4');
-  await it.press('ano'); await it.press('Next'); assert.equal(await line(it), '41/40'); assert.equal(await it.count('celebration'), 0);
+  await it.press('ano'); await it.press('Next'); assert.equal(await line(it), 'Goal met: 41'); assert.equal(await it.count('celebration'), 0);
   await it.press('Stop'); await it.sees('goal', 'Done for today 41 questions'); assert.equal(await it.count('celebration'), 0);
   assert.equal(await it.filled('goalBar'), 1);
 });
@@ -52,7 +52,7 @@ test('a question that comes back counts once, and speaking counts too', async t 
 
 test('at midnight a new day starts, also in the middle of it, and the goal of yesterday isn’t celebrated today', async t => {
   const night = new Date(2027, 0, TODAY, 23, 59), it = await device(t, { date: night, github: withAnswers(single(8), 39) });
-  await it.connect(); await it.press(/^Start/); await it.press('ano'); assert.equal(await line(it), '40/40');
+  await it.connect(); await it.press(/^Start/); await it.press('ano'); assert.equal(await line(it), 'Goal met: 40');
   await it.page.clock.runFor(2 * 60000);
   await it.press('Next'); await it.sees('question', 'Question 2'); assert.equal(await it.count('celebration'), 0);
   await it.press('ano'); assert.equal(await line(it), '1/40'); await it.press('Next'); await it.sees('question', 'Question 3');
@@ -62,8 +62,8 @@ test('at midnight a new day starts, also in the middle of it, and the goal of ye
 
 test('stopping right after the answer that meets the goal, and stopping from there', async t => {
   const first = await device(t, { github: withAnswers(single(8), 39) });
-  await first.connect(); await first.press(/^Start/); await first.press('ano'); await first.press('Stop');
-  await first.sees('celebration', 'Done for today');
+  await first.connect(); await first.press(/^Start/); await first.press('Sound'); await first.press('ano'); await first.press('Stop');
+  await first.sees('celebration', 'Done for today'); assert.equal(await first.waves(), 0, 'no tune with the sound off');
   assert.equal(await first.read('celebration'), 'Done for today 40 questions. M T W T F S S Done', 'the first day of this week');
   await first.press('Done');
   await first.sees('goal', 'Done for today'); assert.equal(await first.read('goal'), 'Done for today M T W T F S S');
@@ -93,7 +93,7 @@ test('stopping while the answer that meets the goal is still being saved', async
 test('the tune for the goal doesn’t go over a recording that plays on', async t => {
   const meet = async items => {
     const it = await device(t, { github: withAnswers([section('Part', [exercise('e', { audio: 'a.mp3', items }), ...single(1)[0].exercises])], 39) });
-    await it.connect(); await it.press(/^Start/); await it.playSound(); await it.press('ano');
+    await it.connect(); await it.press(/^Start/); await it.press('Play'); await it.press('ano');
     const waves = await it.waves();
     await it.press('Next'); await it.sees('celebration', 'Done for today');
     return [await it.waves() - waves, await it.playing()];
@@ -114,7 +114,7 @@ test('with several questions on one screen, the goal waits until you go on', asy
   const it = await device(t, { github: withAnswers([section('Part', [exercise('e', { items: many(5) })])], 37) });
   await it.connect(); await it.press(/^Start/);
   for (const n of [1, 2, 3, 4, 5]) await it.row(n).press('ano');
-  assert.equal(await line(it), '42/40'); assert.equal(await it.count('celebration'), 0);
+  assert.equal(await line(it), 'Goal met: 42'); assert.equal(await it.count('celebration'), 0);
   await it.press('Next'); await it.sees('celebration', /42 questions/);
 });
 
@@ -176,6 +176,6 @@ test('a finished test that is taken again counts at its end, and the line above 
   const top = async () => (await it.part('question').boundingBox()).y, before = await top();
   await it.press('ano'); assert.equal(await top(), before); await it.press('Next');
   for (let i = 1; i < 4; i++) { await it.press('ano'); await it.press('Next'); assert.equal(await it.count('celebration'), 0); }
-  await it.sees('title', '4 of 4'); assert.equal(await line(it), '41/40');
+  await it.sees('title', '4 of 4'); assert.equal(await line(it), 'Goal met: 41');
   await it.press('Done'); await it.sees('celebration', /41 questions/);
 });

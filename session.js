@@ -3,21 +3,23 @@
 import { COMES_BACK, fitsOneScreen } from './rules.js';
 
 export class Session {
-  // `questions` is what to practise, in this order. In a review, questions from a test are like all others.
+  // `questions` is what to practise, in this order. Those that are also in `back` came back from earlier. They go one at a
+  // time, and when they are from a test, they are like all others.
   // `states` is what earlier answers say about a question, by its key (statesOf in rules.js), and `all` has the questions of
   // all lessons. They are for a test of which you did a part before.
-  constructor(questions, { review = false, states = new Map(), all = questions } = {}) {
-    this.review = review;
+  constructor(questions, { back = [], states = new Map(), all = questions } = {}) {
+    this.back = new Set(back);
     this.states = states;
     this.all = all;
     this.queue = [...questions];  // still to ask
+    this.taken = [];  // on the screen now
     this.test = null;  // the section of the test that you are in the middle of
     this.noted = new Map();  // question → its answer in that test
     this.reported = new Set();  // the tests whose results you have seen
     this.tries = new Map();  // question → how often you have answered it
     this.scored = new Set();  // the questions in the score at the end
     this.missed = new Set();  // those of them that you missed
-    this.skipped = new Set();  // left without an answer on a screen with several
+    this.skipped = new Set();  // left without an answer
     this.later = new Set();  // still to get right, on another occasion
   }
 
@@ -28,15 +30,26 @@ export class Session {
   // screen, because they aren't in the queue any more after this.
   take() {
     const [first] = this.queue;
-    if (!first) return [];
-    if (this.inTest(first)) this.test = first.section;
-    if (!this.sharesScreen(first)) return [this.queue.shift()];
-    const end = this.queue.findIndex(q => q.exercise !== first.exercise);
+    if (first && this.inTest(first)) this.test = first.section;
+    return this.taken = this.takeWhile(q => q === first || (q.exercise === first.exercise && this.sharesScreen(first) && this.sharesScreen(q)));
+  }
+
+  // Takes the first ones of the queue, for as long as `fits` says yes.
+  takeWhile(fits) {
+    const end = this.queue.findIndex(q => !fits(q));
     return this.queue.splice(0, end < 0 ? this.queue.length : end);
   }
 
-  // Whether the questions of this exercise share a screen. A test and a review always go one at a time.
-  sharesScreen({ section, exercise }) { return !this.review && !section.test && fitsOneScreen(exercise); }
+  // Whether a question shares its screen with the others of its exercise. A test, and what came back, always go one at a time.
+  sharesScreen(question) { return !this.back.has(question) && !question.section.test && fitsOneScreen(question.exercise); }
+
+  // The number of a question in its exercise, as you go through it. Those that you answered on another day count too.
+  numberOf({ exercise }) {
+    return exercise.items.length - this.queue.filter(q => q.exercise === exercise && !this.back.has(q) && !this.askedBefore(q)).length;
+  }
+
+  // Whether you have answered a question before in this session. After the results of a test, its misses are asked again.
+  askedBefore(question) { return this.tries.has(question) || this.reported.has(question.section); }
 
   // Misses that come back at once, all together: after a test, or after a screen with several questions.
   askAgain(questions) { this.queue.unshift(...questions); }
@@ -46,7 +59,7 @@ export class Session {
   // Speaking and writing have no right answer, so they aren't in the score, and a test has its own.
   count(question, result) {
     this.tries.set(question, (this.tries.get(question) ?? 0) + 1);
-    if (question.exercise.kind === 'self' || (question.section.test && !this.review)) return;
+    if (question.exercise.kind === 'self' || (question.section.test && !this.back.has(question))) return;
     this.scored.add(question);
     if (result !== 'right') this.missed.add(question);
   }
@@ -64,8 +77,9 @@ export class Session {
   // questions that share a screen: then just after them.
   putBack(question) {
     const { queue } = this, test = queue.findIndex(q => this.inTest(q));
+    const inMiddle = at => [queue[at - 1], queue[at]].every(q => q && this.sharesScreen(q)) && queue[at - 1].exercise === queue[at].exercise;
     let at = test < 0 ? COMES_BACK : Math.min(COMES_BACK, test);
-    while (queue[at] && this.sharesScreen(queue[at]) && queue[at].exercise === queue[at - 1].exercise) at++;
+    while (inMiddle(at)) at++;
     queue.splice(at, 0, question);
   }
 
@@ -78,10 +92,13 @@ export class Session {
   // Questions that you left without an answer on a screen with several. Those that you had missed before are for another day.
   skip(questions) { for (const q of questions) (this.tries.has(q) ? this.later : this.skipped).add(q); }
 
+  // When you can't listen now: skips what is on the screen, and what comes right after it and needs sound too.
+  skipSound() { this.skip([...this.taken, ...this.takeWhile(q => q.exercise.listen)]); }
+
   // ---- Tests
 
   // Whether the result has to wait until the end of a test. When you have seen the results, its questions are like others.
-  inTest({ section }) { return Boolean(section.test) && !this.review && !this.reported.has(section); }
+  inTest(question) { return Boolean(question.section.test) && !this.back.has(question) && !this.reported.has(question.section); }
 
   // Keeps an answer in a test. Returns whether to save it now. When you take a test again, its answers are saved at the end,
   // so that one you stop leaves no trace.

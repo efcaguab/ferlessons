@@ -51,6 +51,20 @@ function walk(session, answer) {
   throw new Error(`It never ends: ${screens.slice(0, 50).join(' ')} …`);
 }
 
+test('the number of a question in its exercise goes up by one each time, whatever you did before', () => {
+  const numbers = (session, missed = []) => {
+    const all = [];
+    for (let [q] = session.take(); q; [q] = session.take()) {
+      all.push(session.askedBefore(q) ? 'once more' : session.back.has(q) ? 'back' : session.numberOf(q));
+      session.answer(q, missed.includes(nameOf(q)) && !session.askedBefore(q) ? 'wrong' : 'right');
+    }
+    return all;
+  };
+  const questions = from(single('a', 7)), [one, two, ...others] = questions;
+  assert.deepEqual(numbers(new Session(questions.slice(1)), ['a3']), [2, 3, 4, 5, 6, 7, 'once more'], 'the first one was on another day');
+  assert.deepEqual(numbers(new Session([one, ...others, two], { back: [one, two] })), ['back', 3, 4, 5, 6, 7, 'back']);
+});
+
 test('a miss comes back after four others, or at the end when fewer are left, until you get it right', () => {
   assert.equal(play(new Session(from(single('a', 7))), { misses: 'a1 a6' }), 'a1 a2 a3 a4 a5 a1 a6 a7 a6');
   assert.equal(play(new Session(from(single('a', 6))), { misses: 'a1 a1 a1' }), 'a1 a2 a3 a4 a5 a1 a6 a1 a1');
@@ -62,7 +76,6 @@ test('short questions share a screen, the misses come back at once, and another 
   assert.equal(play(new Session(from(single('a', 5), many('b', 4))), { misses: 'a1' }), 'a1 a2 a3 a4 a5 a1 (b1 b2 b3 b4)', 'just before them is fine');
   assert.equal(play(new Session(from(many('a', 4), many('b', 4)))), '(a1 a2 a3 a4) (b1 b2 b3 b4)', 'each exercise has its own screen');
   assert.equal(play(new Session(from(many('a', 3)))), 'a1 a2 a3', 'too few to share one');
-  assert.equal(play(new Session(from(many('a', 4)), { review: true })), 'a1 a2 a3 a4', 'a review goes one at a time');
 });
 
 test('a speaking question comes back too, but not when it is the last one: then it waits for another day', () => {
@@ -154,10 +167,36 @@ test('a test is a new one when its questions aren’t in your lessons any more, 
   session.take(); assert.equal(session.note(q, { q: q.key, t: 1, r: 'right' }), true); assert.deepEqual(session.endTest().unsaved, []);
 });
 
-test('in a review, a question from a test is like all others', () => {
-  const session = new Session(all(section('Test', [many('t', 6)], { test: true })), { review: true });
+// A session with these questions, of which the first `n` came back.
+const startingWith = (n, questions) => new Session(questions, { back: questions.slice(0, n) });
+
+test('what came back goes first, one at a time, and then the new questions', () => {
+  const questions = from(many('a', 6), single('b', 1)), [a1, a2, ...others] = questions;
+  assert.equal(play(startingWith(2, questions)), 'a1 a2 (a3 a4 a5 a6) b1');
+  assert.equal(play(new Session(questions, { back: [a1, others.at(-1)] })), 'a1 (a2 a3 a4 a5 a6) b1', 'others can come back after the new ones');
+  assert.equal(play(startingWith(4, questions.slice(0, 4))), 'a1 a2 a3 a4');
+});
+
+test('a miss among what came back is never one of the questions that share a screen, but can come just before them', () => {
+  const [a1, a2, ...others] = from(many('a', 6), single('b', 1));
+  assert.equal(play(startingWith(2, [a1, a2, ...others]), { misses: 'a1' }), 'a1 a2 (a3 a4 a5 a6) a1 b1');
+  assert.equal(play(startingWith(1, [a1, ...others.slice(0, 2), a2]), { misses: 'a1' }), 'a1 (a3 a4 a2) a1');
+  assert.equal(play(startingWith(5, from(single('m', 1), single('x', 3), many('c', 6))), { misses: 'm1' }), 'm1 x1 x2 x3 c1 m1 (c2 c3 c4 c5 c6)');
+  assert.equal(play(startingWith(1, from(single('m', 1), many('b', 4), many('c', 4))), { misses: 'm1' }), 'm1 (b1 b2 b3 b4) m1 (c1 c2 c3 c4)', 'or between two of these screens');
+});
+
+test('what came back from a test is like all other questions', () => {
+  const session = startingWith(6, all(section('Test', [many('t', 6)], { test: true })));
   assert.equal(play(session, { misses: 't1' }), 't1 t2 t3 t4 t5 t1 t6');
   assert.equal(session.summary().asked, 6);
+});
+
+test('it knows which questions you have answered before', () => {
+  const session = new Session(all(section('S', [single('a', 1)]), section('Test', [many('t', 1)], { test: true }))), seen = [];
+  const [a] = session.take(); seen.push(session.askedBefore(a)); session.answer(a, 'wrong'); seen.push(session.askedBefore(session.take()[0]));
+  const [t] = session.take(); seen.push(session.askedBefore(t)); session.note(t, { q: t.key, t: 1, r: 'wrong' });
+  session.endTest(); session.askAgain([t]); seen.push(session.askedBefore(session.take()[0]));
+  assert.deepEqual(seen, [false, true, false, true]);
 });
 
 // Sessions that nobody thought of, with the promises of the README that hold for all of them.
@@ -166,25 +205,27 @@ test('whatever the exercises and your answers, nothing is left out, a test is ne
     const random = chance(seed), number = n => 1 + Math.floor(random() * n);
     const exercises = s => Array.from({ length: number(3) }, (_, e) => anyOf([many, single, speaking], random)(`${'abcd'[s]}${'xyz'[e]}`, number(6)));
     const sections = Array.from({ length: number(4) }, (_, s) => section(`S${s}`, exercises(s), { test: random() < 0.3 }));
-    const questions = all(...sections), session = new Session(questions, { review: random() < 0.2 }), results = new Map(questions.map(q => [nameOf(q), []]));
+    // Some came back from earlier, and go first.
+    const everything = all(...sections), back = random() < 0.5 ? everything.filter(() => random() < 0.3) : [];
+    const questions = [...back, ...everything.filter(q => !back.includes(q))], session = new Session(questions, { back }), results = new Map(questions.map(q => [nameOf(q), []]));
     const screens = walk(session, q => {
       const r = anyOf(['right', 'right', 'accents', 'wrong', ...(session.sharesScreen(q) ? [null] : [])], random);
       results.get(nameOf(q)).push(r);
       return r;
     });
     const names = screens.flatMap(s => s.replace(/[()]/g, '').split(' ')), here = `seed ${seed}: ${screens.join(' ')}`;
-    assert.deepEqual([...new Set(names.filter(n => !n.includes('/')))], questions.map(nameOf), `in the order of the book, ${here}`);
+    assert.deepEqual([...new Set(names.filter(n => !n.includes('/')))], questions.map(nameOf), `in the order that it was given, ${here}`);
     for (const q of questions) {
       const all = results.get(nameOf(q)), last = all.at(-1);
       if (q.exercise.kind !== 'self') assert(last !== 'wrong', `until you get it right, ${here}`);
       assert(all.slice(0, -1).every(r => r === 'wrong'), `only a miss comes back, ${here}`);
     }
-    if (!session.review) for (const s of sections.filter(s => s.test)) {
-      const own = questions.filter(q => q.section === s).map(nameOf), from = names.indexOf(own[0]);
+    for (const s of sections.filter(s => s.test)) {
+      const own = questions.filter(q => q.section === s && !back.includes(q)).map(nameOf), from = Math.max(0, names.indexOf(own[0]));
       assert.deepEqual(names.slice(from, from + own.length), own, `a test is never interrupted, ${here}`);
     }
     const first = q => results.get(nameOf(q))[0], score = session.summary();
-    const counts = questions.filter(q => q.exercise.kind !== 'self' && (session.review || !q.section.test)).map(first);
+    const counts = questions.filter(q => q.exercise.kind !== 'self' && (back.includes(q) || !q.section.test)).map(first);
     assert.deepEqual([score.asked, score.right, score.skipped],
       [counts.filter(Boolean).length, counts.filter(r => r === 'right').length, questions.filter(q => first(q) === null).length], `the score, ${here}`);
   }

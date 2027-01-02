@@ -2,8 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  alike, answerTo, asRight, choicesFor, dayOf, daysOf, doneOn, dueOn, fitsOneScreen, fromExercise, grade, lessonNow, MOST_CHOICES, MOST_ROWS, rowsOf,
-  shuffled, stateOf, statesOf, unanswered, weekOf,
+  alike, answerTo, asRight, choicesFor, dayOf, daysOf, doneOn, dueOn, fitsOneScreen, fromExercise, grade, inTurn, lessonNow, letterByLetter,
+  MOST_BACK, MOST_CHOICES, MOST_ROWS, rowsOf, shuffled, stateOf, statesOf, toContinue, unanswered, weekOf,
 } from '../rules.js';
 import { anyOf, chance } from './helpers/chance.js';
 
@@ -109,6 +109,45 @@ test('you stay in the lesson of your last answer, also when others are added aro
   assert.equal(lessonNow(all, states).id, '3', 'a review of an earlier lesson doesn’t change it');
 });
 
+// For what came back: `n` questions of an exercise, and what the app knows about them: the level, and the days in January
+// when they were last seen, come back and were first seen.
+const of = (id, n, kind = 'pick') => { const exercise = { id, kind }; return Array.from({ length: n }, (_, i) => ({ key: `${id}${i + 1}`, exercise })); };
+const known = (questions, level, seen, due = 10, first = 1) => questions.map(q => [q.key, { level, due: dayOf(at(due)), first: at(first), last: { t: at(seen) } }]);
+const keysOf = questions => questions.map(q => q.key).join(' '), TENTH = dayOf(at(10));
+
+test('of what came back, misses come first, and then one question from each exercise in turn', () => {
+  const a = of('a', 4), b = of('b', 2), c = of('c', 2), s = of('s', 1, 'self'), all = [...a, ...b, ...s, ...c];
+  const states = new Map([...known(a, 2, 5), ...known(b, 3, 3), ...known(s, 0, 9), ...known(c, 0, 9)]);
+  assert.equal(keysOf(inTurn(all, states, TENTH)), 'c1 c2 s1 b1 a1 b2 a2 a3 a4', 'speaking after the other misses, and b before a because you saw it longer ago');
+  assert.equal(keysOf(inTurn(all, states, TENTH - 1)), '');
+});
+
+test('an exercise that you saw earlier today waits for the others, and what you missed and had right once since is still a miss', () => {
+  const a = of('a', 3), b = of('b', 3);
+  const states = new Map([...known(a.slice(0, 1), 3, 10, 31), ...known(a.slice(1), 2, 4), ...known(b.slice(0, 2), 2, 6), ...known(b.slice(2), 1, 6)]);
+  assert.equal(keysOf(inTurn([...a, ...b], states, TENTH)), 'b3 b1 a2 b2 a3');
+});
+
+test('“Continue” starts with at most ten that came back in a day, but with every miss', () => {
+  const a = of('a', 30), c = of('c', 12), lessons = [{ questions: [...a, ...c, ...of('new', 1)] }], back = states => keysOf(toContinue(lessons, new Map(states), TENTH).back);
+  const waiting = known(a.slice(8), 2, 3), seen = known(a.slice(0, 8), 3, 10, 31);
+  assert.equal(back(waiting).split(' ').length, MOST_BACK);
+  assert.equal(back([...waiting, ...seen]), 'a9 a10', 'eight came earlier today');
+  assert.equal(back([...waiting, ...seen, ...known(c.slice(0, 4), 0, 9)]), 'c1 c2 c3 c4');
+  assert.equal(back([...waiting, ...seen, ...known(c, 0, 9)]), keysOf(c.slice(0, 10)), 'never more than ten in one go');
+  assert.equal(back([...waiting, ...known(a.slice(0, 8), 2, 10, 17, 10)]).split(' ').length, MOST_BACK, 'new ones of today don’t count');
+});
+
+test('“Continue” goes on with the new questions, and then with all else that came back when nothing else is new', () => {
+  const a = of('a', 15), b = of('b', 2), c = of('c', 1), lessons = [a, b, c].map((questions, i) => ({ id: `${i + 1}`, questions })), states = known(a, 2, 3);
+  const go = (...more) => { const { lesson, back, fresh, rest } = toContinue(lessons, new Map(more.flat()), TENTH); return [lesson?.id, back.length, keysOf(fresh), rest.length]; };
+  assert.deepEqual(go(states), ['2', 10, 'b1 b2', 0], 'the next lesson is new too, so the rest waits');
+  assert.deepEqual(go(states, known(c, 2, 2, 30)), ['2', 10, 'b1 b2', 5]);
+  assert.deepEqual(go(states, known(c, 2, 2, 30), known(b, 2, 3)), [undefined, 17, '', 0]);
+  assert.deepEqual(go(), ['1', 0, keysOf(a), 0]);
+  assert.deepEqual(toContinue([], new Map(), TENTH), { lesson: undefined, back: [], fresh: [], rest: [] });
+});
+
 test('an exercise that you choose goes on into the next ones', () => {
   const all = ['a1', 'a2', 'b1', 'b2', 'c1'].map(key => ({ key })), a = all.slice(0, 2), known = (...keys) => new Map(keys.map(key => [key, { level: 2, due: 9 }]));
   const keys = (...args) => fromExercise(...args).map(q => q.key).join(' ');
@@ -124,7 +163,7 @@ test('an exercise that you have done before starts with what you know least', ()
   assert.deepEqual(fromExercise(all, all, states).map(q => q.key), ['c', 'd', 'a', 'b'], 'the lowest level first, and then what was due first');
 });
 
-test('a test stays out of the review until it is finished, and keeps its order when you take it again', () => {
+test('the misses of a test come back only when it is finished, and it keeps its order when you take it again', () => {
   const section = { title: 'Test', test: true }, questions = ['a', 'b'].map(key => ({ key, section }));
   const miss = { q: 'a', t: Date.now(), r: 'wrong', a: 'x' }, half = statesOf([miss]), done = statesOf([miss, { q: 'b', t: Date.now(), r: 'right' }]), today = dayOf(Date.now());
   assert.deepEqual(dueOn(questions, half, today), []);
@@ -172,6 +211,15 @@ test('whatever the list, all that is right is there, and the choices keep the or
     assert(right.every(o => choices.includes(o)));
     assert(choices.length === options.length || choices.length >= Math.max(MOST_CHOICES, right.length + 3), `${choices.length} of ${options.length}`);
   }
+});
+
+test('two texts are compared letter by letter, without capitals and punctuation', () => {
+  const look = (...texts) => { const { one, two, common } = letterByLetter(...texts); return [...[one, two].map(parts => parts.map(p => p.differs ? `[${p.text}]` : p.text).join('')), Math.round(100 * common)]; };
+  assert.deepEqual(look('polevka', 'polévku'), ['pol[e]vk[a]', 'pol[é]vk[u]', 71]);
+  assert.deepEqual(look('dám si osum piv', 'Dám si osm piv!'), ['dám si os[u]m piv', 'Dám si osm piv!', 93]);
+  assert.deepEqual(look('dobrýden', 'Dobrý den!'), ['dobrýden', 'Dobrý[ ]den!', 89], 'a space counts');
+  assert.deepEqual(look('čaj'.normalize('NFD'), 'čaje'), ['čaj', 'čaj[e]', 86], 'an accent can be a sign of its own');
+  assert.deepEqual(look('', 'ano'), ['', '[ano]', 0]); assert.deepEqual(look('', ''), ['', '', 0]);
 });
 
 test('choices look alike by their letters, also at the beginning and the end of a word', () => {

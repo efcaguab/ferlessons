@@ -44,9 +44,10 @@ function problemsInExercise(e, has) {
   if (!KINDS.includes(e.kind)) say(`unknown kind “${e.kind}”`);
   if (!isText(e.task) || !isText(e.source)) say('needs a task and a source');
   for (const field of ['hint', 'tip', 'from', 'note', 'text', 'textTitle', 'example']) if (!isOptional(isString, e[field])) say(`${field} should be a text`);
-  for (const field of ['with', 'added', 'unkeyed']) if (!isOptional(isTruth, e[field])) say(`${field} should be true or false`);
+  for (const field of ['with', 'added', 'unkeyed', 'listen']) if (!isOptional(isTruth, e[field])) say(`${field} should be true or false`);
   if (e.textTitle !== undefined && !e.text) say('textTitle needs a text');
   if (e.textTitle === '') say('textTitle is empty');
+  if (e.listen && !e.audio) say('listen needs an audio');
   if (e.write !== undefined && e.kind !== 'self') say('write is only for self');
   if (!isOptional(x => isListOf(isString, x), e.write)) say('write should be a list of headings');
   for (const text of problemsWithFile(e.audio, 'audio', has)) say(text);
@@ -59,10 +60,11 @@ function problemsInExercise(e, has) {
   return problems;
 }
 
-function problemsInQuestion({ q, a, image, voice, options }, e, has) {
-  const problems = [...problemsWithFile(image, 'image', has), ...problemsWithFile(voice, 'audio', has)];
+function problemsInQuestion({ q, a, image, voice, options, rule }, e, has) {
+  const problems = [...problemsWithFile(image, 'image', has), ...problemsWithFile(voice, 'audio', has), ...problemsInRule(rule, e.note)];
   const choices = options ?? e.options ?? [];
   if (e.kind === 'self' && voice !== undefined && a === undefined) problems.push('a voice needs an answer to say');
+  if (e.kind === 'self' && rule !== undefined) problems.push('a rule explains a miss, and here there is none');
   if (!isString(q)) problems.push('has no q');
   else if (!isListOf(isString, choices)) problems.push('options should be a list of texts');
   else problems.push(...problemsInAnswers(a, { kind: e.kind, gaps: gapsIn(q), choices }));
@@ -83,6 +85,13 @@ function problemsInAnswers(a, { kind, gaps, choices }) {
   return problems;
 }
 
+// Each text of a rule is how one line of the note begins, and only that one.
+function problemsInRule(rule = [], note = '') {
+  const starts = [rule].flat(), lines = String(note).split('\n');
+  if (!isListOf(isText, starts)) return ['rule should be a text, or a list of texts'];
+  return starts.filter(start => lines.filter(line => line.startsWith(start)).length !== 1).map(start => `“${start}” should be how one line of the note begins`);
+}
+
 // `type` is what it should be: image or audio.
 function problemsWithFile(path, type, has) {
   if (path === undefined) return [];
@@ -96,8 +105,8 @@ function problemsWithFile(path, type, has) {
 export const FIELDS = {
   lesson: ['format', 'id', 'title', 'number', 'about', 'sections'],
   section: ['title', 'test', 'exercises'],
-  exercise: ['id', 'source', 'kind', 'task', 'items', 'options', 'example', 'note', 'text', 'textTitle', 'added', 'with', 'tip', 'hint', 'write', 'audio', 'unkeyed', 'from'],
-  question: ['id', 'q', 'a', 'options', 'image', 'voice'],
+  exercise: ['id', 'source', 'kind', 'task', 'items', 'options', 'example', 'note', 'text', 'textTitle', 'added', 'with', 'tip', 'hint', 'write', 'audio', 'listen', 'unkeyed', 'from'],
+  question: ['id', 'q', 'a', 'options', 'image', 'voice', 'rule'],
 };
 export function unknownFields(lesson) {
   const problems = [];

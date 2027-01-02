@@ -84,7 +84,7 @@ test('a first sync that stops half way keeps the connection, and goes on later',
   hub.fail = () => 0;
   await it.reopen(); await eventually(() => hub.asked(shaOf('the sound')), 1); await it.sync();
   assert.equal(await it.count('notice'), 0);
-  await it.press(/^Start/); await it.playSound(); assert.deepEqual(await it.playing(), ['the sound']);
+  await it.press(/^Start/); await it.press('Play'); assert.deepEqual(await it.playing(), ['the sound']);
 });
 
 test('whatever fails on GitHub, your lessons and answers stay', async t => {
@@ -115,7 +115,7 @@ test('a lesson shows as soon as it is there, and you can start while its sound i
   lessonComes(); await it.sees('lessonName', 'First');
   await it.press(/^Start/); await it.sees('context', /sound isn’t on this device yet/); await it.press('ano'); await it.press('Next');
   await it.press('Stop'); soundComes(); await it.sync();
-  await it.press(/^Continue/); await it.playSound(); assert.deepEqual(await it.playing(), ['the sound']);
+  await it.press(/^Continue/); await it.press('Play'); assert.deepEqual(await it.playing(), ['the sound']);
 });
 
 test('a token that stops working shows on the first screen, with what is not saved on GitHub', async t => {
@@ -224,21 +224,34 @@ test('after Disconnect nothing goes to GitHub, but your answers stay, and go alo
   const hub = githubWith(), it = await device(t, { github: hub });
   await it.connect(); await it.press(/^Start/); await it.press('ano'); await it.press('Next'); await it.press('Stop');
   await eventually(() => hub.answers().length, 1);
-  await it.press('Settings'); await it.press('Disconnect'); await it.button('Connect').waitFor();
+  await it.press('Settings'); await it.press('Disconnect this device'); await it.sees('sheet', /Your answers stay on this device/);
+  const [cancel, disconnect] = await Promise.all(['Cancel', 'Disconnect'].map(name => it.placeOf(it.button(name)))); assert(cancel.x < disconnect.x, 'on the side of the first button');
+  await it.press('Cancel'); await it.gone('sheet'); await it.page.getByText('Connected to me/data.').waitFor();
+  await it.press('Disconnect this device'); await it.press('Disconnect'); await it.button('Connect').waitFor();
   assert.equal(await it.page.getByText(/Last sync/).count(), 0); await it.press('Back');
+  await it.button('Settings').waitFor(); assert.equal(await it.count('notice'), 0, 'all answers are on GitHub');
   const asked = hub.log.length;
   await it.press(/^Continue/); await it.press('ne'); await it.press('Next'); await it.press('Done'); await it.sees('lessonName', /2\/2/);
-  await it.reopen(); await it.sees('lessonName', /2\/2/); assert.equal(hub.log.length, asked);
+  await it.sees('notice', /Not connected to GitHub.*1 answer only on this device/);
+  await it.tryToConnect({ token: 'wrong' }); await it.page.getByText('GitHub didn’t accept the token.').waitFor(); await it.comeBack();
+  await it.reopen(); await it.sees('lessonName', /2\/2/); assert.equal(hub.log.length, asked, 'the old token is not used any more');
   // Its address is fine too, and so are the spaces that come along when you paste something.
   await it.tryToConnect({ repository: ' https://github.com/me/my.github.io.git ', token: ' good ' }); await it.button('Settings').waitFor();
   assert.equal(hub.answers().length, 2);
-  await it.press('Settings'); await it.page.getByText('Connected to me/my.github.io.').waitFor();
+  await it.press('Settings'); await it.page.getByText('Connected to me/my.github.io.').waitFor(); await it.page.getByText(/Last sync/).waitFor();
+  await it.disconnect(); await it.press('Back'); hub.fail = path => path.startsWith('git/trees/') ? 500 : 0;
+  await it.tryToConnect({ repository: 'me/other' });
+  for (const again of [false, true]) {
+    if (again) await it.reopen();
+    await it.press('Settings'); await it.page.getByText('Connected to me/other.').waitFor(); await it.sees('notice', /./);
+    assert.equal(await it.page.getByText(/Last sync/).count(), 0, 'this repository has had none');
+  }
 });
 
 test('a recording that was replaced on GitHub sounds new at once', async t => {
   const hub = githubWith(), it = await device(t, { github: hub });
   const play = async () => {
-    await it.press(/^Start/); await it.sees('question', 'Jedna'); await it.playSound();
+    await it.press(/^Start/); await it.sees('question', 'Jedna'); await it.press('Play');
     const playing = await it.playing(); await it.press('Stop');
     return playing;
   };

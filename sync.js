@@ -7,12 +7,13 @@ import { FEW, packsFor, unpack } from './packs.js';
 
 const KEY = 'ferlessons-sync';
 let settings = JSON.parse(localStorage.getItem(KEY) || 'null');  // { repo, token }
+let kept = settings;  // the ones that work. New ones take their place once they can read and write
 let running = null, timer, longest;
 let failures = 0;  // in a row
 let noRoom = false;  // on a full device, pictures and sound wait until you ask, or each sync would download the same ones again
 let pending = false;  // whether there are answers that no sync has looked at yet
 
-export const status = { on: Boolean(settings), repo: settings?.repo ?? '', busy: false, problem: '', passing: false, left: 0, last: Number(localStorage.getItem(KEY + '-last')) || 0 };
+export const status = { on: Boolean(settings), repo: settings?.repo ?? '', busy: false, problem: '', passing: false, refused: false, left: 0, last: Number(localStorage.getItem(KEY + '-last')) || 0 };
 let onStatus = () => {}, onNews = () => {};
 export const watch = (whenStatus, whenNews) => { onStatus = whenStatus; onNews = whenNews; };
 const tell = changes => { Object.assign(status, changes); onStatus(); };
@@ -20,7 +21,7 @@ const tell = changes => { Object.assign(status, changes); onStatus(); };
 // What can go wrong, by its reason: the number that GitHub gives, or a word.
 const problem = reason => Object.assign(new Error(), { reason });
 const REASONS = {
-  401: 'GitHub didn’t accept the token. Make a new one and connect again.',
+  401: 'GitHub didn’t accept the token. Make a new one.',
   403: 'The token can’t write to this repository. Set its “Contents” to “Read and write”.',
   404: 'Repository not found. Check its name, and that the token can reach it.',
   public: 'That repository is public, so anyone could read the lessons. Make it private first.',
@@ -67,6 +68,9 @@ async function once() {
   const about = await call('');
   if (!about.private) throw problem('public');
   const head = await call(`git/ref/heads/${about.default_branch}`).then(ref => ref.object.sha, e => { if (e.reason === 409) return ''; throw e; });  // 409: it is still empty
+  // A new token has to be able to write too, or it would take the place of one that can. This makes something that no file in
+  // the repository uses. An empty one doesn't take it yet.
+  if (settings !== kept && head) await call('git/blobs', { method: 'POST', body: JSON.stringify({ content: 'Ferlessons' }) });
   keep();
   const here = new Map((await store.files(true)).map(f => [f.path, f.sha]));
   // The list of files is long, so get it only when something changed since the last complete sync.
@@ -85,10 +89,11 @@ async function once() {
   localStorage.setItem(KEY + '-head', now);
 }
 
-// The repository can be read, so keep the connection, also when the rest fails: the next sync goes on with it.
+// The connection works, so keep it, also when the rest fails: the next sync goes on with it.
 function keep() {
-  if (status.on) return;
+  if (settings === kept) return;
   localStorage.setItem(KEY, JSON.stringify(settings));
+  kept = settings;
   tell({ on: true, repo: settings.repo });
 }
 
@@ -181,12 +186,13 @@ export function sync({ asked } = {}) {
   if (asked) noRoom = false;
   tell({ busy: true });
   running = once().then(
-    () => { failures = 0; localStorage.setItem(KEY + '-last', status.last = Date.now()); Object.assign(status, { problem: '', passing: false }); if (pending) soon(); },  // answers that were given in the meantime
+    () => { failures = 0; localStorage.setItem(KEY + '-last', status.last = Date.now()); Object.assign(status, { problem: '', passing: false, refused: false }); if (pending) soon(); },  // answers that were given in the meantime
     e => {
       pending = true;
       if (reasonOf(e) === 'full') noRoom = true;
       localStorage.removeItem(KEY + '-head');  // look at everything again
       status.passing = ['offline', 'wait', 409].includes(e.reason);
+      status.refused = e.reason === 401;  // the token
       // The first time soon, because it may be a hiccup.
       if (status.passing) tryAgain(toWait() || (e.reason === 'offline' && !failures++ ? 30000 : 5 * 60000));
       status.problem = inWords(e);
@@ -211,15 +217,21 @@ export async function now() {
   if (pending) await sync();
 }
 
+// Also for a new token. What there was before stays until the new one works. Returns what is wrong, or nothing when it works.
 export async function connect(repo, token) {
+  if (!/^[\x21-\x7e]+$/.test(token.trim())) return REASONS[401];  // with other signs in it, it can't even be sent
   await running;
+  const { problem, passing, refused } = status;
   settings = { repo: repo.trim().replace(/^https:\/\/github\.com\//, '').replace(/\/$|\.git$/g, ''), token: token.trim() };
   localStorage.removeItem(KEY + '-head');
   localStorage.removeItem(KEY + '-until');
   noRoom = false;
   await sync();
-  if (!status.on) { settings = null; if (status.passing) tell({ problem: status.problem.replace(/The app will try again/, 'Try again') }); }
-  return status.on;
+  if (settings === kept) return '';
+  const wrong = status.problem.replace(/The app will try again/, 'Try again');
+  settings = kept;
+  tell({ problem, passing, refused });
+  return wrong;
 }
 
 export async function disconnect() {
@@ -227,8 +239,9 @@ export async function disconnect() {
   clearTimeout(timer);
   clearTimeout(longest);
   longest = null;
-  settings = null;
+  settings = kept = null;
   localStorage.removeItem(KEY);
   localStorage.removeItem(KEY + '-head');
-  tell({ on: false, problem: '', passing: false });
+  localStorage.removeItem(KEY + '-last');
+  tell({ on: false, problem: '', passing: false, refused: false, last: 0 });
 }

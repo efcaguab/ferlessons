@@ -1,5 +1,5 @@
-// The first screen: go on where you were, practise what has come back, or choose a lesson or an exercise.
-import { dayOf, dueOn, fromExercise, lessonNow, unanswered } from '../rules.js';
+// The first screen: go on where you were, or choose a lesson or an exercise.
+import { dayOf, fromExercise, toContinue, unanswered } from '../rules.js';
 import { goalToday } from './goal.js';
 import { el, icon, plural } from './dom.js';
 
@@ -8,29 +8,31 @@ const nameOf = lesson => lesson.number ? `${lesson.number}. ${lesson.title}` : l
 
 export function showHome(screen, state, sync, go) {
   const { courses, states, problems, unsent } = state;
-  const lessons = courses.flatMap(c => c.lessons), now = lessonNow(lessons, states);
-  const fresh = now ? unanswered(now.questions, states) : [], next = fresh[0];
-  const due = dueOn(lessons.flatMap(l => l.questions), states, dayOf(Date.now()));
+  const lessons = courses.flatMap(c => c.lessons), { lesson: now, back, fresh, rest } = toContinue(lessons, states, dayOf(Date.now())), next = fresh[0];
 
-  const start = [];
-  if (next) start.push(el('button', { class: 'main big', onclick: () => go('practice', fresh) },
-    el('b', {}, fresh.length < now.questions.length ? 'Continue' : 'Start'), el('span', {}, `${nameOf(now)} · ${next.section.title}`)));
-  if (due.length) start.push(el('button', { class: 'big', onclick: () => go('practice', due, { review: true }) },
-    el('b', {}, 'Review'), el('span', {}, `${plural(due.length, 'question')} to see again`)));
-  if (!start.length) start.push(el('p', { class: 'soft' }, lessons.length ? 'All done for today. Questions come back in the next days.' : 'No lessons here yet.'));
+  // One button: first what came back, and then on with the lesson.
+  const start = [], again = back.length > 0 && `${plural(back.length, 'question')} to see again`;
+  if (next || again) start.push(el('button', { class: 'main big', onclick: () => go('practice', [...back, ...fresh, ...rest], { back, rest }) },
+    el('b', {}, !next ? 'Review' : fresh.length < now.questions.length ? 'Continue' : 'Start'),
+    again && el('span', {}, next ? `${again}, then` : again), next && el('span', {}, `${nameOf(now)} · ${next.section.title}`)));
+  else start.push(el('p', { class: 'soft' }, lessons.length ? 'All done for today. Questions come back in the next days.' : 'No lessons here yet.'));
 
-  // No connection is fine for a few days. A problem that doesn't pass by itself needs you now.
-  const stuck = sync.on && !sync.busy && (sync.passing ? unsent && Date.now() - sync.last > 3 * 864e5 : sync.problem);
-  if (stuck) start.push(el('button', { class: 'notice', onclick: () => go('settings') }, el('b', {}, 'Sync doesn’t work'),
-    el('span', {}, sync.problem), unsent > 0 && el('span', {}, `${plural(unsent, 'answer')} only on this device.`)));
+  // No internet is fine for a few days. A problem that doesn't pass by itself needs you now, and so do answers that are only
+  // here because you disconnected.
+  const stuck = !sync.on ? unsent : !sync.busy && (sync.passing ? unsent && Date.now() - sync.last > 3 * 864e5 : sync.problem);
+  if (stuck) start.push(el('button', { class: 'notice', onclick: () => go('settings') }, el('b', {}, sync.on ? 'Sync doesn’t work' : 'Not connected to GitHub'),
+    sync.on && el('span', {}, sync.problem), unsent > 0 && el('span', {}, `${plural(unsent, 'answer')} only on this device.`)));
 
   screen.replaceChildren(...[
     el('header', {}, el('h1', {}, 'Ferlessons'), el('button', { class: 'round', 'aria-label': 'Settings', onclick: () => go('settings') }, icon('settings'))),
-    lessons.length > 0 && goalToday(state, Boolean(next || due.length)),
+    lessons.length > 0 && goalToday(state, Boolean(next || again)),
     el('div', { class: 'start' }, start),
     ...problems.map(text => el('p', { class: 'soft', role: 'status' }, text)),
     ...courses.flatMap(course => [el('h2', { class: 'soft' }, course.title), ...course.lessons.map(lesson => lessonBlock(lesson, lesson === (now ?? lessons[0]), next, states, go))])].filter(Boolean));
 }
+
+// What you need to know before you choose an exercise: whether you can do it here and now.
+const sign = (name, label) => el('i', { role: 'img', 'aria-label': label }, icon(name));
 
 // Something that unfolds. What is in it is made when it opens, so that many lessons don't slow the screen down.
 function fold(id, unfolded, props, summary, inside) {
@@ -59,7 +61,7 @@ function lessonBlock(lesson, isNow, next, states, go) {
             const questions = mine.filter(q => q.exercise === exercise);
             const finished = done(questions) === questions.length;
             return el('button', { class: exercise.with ? 'exercise with' : 'exercise', onclick: () => go('practice', fromExercise(questions, lesson.questions, states)) },
-              el('span', {}, el('small', {}, exercise.source), exercise.task),
+              el('span', {}, el('small', {}, exercise.source, exercise.audio && sign('listen', 'to listen to'), exercise.kind === 'self' && sign('speak', 'to say or write')), exercise.task),
               finished ? el('small', { 'aria-label': 'Done' }, icon('right')) : el('small', {}, count(questions)));
           }));
       }),
