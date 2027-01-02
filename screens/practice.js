@@ -90,7 +90,7 @@ export function startPractice(screen, state, go, questions, { back = [], rest = 
     if (session.askedBefore(question)) parts.unshift('Once more');
     else if (session.back.has(question)) parts.unshift('To see again', back.includes(question) && `${back.indexOf(question) + 1} of ${back.length}`);
     else if (items.length > 1 && !session.sharesScreen(question)) parts.push(`${session.numberOf(question)} of ${items.length}`);
-    place.textContent = parts.filter(Boolean).join(' · ');
+    place.textContent = parts.filter(Boolean).join('\u00a0· ');  // a line never begins with the dot
   }
 
   // The words of the book, and below them in English what to do. All else is behind a button, so that the question has room.
