@@ -39,7 +39,7 @@ const whatToDo = (question, answer, forgive) => [
 // The lines of the grammar box that explain it, and a button for the whole box.
 function rule(question) {
   const { note } = question.exercise, lines = ruleFor(question), isAll = lines?.length === note.split('\n').length;
-  const more = el('button', { class: 'link', onclick: () => sheet('Grammar from the book', el('p', {}, bookText(note, explains(question)))) }, lines ? 'More grammar' : 'Grammar from the book');
+  const more = el('button', { class: 'link', onclick: () => sheet('Grammar', el('p', {}, bookText(note, explains(question)))) }, lines ? 'More grammar' : 'See the grammar');
   return el('div', { class: 'rule' }, lines && el('p', {}, lines), !isAll && more);
 }
 

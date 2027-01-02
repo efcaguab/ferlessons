@@ -98,7 +98,7 @@ test('speaking questions on one screen are kept when you stop or leave the app, 
   const third = () => hub.answersTo('c/l1/s/3').map(a => a.r);
   await eventually(third, ['wrong']); await it.leave(); await eventually(third, ['right']); await it.comeBack();
   await it.row(4).press('Show'); await it.press('Stop');  // this one counts as right too
-  await it.sees('start', /^Continue 2 questions to see again/); await it.press(/^Continue/); await it.sees('question', 'Cena'); assert.equal(await it.count('row'), 0);
+  await it.sees('start', /^Continue 2 questions to review/); await it.press(/^Continue/); await it.sees('question', 'Cena'); assert.equal(await it.count('row'), 0);
 });
 
 test('one button checks all that you filled in, and its misses show one after the other', async t => {
@@ -128,7 +128,7 @@ test('what you filled in is checked when you stop, and only then', async t => {
   const write = async (n, first, second) => { await it.row(n).write(first); await it.row(n).write(second, 'Gap 2'); };
   await write(1, 'čaj', 'káva'); await write(2, 'čaj', 'ka'); await write(3, 'čaj', '');
   await it.leave(); await it.comeBack(); assert.equal(await it.count('result'), 0, 'not when you go to another app'); await it.sees('footer', 'Check 2');
-  await it.press('Stop'); await it.sees('start', /^Continue 1 question to see again/); await it.sees('goal', '2 of 40');
+  await it.press('Stop'); await it.sees('start', /^Continue 1 question to review/); await it.sees('goal', '2 of 40');
   await eventually(() => ['1', '2', '3'].map(id => hub.answersTo(`c/l1/t/${id}`).map(({ r, a }) => [r, a].join(' ')).join()), ['right ', 'wrong čaj / ka', '']);  // the third one isn't complete, so it stays new
   assert.deepEqual(await it.heard(), []);
 });

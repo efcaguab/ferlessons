@@ -62,7 +62,7 @@ test('each kind of question says what to do, and the exercise can say it better'
     [one('a', 'Jedna', ['ano'], choose), 'Tap the right answer.'],
     [one('b', '{} a {}', ['ano', 'ne'], choose), 'Tap the answers, from the first gap to the last. Tap a gap to empty it.'],
     [one('c', '{} dům', ['ten'], { kind: 'type' }), 'Type what goes in the gap.'], [one('d', 'Dům?', ['ano'], { kind: 'type' }), 'Type your answer.'],
-    [one('e', '', ['– A', '– B'], { kind: 'order' }), 'Tap the lines in the right order. Tap one again to take its number back.'],
+    [one('e', '', ['– A', '– B'], { kind: 'order' }), 'Tap the lines in the right order. Tap a line again to remove its number.'],
     [one('f', 'Mluvte', [], { kind: 'self' }), 'Say your answer out loud, or write it here.'],
     [one('g', 'Opakujte', [], { kind: 'self', write: [] }), 'Say it out loud.'],
     [one('h', 'Tři', ['ano'], { ...choose, hint: 'Look at the menu.' }), 'Look at the menu.'],
@@ -127,9 +127,9 @@ test('what you wrote is compared with the example, letter by letter, when they a
   assert.deepEqual([await it.row(1).texts('mine'), await it.row(1).texts('letters')], [['sto korum'], ['m', 'n']]);
 });
 
-test('an answer without anything in it is a miss, and the exercise says that it isn’t from the book', async t => {
+test('an answer without anything in it is a miss, and that an exercise isn’t from the book doesn’t show', async t => {
   const it = await device(t, { github: githubWith([section('S', [exercise('e', { kind: 'type', options: undefined, added: true, items: [question('1', 'Ano?', 'ano')] })])]) });
-  await it.connect(); await it.press(/^Start/); await it.sees('place', /^p\. 1 · not an exercise in the book$/);
+  await it.connect(); await it.press(/^Start/); await it.sees('place', /^p\. 1$/);
   await it.write('  '); await it.press('Check'); assert.equal(await it.read('verdict'), 'Not yet Ano? → ano You wrote: nothing Count as right');
 });
 
@@ -154,8 +154,8 @@ test('a speaking exercise: write, compare, and see it again later instead of ove
   assert.equal(await it.count('box'), 0); await it.press('Got it');
   await it.sees('context', 'Mluvte'); await it.press('Show an example answer'); await it.press('Ask me again');  // the only one left
   await it.sees('title', 'All done');
-  assert.equal(await it.read('context'), 'All done What you still want to practise comes back the next time.'); await it.press('Done');
-  await it.sees('start', /1 question to see again/);
+  assert.equal(await it.read('context'), 'All done What you want to practise more will come back next time.'); await it.press('Done');
+  await it.sees('start', /Review 1 question/);
   await eventually(() => hub.answersTo('c/l1/e/1').some(({ a }) => a === 'jídlo: guláš'), true);
 });
 
@@ -172,13 +172,13 @@ test('an exercise has what the lesson gives with it, behind a button when it is 
   const it = await device(t, { github: githubWith([section('S', [exercise('a', more), exercise('b')])]) });
   await it.connect(); await it.press(/^Start/);
   await it.sees('context', 'Task a');
-  assert.equal(await it.read('context'), 'Task a Tap the right answer. Já jsem doma. Grammar Teacher’s tip');
+  assert.equal(await it.read('context'), 'Task a Tap the right answer. Já jsem doma. Grammar Tip');
   const inside = async name => { await it.press(name); const text = await it.read('sheet'); await it.press('Close'); await it.gone('sheet'); return text; };
-  assert.equal(await inside('Grammar'), 'Grammar from the book být: jsem, jsi, je');
-  assert.equal(await inside('Teacher’s tip'), 'From the teacher’s guide Say it out loud too.');
+  assert.equal(await inside('Grammar'), 'Grammar být: jsem, jsi, je');
+  assert.equal(await inside('Tip'), 'Tip Say it out loud too.');
   // For the next questions the example is behind a button too.
   await it.press('ano'); await it.press('Next'); await it.sees('question', 'Dva');
-  assert.equal(await it.read('context'), 'Task a Tap the right answer. Grammar Teacher’s tip Example');
+  assert.equal(await it.read('context'), 'Task a Tap the right answer. Grammar Tip Example');
   assert.equal(await inside('Example'), 'Example Já jsem doma.');
   await it.press('ne'); await it.press('Next');
   await it.sees('context', 'Task b'); assert.equal(await it.read('context'), 'Task b Tap the right answer.');

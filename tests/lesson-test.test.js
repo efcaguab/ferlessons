@@ -36,7 +36,7 @@ test('a test gives nothing away until the end, then asks the misses again', asyn
   await it.press('Next'); await it.sees('title', '1 of 3'); assert.deepEqual(await it.texts('place'), [], 'nothing of the exercise');
   assert.deepEqual(await it.texts('solution'), ['Dva → ano', 'Tři → ne']); assert.doesNotMatch(await screen(), /Who wrote it/);
   await it.part('missed').last().getByRole('button', { name: 'Count as right' }).click(); await it.sees('title', '2 of 3');
-  await it.press('Practise the misses');
+  await it.press('Practise what you missed');
   await it.sees('question', 'Dva'); await it.press('ne'); assert.equal(await it.verdict(), 'Not yet'); await it.sees('rule', 'Rule t');
   await it.press('Next'); await it.sees('question', 'Po'); await it.press('ano'); await it.press('Next');
   await it.sees('question', 'Dva'); await it.press('ano'); assert.equal(await it.verdict(), 'Right'); await it.press('Next');
@@ -52,7 +52,7 @@ test('a test that you stop half way goes on later, and its misses wait until the
   await it.sees('start', /^Continue First · The test$/);
   await it.press(/^Continue/); await it.sees('question', 'Dva'); await it.press('ano'); await it.press('Next'); await it.press('ne'); await it.press('Next');
   await it.sees('title', '2 of 3'); await it.sees('missed', /Jedna → ano.*You chose: ne/); await it.press('Stop');
-  await it.sees('start', /^Continue 1 question to see again, then First · After$/); await it.press(/^Continue/); await it.sees('question', 'Jedna'); await it.press('ano'); await it.sees('verdict', 'Right');
+  await it.sees('start', /^Continue 1 question to review, then First · After$/); await it.press(/^Continue/); await it.sees('question', 'Jedna'); await it.press('ano'); await it.sees('verdict', 'Right');
   await it.press('Next'); await it.sees('question', 'Po'); await it.press('Stop');
   // Taking it again leaves no trace until its end.
   await it.sees('lesson', /First/); await it.press(/Task t/);
@@ -80,7 +80,7 @@ test('a test with all kinds: answers can be changed, and speaking can be last', 
   await it.press(/^Continue/); await it.press('Got it');  // only the speaking question was left
   await it.sees('title', '2 of 4');
   assert.deepEqual(await it.texts('missed'), ['káva a čaj Check the accents You wrote: kava / čaj Count as right', '1. – A 2. – B Count as right']);
-  await it.press('Practise the misses');  // only what was wrong. The accents come back tomorrow
+  await it.press('Practise what you missed');  // only what was wrong. The accents come back tomorrow
   await it.press('– A'); await it.press('– B'); await it.press('Check'); await it.press('Next'); await it.sees('title', 'All done'); await it.press('Done');
 });
 
@@ -88,7 +88,7 @@ test('when only accents were wrong in a test, there is nothing to practise again
   const write = exercise('w', { kind: 'type', options: undefined, items: [question('1', 'Co pijete?', 'káva')] });
   const it = await device(t, { github: githubWith([section('The test', [write], { test: true })]) });
   await it.connect(); await it.press(/^Start/); await it.write('kava'); await it.press('Next');
-  await it.sees('title', '0 of 1'); assert.equal(await it.button('Practise the misses').count(), 0);
+  await it.sees('title', '0 of 1'); assert.equal(await it.button('Practise what you missed').count(), 0);
   await it.press('Done'); await it.sees('start', 'All done for today');
 });
 

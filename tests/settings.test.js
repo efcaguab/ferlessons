@@ -10,15 +10,15 @@ test('a new token takes the place of one that GitHub refuses, without disconnect
   const hub = githubWith(), it = await device(t, { github: hub });
   await it.connect(); await it.press(/^Start/);
   hub.token = 'new';
-  await it.press('ano'); await it.press('Next'); await it.press('Stop'); await it.press(/Sync doesn’t work/);
-  await it.sees('notice', 'GitHub didn’t accept the token. Make a new one. 1 answer only on this device.'); await connected(it);
+  await it.press('ano'); await it.press('Next'); await it.press('Stop'); await it.press(/Sync isn’t working/);
+  await it.sees('notice', 'GitHub didn’t accept the token. Make a new one. 1 answer is only on this device.'); await connected(it);
   // The fields are open by now, because this is what to do.
   await it.write('wrong', 'New token'); await it.press('Use this token');
   await it.page.locator('form', { hasText: 'GitHub didn’t accept the token.' }).waitFor(); assert.equal(hub.answers().length, 0);
   await it.write(' new ', 'New token'); await it.press('Use this token');
   await it.gone('notice'); assert.equal(hub.answers().length, 1); assert.equal(await it.button('Use this token').count(), 0, 'put away');
   await it.unfold('Use a new token'); assert.equal(await it.page.getByLabel('New token').inputValue(), '');
-  hub.online = false; await it.press('Sync now'); await eventually(() => it.texts('notice'), ['No connection with GitHub. The app will try again.']);  // and no longer that an answer is only here
+  hub.online = false; await it.press('Sync now'); await eventually(() => it.texts('notice'), ['No connection to GitHub. The app will try again.']);  // and no longer that an answer is only here
   hub.online = true; hub.token = 'newer'; await it.press('Sync now'); await it.sees('notice', 'GitHub didn’t accept the token. Make a new one.');
   await it.write('newer', 'New token'); await it.press('Use this token'); await it.gone('notice');
   await it.press('Back'); await it.press('Settings'); await connected(it); assert.equal(await it.button('Use this token').count(), 0, 'not needed any more');
@@ -31,7 +31,7 @@ test('a new token that doesn’t work leaves the old one in its place', async t 
   await it.connect(); await it.press('Settings'); assert.equal(await it.button('Use this token').count(), 0);
   await it.unfold('Use a new token'); await it.write('wrong', 'New token'); await it.press('Use this token');
   await it.page.getByText('GitHub didn’t accept the token. Make a new one.').waitFor(); assert.equal(await it.count('notice'), 0, 'the old one still works');
-  hub.online = false; await it.press('Use this token'); await it.page.getByText('No connection with GitHub. Try again.').waitFor();
+  hub.online = false; await it.press('Use this token'); await it.page.getByText('No connection to GitHub. Try again.').waitFor();
   hub.online = true; await it.press('Back'); await it.press(/^Start/); await it.press('ano'); await it.press('Next'); await it.press('Stop');
   await eventually(() => hub.answers().length, 1); await it.reopen(); await it.sync();
 });

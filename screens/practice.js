@@ -29,7 +29,7 @@ export function startPractice(screen, state, go, questions, { back = [], rest = 
   const session = current = new Session(questions, { back: [...back, ...rest], states: state.states, all: state.courses.flatMap(c => c.lessons).flatMap(l => l.questions) });
   let shown = null;  // the exercise that is on the screen
   const goal = goalLine(state), stop = el('button', { class: 'round', 'aria-label': 'Stop', onclick: leave }, icon('close'));
-  const notice = el('p', { class: 'soft', role: 'status', hidden: true }, 'Your last answers aren’t saved yet. They are kept aside, and the app tries again with the next one.');
+  const notice = el('p', { class: 'soft', role: 'status', hidden: true }, 'Your last answers aren’t saved yet. The app will try again with your next one.');
   // Where the question is from, what belongs to the whole exercise, with what to do in English, the question itself, and at the
   // bottom the verdict and the button to go on.
   const place = el('small', { class: 'place' }), what = el('p', { class: 'hint' });
@@ -84,11 +84,12 @@ export function startPractice(screen, state, go, questions, { back = [], rest = 
 
   // ---- The exercise
 
-  // Where the question is from, and how far you are. Before that, whether it came back.
+  // Where the question is from, and how far you are. Before that, whether it came back. `added` doesn’t show: it is a note
+  // for whoever edits the lesson.
   function showPlace(question) {
-    const { source, added, items } = question.exercise, parts = [source, added && 'not an exercise in the book'];
+    const { source, items } = question.exercise, parts = [source];
     if (session.askedBefore(question)) parts.unshift('Once more');
-    else if (session.back.has(question)) parts.unshift('To see again', back.includes(question) && `${back.indexOf(question) + 1} of ${back.length}`);
+    else if (session.back.has(question)) parts.unshift('Review', back.includes(question) && `${back.indexOf(question) + 1} of ${back.length}`);
     else if (items.length > 1 && !session.sharesScreen(question)) parts.push(`${session.numberOf(question)} of ${items.length}`);
     place.textContent = parts.filter(Boolean).join('\u00a0· ');  // a line never begins with the dot
   }
@@ -100,15 +101,15 @@ export function startPractice(screen, state, go, questions, { back = [], rest = 
     const chip = (name, title, inside, props) => el('button', { class: 'chip', 'aria-haspopup': 'dialog', onclick: () => sheet(title, inside), ...props }, name);
     const chips = [
       text && chip(textTitle ?? 'Read the text', textTitle ?? 'The text', el('p', { lang }, text), textTitle && { lang }),
-      note && chip('Grammar', 'Grammar from the book', el('p', {}, bookText(note))),
-      tip && chip('Teacher’s tip', 'From the teacher’s guide', el('p', {}, tip)),
+      note && chip('Grammar', 'Grammar', el('p', {}, bookText(note))),
+      tip && chip('Tip', 'Tip', el('p', {}, tip)),
       example && chip('Example', 'Example', el('p', { lang }, example), { class: 'chip only-later' }),
     ].filter(Boolean);
     shown = exercise;
     recordings.stop();
     context.className = '';
     fill(context,
-      el('div', { class: 'task' }, el('h2', { lang }, task), what, session.inTest(question) && el('p', { class: 'hint' }, 'This is a test. You see the results at the end.')),
+      el('div', { class: 'task' }, el('h2', { lang }, task), what, session.inTest(question) && el('p', { class: 'hint' }, 'This is a test. You’ll see the results at the end.')),
       example && el('p', { class: 'example', lang }, example),
       chips.length > 0 && el('div', { class: chips.length === 1 && example ? 'chips only-later' : 'chips' }, chips),
       audio && recordings.playerFor(question),
@@ -216,7 +217,7 @@ export function startPractice(screen, state, go, questions, { back = [], rest = 
         left = true;
         session.askAgain(wrong.filter(q => results.get(q).r === 'wrong'));
         if (session.goesOn) next(); else go('home');
-      } }, wrong.length ? 'Practise the misses' : session.goesOn ? 'Next' : 'Done'));
+      } }, wrong.length ? 'Practise what you missed' : session.goesOn ? 'Next' : 'Done'));
     }
   }
 
@@ -228,7 +229,7 @@ export function startPractice(screen, state, go, questions, { back = [], rest = 
       el('h1', {}, asked ? `${right} of ${asked}` : skipped ? 'Done for now' : 'All done'),
       asked > 0 && el('p', {}, 'right the first time'),
       skipped > 0 && el('p', { class: 'hint' }, `You skipped ${plural(skipped, 'question')}.`),
-      later > 0 && el('p', { class: 'hint' }, 'What you still want to practise comes back the next time.'));
+      later > 0 && el('p', { class: 'hint' }, 'What you want to practise more will come back next time.'));
     fill(body, missed.map(q => el('p', { class: 'missed', lang: q.lesson.language }, solution(q))));
     fill(foot, el('button', { class: 'main', onclick: () => go('home') }, 'Done'));
   }

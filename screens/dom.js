@@ -24,7 +24,7 @@ export const AS_TYPED = { autocomplete: 'off', autocapitalize: 'off', autocorrec
 export function withFile(element, path, name, whole = element) {
   urlOf(path).catch(() => {}).then(url => {
     if (url) element.src = url;
-    else whole.replaceWith(el('p', { class: 'soft' }, `The ${name} isn’t on this device yet. It comes with the next sync.`));
+    else whole.replaceWith(el('p', { class: 'soft' }, `The ${name} isn’t on this device yet. It will come with the next sync.`));
   });
   return whole;
 }

@@ -11,17 +11,17 @@ export function showHome(screen, state, sync, go) {
   const lessons = courses.flatMap(c => c.lessons), { lesson: now, back, fresh, rest } = toContinue(lessons, states, dayOf(Date.now())), next = fresh[0];
 
   // One button: first what came back, and then on with the lesson.
-  const start = [], again = back.length > 0 && `${plural(back.length, 'question')} to see again`;
+  const start = [], again = back.length > 0 && plural(back.length, 'question');
   if (next || again) start.push(el('button', { class: 'main big', onclick: () => go('practice', [...back, ...fresh, ...rest], { back, rest }) },
     el('b', {}, !next ? 'Review' : fresh.length < now.questions.length ? 'Continue' : 'Start'),
-    again && el('span', {}, next ? `${again}, then` : again), next && el('span', {}, `${nameOf(now)} · ${next.section.title}`)));
-  else start.push(el('p', { class: 'soft' }, lessons.length ? 'All done for today. Questions come back in the next days.' : 'No lessons here yet.'));
+    again && el('span', {}, next ? `${again} to review, then` : again), next && el('span', {}, `${nameOf(now)} · ${next.section.title}`)));
+  else start.push(el('p', { class: 'soft' }, lessons.length ? 'All done for today. Questions will come back over the next few days.' : 'No lessons here yet.'));
 
   // No internet is fine for a few days. A problem that doesn't pass by itself needs you now, and so do answers that are only
   // here because you disconnected.
   const stuck = !sync.on ? unsent : !sync.busy && (sync.passing ? unsent && Date.now() - sync.last > 3 * 864e5 : sync.problem);
-  if (stuck) start.push(el('button', { class: 'notice', onclick: () => go('settings') }, el('b', {}, sync.on ? 'Sync doesn’t work' : 'Not connected to GitHub'),
-    sync.on && el('span', {}, sync.problem), unsent > 0 && el('span', {}, `${plural(unsent, 'answer')} only on this device.`)));
+  if (stuck) start.push(el('button', { class: 'notice', onclick: () => go('settings') }, el('b', {}, sync.on ? 'Sync isn’t working' : 'Not connected to GitHub'),
+    sync.on && el('span', {}, sync.problem), unsent > 0 && el('span', {}, `${plural(unsent, 'answer is', 'answers are')} only on this device.`)));
 
   const day = [...screen.querySelectorAll('.week button')].indexOf(document.activeElement);  // for the keyboard and VoiceOver, which would lose their place
   screen.replaceChildren(...[

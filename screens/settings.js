@@ -17,7 +17,7 @@ export function showSettings(screen, { unsent }, go, isOpen) {
     el('header', {}, el('button', { class: 'round', 'aria-label': 'Back', onclick: () => go('home') }, icon('back')), el('h1', {}, 'Settings')),
     el('div', {},
       el('label', { class: 'switch' }, 'Sound after an answer', el('input', { type: 'checkbox', switch: true, checked: isOn(), onchange: e => turn(e.target.checked) })),
-      el('p', { class: 'hint' }, 'The notes and the voice. On an iPhone, silent mode mutes them too. What you tap to hear always plays.')),
+      el('p', { class: 'hint' }, 'A chime when you are right, and a voice that says the answer. On an iPhone, silent mode mutes these too. Recordings that you start yourself always play.')),
     el('h2', {}, 'Lessons and sync'), ...parts.filter(Boolean),
     el('small', {}, `App version: ${dateOf(document.lastModified)}`));  // when it was put online
   update = () => { if (status.on === on) show(); else showSettings(screen, { unsent }, go, isOpen); };
@@ -38,7 +38,7 @@ function connected(unsent) {
       say(line, status.busy ? progress() : status.last ? `Last sync: ${dateOf(status.last)}` : '');
       trouble.hidden = !status.problem;
       const waiting = status.last === last && unsent;  // a sync since then has sent them
-      say(trouble, `${status.problem}${waiting ? ` ${plural(waiting, 'answer')} only on this device.` : ''}`);
+      say(trouble, `${status.problem}${waiting ? ` ${plural(waiting, 'answer is', 'answers are')} only on this device.` : ''}`);
       if (status.refused && !wasRefused) fold.open = true;
       wasRefused = status.refused;
     },
@@ -47,7 +47,7 @@ function connected(unsent) {
 
 function askToDisconnect() {
   const close = sheet('Disconnect this device?',
-    el('p', {}, 'Your answers stay on this device, and what was sent stays on GitHub. To connect again you need a new token. Until then, new answers are only here.'),
+    el('p', {}, 'Your answers stay on this device, and those already synced stay on GitHub. You need a new token to connect again. Until then, new answers are saved only on this device.'),
     // In this order, because “Cancel” comes near “Disconnect this device”, where you may tap once more.
     el('div', { class: 'two' }, el('button', { class: 'main', onclick: () => close() }, 'Cancel'), el('button', { onclick: () => { close(); disconnect(); } }, 'Disconnect')));
 }

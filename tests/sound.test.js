@@ -130,7 +130,7 @@ test('the voice says the answer after you answer, but not in a test or through a
   await it.press('Next'); await it.press('modré'); await it.press('Next');  // the missed one
   await it.sees('task', 'Task e'); await it.press('bílé'); await it.listen(); assert.equal(await hear.count(), 0);
   await it.press('Next'); await it.sees('title', '0 of 1'); assert(!(await it.listen()).includes('five'), 'nothing in a test');
-  await it.press('Practise the misses'); await it.press('modré'); assert.equal((await it.listen()).at(-1), 'five', 'and like all others after it');
+  await it.press('Practise what you missed'); await it.press('modré'); assert.equal((await it.listen()).at(-1), 'five', 'and like all others after it');
 });
 
 test('going on at once leaves the voice behind', async t => {
