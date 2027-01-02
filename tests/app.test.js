@@ -56,11 +56,18 @@ async function phone(t, hub, more) {
   const page = await context.newPage(), errors = [];
   page.setDefaultTimeout(5000);
   page.on('pageerror', e => errors.push(e.message));
+  // Whether the app stopped the last tap on its way: then it arrives at the first of these, but not at the second.
+  await context.addInitScript(() => { addEventListener('click', () => { window.ignored = true; }, true); addEventListener('click', () => { window.ignored = false; }); });
   await context.route('https://api.github.com/**', hub ? hub.route : route => route.abort());
   await page.goto(url);
   t.after(async () => { await context.close(); assert.deepEqual(errors, []); });
-  const press = name => page.getByRole('button', { name, exact: typeof name === 'string' }).click();
-  return { page, context, press, verdict: () => page.locator('#verdict b').first().textContent() };
+  // The app ignores a second tap in the same place within a moment (screens/taps.js). Then tap again, as a person would.
+  const tap = async what => {
+    await what.click();
+    if (await page.evaluate(() => window.ignored).catch(() => false)) { await page.waitForTimeout(450); await what.click(); }
+  };
+  const press = name => tap(page.getByRole('button', { name, exact: typeof name === 'string' }));
+  return { page, context, press, tap, verdict: () => page.locator('#verdict b').first().textContent() };
 }
 // Waits until an element says what is expected, because the screen changes a moment after a tap.
 const sees = (page, selector, text) => page.locator(selector, { hasText: text }).first().waitFor();
@@ -122,7 +129,7 @@ test('your own questions are there without being in the list of lessons', async 
   const own = JSON.stringify({ format: 1, id: 'own', title: 'Mine', sections: [{ title: 'Accusative', exercises: [{ id: 'a', source: 'Own', kind: 'pick', task: 'Choose mine', options: ['ano', 'ne'], items: [{ id: '1', q: 'Moje', a: ['ano'] }] }] }] });
   const it = await phone(t, github(new Map([...repository(), ['courses/c/own/lesson.json', own]])));
   await connect(it);
-  await it.page.locator('summary', { hasText: 'Mine' }).click(); await it.page.locator('summary', { hasText: 'Accusative' }).click();
+  await it.tap(it.page.locator('summary', { hasText: 'Mine' })); await it.tap(it.page.locator('summary', { hasText: 'Accusative' }));
   await it.press(/Choose mine/); await it.press('ano'); await it.press('Next'); await it.press('Done');
   await sees(it.page, '.lesson h3', /Mine.*1\/1/);
 });
@@ -374,7 +381,7 @@ test('short questions share a screen: nothing moves, the misses come back togeth
   // The miss waits until after the four that belong together.
   await sees(page, '#context h2', 'Choose'); assert.equal(await page.locator('.rows li').count(), 4); await sees(page, 'footer', /0 of 4 answered.*Skip these/);
   const places = () => page.evaluate(() => JSON.stringify([...document.querySelectorAll('.rows li, .rows button:not(.swap *)')].map(e => [e.offsetLeft, e.offsetTop, e.offsetWidth, e.offsetHeight]))), start = await places();
-  const tap = (n, name) => row(n).getByRole('button', { name, exact: true }).click();
+  const tap = (n, name) => it.tap(row(n).getByRole('button', { name, exact: true }));
   await tap(1, 'ano'); await sees(page, '.result.right', 'Right'); assert(!await row(1).getByText('Count as right').isVisible());
   await tap(2, 'ne'); await sees(page, '.result.wrong', /Not yet: ano/); await tap(3, 'ne'); await tap(3, 'Count as right'); await row(3).locator('.result.right').waitFor();
   assert.equal(await places(), start);
@@ -386,12 +393,12 @@ test('short questions share a screen: nothing moves, the misses come back togeth
   await sees(page, '#context h2', 'Write');
   await page.keyboard.press('Tab'); await row(1).locator('input').fill('čaj'); await page.keyboard.press('Enter');
   assert(await row(2).locator('input').evaluate(e => e === document.activeElement), 'Enter goes on'); await page.keyboard.type('caj'); await page.keyboard.press('Enter'); await sees(page, '.result.accents', 'Check the accents: čaj');
-  for (const n of [3, 4]) { await row(n).locator('input').fill('čaj'); await row(n).getByText('Check', { exact: true }).click(); await page.waitForTimeout(450); }  // not a double tap
+  for (const n of [3, 4]) { await row(n).locator('input').fill('čaj'); await tap(n, 'Check'); }
   await foot.getByText('Next').click();
   await sees(page, '#context h2', 'Say it');
   await row(1).getByLabel('Your answer').fill('sto'); await page.keyboard.press('Enter'); await row(1).getByText('sto korun').waitFor();
   for (const n of [2, 3, 4]) await tap(n, 'Show');
-  await tap(2, 'Ask again'); await tap(3, 'Ask again'); await page.waitForTimeout(450); await tap(3, 'Ask again'); await foot.getByText('Ask me 1 again').click();
+  await tap(2, 'Ask again'); await tap(3, 'Ask again'); await tap(3, 'Ask again'); await it.tap(foot.getByText('Ask me 1 again'));
   await sees(page, '.rows', 'Cena 2'); await tap(1, 'Show'); await foot.getByText('Next').click();
   await sees(page, '#context h1', '6 of 9'); await sees(page, '#context', 'You skipped 1 question.'); await press('Done');
   await sees(page, '.start', 'Continue'); assert.equal(await page.getByRole('button', { name: /^Review/ }).count(), 0);
@@ -411,6 +418,47 @@ test('a double tap or a double Enter on a shared screen answers and skips nothin
   await check.click({ clickCount: 2, position: { x: width - 60, y: 20 } }); await row(1).locator('.result.wrong').waitFor();
   await row(2).locator('input').fill('čaj'); await page.keyboard.press('Enter'); await page.keyboard.press('Enter');
   await row(2).locator('.result.right').waitFor(); assert.equal(await page.locator('.result.shown').count(), 2);
+});
+
+// Touches the same place twice, as in a double tap: near the left, where the links of a verdict are. Returns what is there by then.
+async function twice(page, what) {
+  const { x, y, height } = await what.boundingBox(), place = [x + 60, y + height / 2];
+  await page.touchscreen.tap(...place); await page.waitForTimeout(120);
+  const there = await page.evaluate(place => document.elementFromPoint(...place).closest('button')?.textContent, place);
+  await page.touchscreen.tap(...place);
+  return there;
+}
+
+test('a double tap never counts a miss as right, and never answers the next question', async t => {
+  // Long choices that go down to the end of the screen, where the verdict and “Next” come.
+  const options = ['A', 'B', 'C', 'D', 'E', 'F'].map(name => `This is choice ${name}`), items = [4, 5].map(lines => ({ id: `${lines}`, q: `Question${'\n'.repeat(lines)}{}`, a: [options[0]] }));
+  const lesson = { format: 1, id: 'l1', title: 'First', sections: [{ title: 'S', exercises: [{ id: 'e', source: 'p. 1', kind: 'pick', task: 'Choose', options, items }] }] };
+  const it = await phone(t, github(new Map([...repository(), ['courses/c/l1/lesson.json', JSON.stringify(lesson)]]))), { page, press, verdict } = it, under = [];
+  await connect(it);
+  for (const wrong of options.slice(1)) {
+    await press(/p\. 1/); await sees(page, '.sentence', 'Question');
+    under.push(await twice(page, page.getByRole('button', { name: wrong })));
+    assert.equal(await verdict(), 'Not yet', wrong);
+    await press('Stop'); await sees(page, 'h1', 'Ferlessons');
+  }
+  assert(under.includes('Count as right'), `a choice is where “Count as right” comes: ${under}`);
+  await press(/^Review/); await press(options[0]);
+  assert(options.includes(await twice(page, page.getByRole('button', { name: 'Next' }))), 'a choice is where “Next” was');
+  await sees(page, '.sentence', 'Question'); assert.equal(await page.locator('#verdict').count(), 0);
+});
+
+test('a double tap on the first screen doesn’t answer the first question', async t => {
+  const { page } = await phone(t);
+  assert(['red', 'green', 'black'].includes(await twice(page, page.getByRole('button', { name: /^Start/ }))), 'a choice is where “Start” was');
+  await sees(page, '.sentence', 'červený'); assert.equal(await page.locator('#verdict').count(), 0);
+});
+
+test('the same choice goes in two gaps with two quick taps', async t => {
+  const exercise = { id: 'e', source: 'p. 1', kind: 'pick', task: 'Choose', options: ['ano', 'ne'], items: [{ id: '1', q: '{}, {}!', a: ['ano', 'ano'] }] };
+  const it = await phone(t, github(new Map([...repository(), ['courses/c/l1/lesson.json', JSON.stringify({ format: 1, id: 'l1', title: 'First', sections: [{ title: 'S', exercises: [exercise] }] })]])));
+  await connect(it); await it.press(/^Start/); await sees(it.page, '.sentence', '!');
+  await twice(it.page, it.page.getByRole('button', { name: 'ano', exact: true }));
+  await it.press('Check'); assert.equal(await it.verdict(), 'Right');
 });
 
 test('speaking questions on one screen are kept when you stop or leave the app, and a review goes one by one', async t => {
@@ -692,7 +740,6 @@ function goalRepository(sections, today, more = []) {
 // Each question is an exercise of its own, so they come one at a time.
 const single = items => [{ title: 'Part', exercises: items.map(i => ({ id: `e${i.id}`, source: 'p. 1', task: 'Choose', kind: 'pick', options: ['ano', 'ne'], items: [i] })) }];
 const line = page => page.locator('.goal-line small').textContent();
-const afterDoubleTap = page => page.waitForTimeout(450);  // the buttons ignore a double tap
 
 test('the goal counts every question once, also from another device, and says so once when it is met', async t => {
   const it = await phone(t, github(goalRepository(single(many(8)), 37))), { page, press, verdict } = it;
@@ -707,7 +754,7 @@ test('the goal counts every question once, also from another device, and says so
   await press('Next');
   await sees(page, 'dialog', /Done for today[^]*40 questions/);
   assert.equal(await page.evaluate(() => window.notes), 12, 'four notes of three waves');
-  await afterDoubleTap(page); await press('Keep going'); assert.equal(await page.locator('dialog').count(), 0);
+  await press('Keep going'); assert.equal(await page.locator('dialog').count(), 0);
   await sees(page, '.sentence', 'Question 4');
   await press('ano'); await press('Next'); assert.equal(await line(page), '41/40'); assert.equal(await page.locator('dialog').count(), 0);
   await press('Stop'); await sees(page, '.goal', /Done for today[^]*41 questions/); assert.equal(await page.locator('dialog').count(), 0);
@@ -716,11 +763,11 @@ test('the goal counts every question once, also from another device, and says so
 test('stopping right after the answer that meets the goal, and stopping from there', async t => {
   const first = await phone(t, github(goalRepository(single(many(8)), 39)));
   await connect(first); await sees(first.page, '.goal', '39 of 40'); await first.press(/^Start/); await first.press('ano'); await first.press('Stop');
-  await sees(first.page, 'dialog', 'Done for today'); await afterDoubleTap(first.page); await first.press('Done');
+  await sees(first.page, 'dialog', 'Done for today'); await first.press('Done');
   await sees(first.page, '.goal', 'Done for today'); assert.equal(await first.page.locator('dialog').count(), 0);
   const second = await phone(t, github(goalRepository(single(many(8)), 39)));
   await connect(second); await sees(second.page, '.goal', '39 of 40'); await second.press(/^Start/); await second.press('ano'); await second.press('Next');
-  await sees(second.page, 'dialog', 'Done for today'); await afterDoubleTap(second.page); await second.press('Stop here');
+  await sees(second.page, 'dialog', 'Done for today'); await second.press('Stop here');
   await sees(second.page, '.start', 'Continue'); assert.equal(await second.page.locator('dialog').count(), 0);
 });
 
@@ -739,8 +786,7 @@ test('with several questions on one screen, the goal waits until you go on', asy
   await connect(it); await sees(page, '.goal', '37 of 40'); await press(/^Start/);
   for (let i = 0; i < 5; i++) await page.locator('.rows li').nth(i).getByRole('button', { name: 'ano', exact: true }).click();
   assert.equal(await line(page), '42/40'); assert.equal(await page.locator('dialog').count(), 0);
-  await afterDoubleTap(page);
-  await page.locator('footer button').click(); await sees(page, 'dialog', /42 questions/);
+  await it.tap(page.locator('footer button')); await sees(page, 'dialog', /42 questions/);
 });
 
 test('the week shows days with the goal and days with some practice, and a new day starts at nothing', async t => {
@@ -757,16 +803,11 @@ test('the week shows days with the goal and days with some practice, and a new d
   await sees(page, '.goal', '0 of 40 today');
 });
 
-test('the second half of a double tap on Next doesn’t close the goal, and Escape does', async t => {
+test('a double tap on Next doesn’t close the goal, and Escape does', async t => {
   const it = await phone(t, github(goalRepository(single(many(4)), 39))), { page, press } = it;
   await connect(it); await sees(page, '.goal', '39 of 40'); await press(/^Start/); await press('ano');
-  const open = await page.evaluate(async () => {
-    document.querySelector('footer .main').click();
-    while (!document.querySelector('dialog')) await new Promise(done => setTimeout(done));
-    document.querySelector('dialog .main').click();
-    return document.querySelector('dialog').open;
-  });
-  assert(open);
+  assert.equal(await twice(page, page.getByRole('button', { name: 'Next' })), 'Keep going');
+  assert(await page.locator('dialog').isVisible());
   await page.keyboard.press('Escape'); await page.locator('dialog').waitFor({ state: 'detached' });
   await sees(page, '.sentence', 'Question 2');
 });
@@ -779,7 +820,7 @@ test('the goal is still celebrated when the app closes right after the answer th
   // Playwright’s own questions to the page count as a tap, so the page is told that there was none.
   const open = async () => { const p = await it.context.newPage(); await p.addInitScript(() => { window.notes = 0; Object.defineProperty(navigator, 'userActivation', { value: { hasBeenActive: false } }); const start = OscillatorNode.prototype.start; OscillatorNode.prototype.start = function (at) { window.notes++; return start.call(this, at); }; }); await p.goto(url); return p; };
   const again = await open(); await sees(again, 'dialog', /40 questions/);
-  await afterDoubleTap(again); await again.getByRole('button', { name: 'Done', exact: true }).click(); await again.locator('dialog').waitFor({ state: 'detached' });
+  await again.getByRole('button', { name: 'Done', exact: true }).click(); await again.locator('dialog').waitFor({ state: 'detached' });
   assert.equal(await again.evaluate(() => window.notes), 0, 'no tune before the first tap, and none that comes late');
   await again.close();
   const third = await open(); await sees(third, '.goal', 'Done for today'); assert.equal(await third.locator('dialog').count(), 0);

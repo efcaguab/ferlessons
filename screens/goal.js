@@ -51,9 +51,8 @@ export function goalToday(state, more) {
 }
 
 // Once, when the goal was just met. It lies over the screen, so what is below stays as it is. `stop` is what to do when
-// you have had enough. Without it, you have stopped already. `quiet` leaves out the tune, and `closed` is
-// called when it goes away.
-const DOUBLE_TAP = 400;  // the second half of a double tap on Next, in milliseconds, would land on a button here
+// you have had enough. Without it, you have stopped already. `quiet` leaves out the tune, and `closed` is called when it
+// goes away.
 export function celebrate(state, { stop, quiet, closed } = {}) {
   const day = today();
   let met = null;
@@ -61,9 +60,9 @@ export function celebrate(state, { stop, quiet, closed } = {}) {
   if (met === null) return;
   setMet(null);
   if (Number(met) !== day || doneOn(state.days, day) < GOAL) return;
-  const shown = performance.now(), days = weekOf(day).filter(d => doneOn(state.days, d) >= GOAL).length;
+  const days = weekOf(day).filter(d => doneOn(state.days, d) >= GOAL).length;
   const away = () => { if (!cover.isConnected) return; cover.close(); cover.remove(); closed?.(); };
-  const button = (text, then, main) => el('button', { class: main && 'main', onclick: () => { if (performance.now() - shown < DOUBLE_TAP) return; away(); then?.(); } }, text);
+  const button = (text, then, main) => el('button', { class: main && 'main', onclick: () => { away(); then?.(); } }, text);
   const cover = el('dialog', { class: 'goal-met', 'aria-labelledby': 'goal-met', onclose: away },
     el('div', {}, el('span', { class: 'seal' }, icon('right')), el('h1', { id: 'goal-met' }, 'Done for today'),
       el('p', { class: 'soft' }, `${doneOn(state.days, day)} questions.${days > 1 ? ` That makes ${days} days this week.` : ''}`), week(state)),

@@ -44,16 +44,6 @@ export function startPractice(screen, state, go, questions, { review = false } =
   const goal = goalLine(state), context = el('div', { id: 'context' }), body = el('div', { id: 'question' }), foot = el('footer');
   const notice = el('p', { class: 'soft', role: 'status', hidden: true }, 'Your last answers aren’t saved yet. They are kept aside, and the app tries again with the next one.');
   screen.replaceChildren(el('header', {}, el('button', { class: 'round', 'aria-label': 'Stop', onclick: async () => { body.inert = true; await settle?.(); if (mine === round) go('home'); } }, icon('close')), goal), notice, context, body, foot);
-  // The second tap of a double tap would land on what has just come in the same place: “Count as right” instead of “Check”,
-  // or “Skip these” instead of “Next”. The same choice can go in two gaps, so there
-  // a quick second tap counts. A key press has no place, and its `detail` is 0.
-  let tap = { at: -Infinity };
-  for (const part of [body, foot]) part.addEventListener('click', e => {
-    if (!e.detail) return;
-    const before = tap;
-    tap = { at: e.timeStamp, x: e.clientX, y: e.clientY };
-    if (settle && !e.target.closest('.choices') && tap.at - before.at < 400 && Math.hypot(tap.x - before.x, tap.y - before.y) < 30) { e.preventDefault(); e.stopPropagation(); }
-  }, true);
   next();
 
   function next() {

@@ -7,6 +7,7 @@ import { celebrate } from './screens/goal.js';
 import { showHome } from './screens/home.js';
 import { leavePractice, startPractice } from './screens/practice.js';
 import { showSettings } from './screens/settings.js';
+import './screens/taps.js';
 
 const state = { courses: [], states: new Map(), days: new Map(), problems: [], unsent: 0 };
 const screens = Object.fromEntries(['home', 'practice', 'settings'].map(id => [id, document.getElementById(id)]));
