@@ -69,7 +69,7 @@ The app decides by itself whether the questions of an exercise come one at a tim
 
 **Don't change an `id` after you have answered questions.** Saved answers point to course/lesson/exercise/question. Everything else can change: fixing a typo keeps your progress.
 
-Check a lesson with `node tools/check.js <folder of the private repository>`.
+Check a lesson with `node tools/check.js <folder of the private repository>`. It names every mistake, also a file that is missing, or a typing mistake in the name of a field.
 
 ## Everything on its own screen
 

@@ -9,7 +9,8 @@ Plain JavaScript, no framework, no build step.
 | File | What it does |
 | --- | --- |
 | `rules.js` | What counts as right, when a question comes back, and which questions are next. Start reading here. |
-| `format.js` | The format of lessons and saved answers, and a check for mistakes. [FORMAT.md](FORMAT.md) explains it. |
+| `format.js` | The format of lessons and saved answers. [FORMAT.md](FORMAT.md) explains it. |
+| `mistakes.js` | Finds mistakes in a lesson, such as an answer that isn't one of the choices. |
 | `store.js` | Keeps the answers and a copy of the lessons in the browser's database (IndexedDB). |
 | `sync.js` | Gets lessons from the private repository, and saves answers there. |
 | `sound.js` | Makes the short sound for a right answer, and the one for the goal of the day. |
