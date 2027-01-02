@@ -19,15 +19,17 @@ export function leavePractice() { current = null; settle = null; recordings.stop
 // The app may not come back from the background, so what is on the screen is settled now.
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') settle?.(); });
 
-// `questions` is what to practise, in this order.
-export function startPractice(screen, state, go, questions, { review = false } = {}) {
-  const session = current = new Session(questions, { review, states: state.states, all: state.courses.flatMap(c => c.lessons).flatMap(l => l.questions) });
+// `questions` is what to practise, in this order. `back` are the first of them that came back from earlier, and `rest` the
+// others that did.
+export function startPractice(screen, state, go, questions, { back = [], rest = [] } = {}) {
+  const session = current = new Session(questions, { back: [...back, ...rest], states: state.states, all: state.courses.flatMap(c => c.lessons).flatMap(l => l.questions) });
   let shown = null;  // the exercise that is on the screen
   const goal = goalLine(state), stop = el('button', { class: 'round', 'aria-label': 'Stop', onclick: leave }, icon('close'));
   const notice = el('p', { class: 'soft', role: 'status', hidden: true }, 'Your last answers aren’t saved yet. They are kept aside, and the app tries again with the next one.');
-  // What belongs to the whole exercise, the question itself, and at the bottom the verdict and the button to go on.
-  const context = el('div', { id: 'context' }), body = el('div', { id: 'question' }), foot = el('footer');
-  fill(screen, el('header', {}, stop, goal), notice, context, body, foot);
+  // Where the question is from, what belongs to the whole exercise, the question itself, and at the bottom the verdict and the
+  // button to go on.
+  const place = el('small', { class: 'place' }), context = el('div', { id: 'context' }), body = el('div', { id: 'question' }), foot = el('footer');
+  fill(screen, el('header', {}, stop, goal), notice, place, context, body, foot);
   next();
 
   function next() {
@@ -40,6 +42,7 @@ export function startPractice(screen, state, go, questions, { review = false } =
     if (!session.test) celebrate(state, { stop: () => go('home'), quiet: recordings.isPlaying() && session.queue[0]?.exercise === shown });
     const questions = session.take(), [question] = questions;
     if (!question) return finish();
+    showPlace(question);
     if (question.exercise !== shown) showContext(question); else foldContext(question);
     if (session.sharesScreen(question)) showSet(questions); else showQuestion(question);
     screen.scrollTop = 0;
@@ -68,14 +71,21 @@ export function startPractice(screen, state, go, questions, { review = false } =
 
   // ---- The exercise
 
+  // Where the question is from, and before that, whether it came back.
+  function showPlace(question) {
+    const { source, added } = question.exercise, parts = [source, added && 'not an exercise in the book'];
+    if (session.askedBefore(question)) parts.unshift('Once more');
+    else if (session.back.has(question)) parts.unshift('To see again', back.includes(question) && `${back.indexOf(question) + 1} of ${back.length}`);
+    place.textContent = parts.filter(Boolean).join(' · ');
+  }
+
   // After the first question this folds (foldContext), but the sound stays and plays on.
   function showContext(question) {
-    const { exercise, lesson } = question, { source, added, task, example, note, tip, text, textTitle, audio } = exercise, { language: lang } = lesson;
+    const { exercise, lesson } = question, { task, example, note, tip, text, textTitle, audio } = exercise, { language: lang } = lesson;
     const box = (title, inside) => inside && el('details', { class: 'fold' }, el('summary', {}, title), el('p', {}, inside));
     shown = exercise;
     recordings.stop();
     fill(context,
-      el('small', {}, added ? `${source} · not an exercise in the book` : source),
       el('h2', { lang }, task),
       session.inTest(question) && el('p', { class: 'hint' }, 'This is a test. You see the results at the end.'),
       example && el('p', { class: 'example' }, example),
@@ -182,12 +192,18 @@ export function startPractice(screen, state, go, questions, { review = false } =
 
   // ---- The end
 
+  // Nothing of an exercise stays on these screens.
+  function clear() {
+    shown = null;
+    place.textContent = '';
+    recordings.stop();
+  }
+
   // The end of a test: the score, and every miss with the right answer. Then the misses are asked again, now like other questions.
   function showResults() {
     const { section, results, unsaved } = session.endTest(), saving = unsaved.length && save(...unsaved);
     if (!results.size) return next();
-    shown = null;
-    recordings.stop();
+    clear();
     let left = false;
     draw();
     screen.scrollTop = 0;
@@ -218,13 +234,12 @@ export function startPractice(screen, state, go, questions, { review = false } =
   // The last screen: the score, and what you missed.
   function finish() {
     const { asked, right, missed, skipped, later } = session.summary();
-    shown = null;
-    recordings.stop();
+    clear();
     fill(context,
       el('h1', {}, asked ? `${right} of ${asked}` : skipped ? 'Done for now' : 'All done'),
       asked > 0 && el('p', {}, 'right the first time'),
       skipped > 0 && el('p', { class: 'hint' }, `You skipped ${plural(skipped, 'question')}.`),
-      later > 0 && el('p', { class: 'hint' }, 'What you still want to practise is under Review on the first screen.'));
+      later > 0 && el('p', { class: 'hint' }, 'What you still want to practise comes back the next time.'));
     fill(body, missed.map(q => el('p', { class: 'missed', lang: q.lesson.language }, ...solution(q))));
     fill(foot, el('button', { class: 'main', onclick: () => go('home') }, 'Done'));
   }
