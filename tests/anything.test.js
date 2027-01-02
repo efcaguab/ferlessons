@@ -39,6 +39,7 @@ for (const seed of [1, 2]) {
     const done = [], isEnough = () => hub.answers().length > today.length + 30;
     while (done.length < 300 || !isEnough() && done.length < 2000) done.push(await it.tapAnything(random, ['ano', 'čaj', 'caj', '']));
     await it.goHome(); await it.sync();
+    await it.press(/^Wednesday/);  // about today again: an earlier day that you look at isn’t kept when the app closes
     const now = await firstScreen(it);
     assert(isEnough(), `too little was answered: ${done.join(', ')}`);
     await it.reopen(); await it.sees('lessonName', 'First'); assert.deepEqual(await firstScreen(it), now, done.join(', '));
