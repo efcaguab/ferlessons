@@ -21,9 +21,10 @@ test('short questions share a screen: the misses come back together, and what yo
   await it.press('ano'); await it.press('Next');
   // The miss waits until after the four that belong together.
   await it.sees('task', 'Choose'); assert.equal(await it.count('row'), 4); assert.deepEqual(await it.texts('place'), ['p. 2']); await it.sees('footer', /0 of 4 answered.*Skip these/);
-  await it.row(1).press('ano'); await it.row(1).sees('result', 'Right'); assert(!await it.row(1).button('Count as right').isVisible());
-  await it.row(2).press('ne'); await it.row(2).sees('result', /Not yet: ano/);
-  await it.row(3).press('ne'); await it.row(3).press('Count as right'); await it.row(3).sees('result', 'Right');
+  await it.row(1).press('ano'); await it.row(1).sees('right', 'ano'); assert.equal(await it.count('verdict'), 0);
+  await it.row(2).press('ne'); await it.row(2).sees('wrong', 'ne'); await it.press('OK');
+  await it.row(3).press('ne'); await it.press('Count as right'); await it.row(3).sees('right', 'ne');
+  assert.deepEqual([await it.row(3).texts('right'), await it.row(3).count('wrong'), await it.row(3).count('sign')], [['ne', 'ne'], 0, 1], 'green in the gap and on the choice');
   await it.press('Skip the last one');
   await it.sees('footer', '0 of 1 answered'); await it.sees('row', 'Volba 2'); await it.row(1).press('ano'); await it.press('Next');
   await it.sees('question', 'Jedna 1'); await it.press('ano'); await it.press('Next');
@@ -64,12 +65,13 @@ test('each of several questions has its own voice, and the recording of the exer
   const voices = Object.fromEntries(['1', '2', '3'].map(id => [`courses/c/l1/${id}.mp3`, `voice ${id}`]));  // the last one isn’t there yet
   const it = await device(t, { github: githubWith([section('S', [exercise('e', { audio: 'a.mp3', items })])], voices) });
   await it.connect(); await it.press(/^Start/); await it.sees('row', 'Volba 4');
+  assert(!await it.row(1).button('Hear it').isVisible(), 'it would give the answer away');
   await it.row(1).press('ano'); assert.deepEqual(await it.listen(), ['notes', 'voice 1']);
   await it.row(2).press('ne'); assert.deepEqual(await it.heard(), ['notes', 'voice 1', 'voice 2'], 'at once after a miss');
   await it.row(1).press('Hear it'); assert.deepEqual(await it.playing(), ['voice 1']);
   await it.playSound(); await it.row(3).press('ano'); await it.listen(); assert.deepEqual(await it.playing(), ['the sound']);
   await it.row(3).press('Hear it'); assert.deepEqual(await it.playing(), ['voice 3']);
-  await it.row(4).press('ano'); await it.row(4).sees('result', 'Right'); assert(!await it.row(4).button('Hear it').isVisible());
+  await it.row(4).press('ano'); await it.row(4).sees('right', 'ano'); assert(!await it.row(4).button('Hear it').isVisible());
 });
 
 test('speaking questions on one screen can have a name for the box to write in, or no box', async t => {

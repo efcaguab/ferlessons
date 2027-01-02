@@ -6,9 +6,11 @@ import { Session } from '../session.js';
 import * as store from '../store.js';
 import { soon } from '../sync.js';
 import { el, fill, icon, plural, withFile } from './dom.js';
+import { showPanel, VERDICTS, yours } from './feedback.js';
 import { celebrate, countAnswers, goalLine } from './goal.js';
-import { hintFor, kinds, solution, VERDICTS, yours } from './kinds.js';
+import { hintFor, kinds } from './kinds.js';
 import * as recordings from './recordings.js';
+import { bookText, solution } from './text.js';
 import { askTogether } from './together.js';
 
 let current = null;  // the session on the screen. What was still going on in an earlier one sees here that it is over
@@ -89,7 +91,7 @@ export function startPractice(screen, state, go, questions, { back = [], rest = 
       el('h2', { lang }, task),
       session.inTest(question) && el('p', { class: 'hint' }, 'This is a test. You see the results at the end.'),
       example && el('p', { class: 'example' }, example),
-      box('Grammar from the book', note),
+      box('Grammar from the book', note && bookText(note)),
       box('From the teacher’s guide', tip),
       text && el('details', { class: 'fold text' }, el('summary', textTitle ? { lang } : {}, textTitle ?? 'Read the text'), el('p', {}, text)),
       audio && el('div', { class: 'player' }, recordings.playerFor(question)));
@@ -118,7 +120,7 @@ export function startPractice(screen, state, go, questions, { back = [], rest = 
     const { image, exercise: { kind }, lesson } = question, options = before?.options ?? choicesFor(question);
     const picture = image && el('div', { class: 'picture' }, withFile(el('img', { alt: 'The picture for this question' }), lesson.folder + image, 'picture'));
     const voice = session.inTest(question) ? {} : recordings.voiceOf(question);  // silent in a test
-    const { parts, check } = kinds[kind](question, answered, { options, before: before?.given, hear: () => hear(voice) });
+    const { parts, check, mark } = kinds[kind](question, answered, { options, before: before?.given, hear: () => hear(voice) });
     fill(body, hint(question), picture, parts, check);
 
     // `given` is what was typed or chosen, one text for each gap.
@@ -127,7 +129,9 @@ export function startPractice(screen, state, go, questions, { back = [], rest = 
       if (session.inTest(question) && kind !== 'self') return showNoted(question, answer, { given, options });
       session.answer(question, result);
       const saving = save(answer);
-      if (kind === 'self') nextAfter(saving); else showVerdict(question, answer, saving, voice);
+      if (kind === 'self') return nextAfter(saving);
+      mark?.(result);
+      showVerdict(question, answer, saving, voice);
     }
   }
 
@@ -140,22 +144,13 @@ export function startPractice(screen, state, go, questions, { back = [], rest = 
   // Right or not, and what it should have been. This is at the bottom, so that it shows however long the page is. The page
   // itself stays where it is, because after a miss the whole sentence is here too.
   function showVerdict(question, answer, saving, voice) {
-    const { exercise: { kind, note }, lesson } = question, { r: result } = answer;
-    const on = el('button', { class: 'main', 'aria-describedby': 'said', onclick: () => { on.disabled = true; nextAfter(saving); } }, 'Next');
-    const fine = el('button', { class: 'link', onclick: () => {
+    const panel = el('div'), on = el('button', { class: 'main', 'aria-describedby': 'said', onclick: () => { on.disabled = true; nextAfter(saving); } }, 'Next');
+    fill(foot, panel, on);
+    showPanel(panel, question, answer, { hear: hear(voice, answer.r), forgive: () => {
       for (const b of foot.querySelectorAll('button')) b.disabled = true;
       session.forgive(question);
       nextAfter(saving.then(() => save(asRight(answer))));
-    } }, 'Count as right');
-    const said = el('div', { id: 'said', role: 'status' }, el('p', {}, icon(result), el('b', {}, VERDICTS[result])), result !== 'right' && [
-      el('p', { class: 'solution', lang: lesson.language }, ...solution(question)),
-      kind !== 'order' && yours(question, answer),
-      fine,
-    ]);
-    // After a miss, the rule is there without a tap.
-    const rule = result === 'wrong' && note && el('div', { class: 'rule' }, el('small', {}, 'Grammar from the book'), el('p', {}, note));
-    fill(foot, el('div', { id: 'verdict', class: result, lang: 'en' }, said, hear(voice, result), rule), on);
-    for (const text of foot.querySelectorAll('.solution, .rule p')) fadeOut(text);
+    } });
     on.focus({ preventScroll: true });
   }
 
@@ -212,7 +207,7 @@ export function startPractice(screen, state, go, questions, { back = [], rest = 
       const misses = [...results].filter(([, { r }]) => r !== 'right'), wrong = misses.filter(([, { r }]) => r === 'wrong').map(([q]) => q);
       fill(context, el('small', {}, section.title), el('h1', {}, `${results.size - misses.length} of ${results.size}`), el('p', {}, 'right in this test'));
       fill(body, misses.map(([question, answer]) => el('div', { class: 'missed' },
-        el('p', { class: 'solution', lang: question.lesson.language }, ...solution(question)),
+        el('p', { class: 'solution', lang: question.lesson.language }, solution(question)),
         answer.r === 'accents' && el('p', { class: 'soft' }, VERDICTS.accents),
         question.exercise.kind !== 'order' && yours(question, answer),
         el('button', { class: 'link', onclick: async e => {
@@ -240,14 +235,7 @@ export function startPractice(screen, state, go, questions, { back = [], rest = 
       asked > 0 && el('p', {}, 'right the first time'),
       skipped > 0 && el('p', { class: 'hint' }, `You skipped ${plural(skipped, 'question')}.`),
       later > 0 && el('p', { class: 'hint' }, 'What you still want to practise comes back the next time.'));
-    fill(body, missed.map(q => el('p', { class: 'missed', lang: q.lesson.language }, ...solution(q))));
+    fill(body, missed.map(q => el('p', { class: 'missed', lang: q.lesson.language }, solution(q))));
     fill(foot, el('button', { class: 'main', onclick: () => go('home') }, 'Done'));
   }
-}
-
-// A long text scrolls on its own, and fades out at the bottom while there is more.
-function fadeOut(text) {
-  const fade = () => text.classList.toggle('more', text.scrollHeight - text.scrollTop - text.clientHeight > 4);
-  text.onscroll = fade;
-  fade();
 }

@@ -37,7 +37,7 @@ A lesson has `format` (1), `id`, `title`, an optional `number`, an optional `abo
 | --- | --- |
 | `id`, `source`, `kind`, `task`, `items` | Always there |
 | `options` | The choices, for `pick`. A question can have its own `options` instead |
-| `example`, `note`, `text` | Optional: an example, a grammar box of the book, a text or dialogue to read. The app opens the grammar box after a miss |
+| `example`, `note`, `text` | Optional: an example, a grammar box of the book, a text or dialogue to read. In a grammar box, `Ma:`, `Mi:`, `F:` or `N:` at the beginning of a line, or in brackets after a word, gets the colour of that gender |
 | `textTitle` | Optional: what to call the `text`, in the language of the lesson, such as “Jídelní lístek” (menu), when it isn't something to read through. The app says “Read the text” otherwise |
 | `added` | `true` when this is not an exercise in the book, such as one made from a word list. The app says so |
 | `with` | `true` when this goes with the exercise above it in the same section, such as one from a workbook. The list on the home screen shows it indented |
@@ -55,6 +55,7 @@ A lesson has `format` (1), `id`, `title`, an optional `number`, an optional `abo
 | `a` | A list with one answer for each gap. An answer can be a list of texts that are all right, and the first one is shown |
 | `image` | Optional: a file, from the folder of the lesson. Pictures can be jpg, png, webp, gif or svg, and sound mp3, m4a or wav |
 | `voice` | Optional: a sound file, from the folder of the lesson, that says the answer. The app plays it after you answer, or with the example answer of a `self` question, which then needs an `a`. In a test it is silent until the results. The best thing to say is the whole sentence with the answer in it |
+| `rule` | Optional: which line of the `note` explains the answer. It is how that line begins, such as `"F:"`, or a list when there are more of them: `["F:", "být:"]`. After a miss the app shows these lines, with those around them up to the next empty one, and a button for the rest. Without a `rule`, the app shows the whole `note`. But when another question of the exercise has one, even an empty list `[]`, it means that no line explains this answer, and there is only the button |
 
 | Kind | What you do | `a` |
 | --- | --- | --- |

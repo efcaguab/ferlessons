@@ -44,4 +44,16 @@ export function icon(name) {
   return svg;
 }
 
+// Opens something over the lower part of the screen, such as the grammar, until you close it or tap above it. What is
+// under it stays where it is. Returns a function that closes it.
+export function sheet(title, ...content) {
+  const close = () => cover.close(), cover = el('dialog', { class: 'sheet', 'aria-label': title, onclose: () => cover.remove(), onclick: e => { if (e.target === cover) close(); } },
+    el('div', {},
+      el('header', {}, el('b', {}, title), el('button', { class: 'round', 'aria-label': 'Close', onclick: close }, icon('close'))),
+      el('div', { class: 'text' }, ...content)));
+  document.body.append(cover);
+  cover.showModal();
+  return close;
+}
+
 export const plural = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;

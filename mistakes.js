@@ -57,8 +57,8 @@ function problemsInExercise(e, has) {
   return problems;
 }
 
-function problemsInQuestion({ q, a, image, voice, options }, e, has) {
-  const problems = [...problemsWithFile(image, 'image', has), ...problemsWithFile(voice, 'audio', has)];
+function problemsInQuestion({ q, a, image, voice, options, rule }, e, has) {
+  const problems = [...problemsWithFile(image, 'image', has), ...problemsWithFile(voice, 'audio', has), ...problemsInRule(rule, e.note)];
   const choices = options ?? e.options ?? [];
   if (!isString(q)) problems.push('has no q');
   else if (!isListOf(isString, choices)) problems.push('options should be a list of texts');
@@ -80,6 +80,13 @@ function problemsInAnswers(a, { kind, gaps, choices }) {
   return problems;
 }
 
+// Each text of a rule is how one line of the note begins, and only that one.
+function problemsInRule(rule = [], note = '') {
+  const starts = [rule].flat(), lines = String(note).split('\n');
+  if (!isListOf(isText, starts)) return ['rule should be a text, or a list of texts'];
+  return starts.filter(start => lines.filter(line => line.startsWith(start)).length !== 1).map(start => `“${start}” should be how one line of the note begins`);
+}
+
 // `type` is what it should be: image or audio.
 function problemsWithFile(path, type, has) {
   if (path === undefined) return [];
@@ -94,7 +101,7 @@ const FIELDS = {
   lesson: ['format', 'id', 'title', 'number', 'about', 'sections'],
   section: ['title', 'test', 'exercises'],
   exercise: ['id', 'source', 'kind', 'task', 'items', 'options', 'example', 'note', 'text', 'textTitle', 'added', 'with', 'tip', 'hint', 'write', 'audio', 'unkeyed', 'from'],
-  question: ['id', 'q', 'a', 'options', 'image', 'voice'],
+  question: ['id', 'q', 'a', 'options', 'image', 'voice', 'rule'],
 };
 export function unknownFields(lesson) {
   const look = (thing, known, name) => Object.keys(thing).filter(field => !known.includes(field)).map(field => `${name}: there is no field “${field}”`);
