@@ -41,6 +41,7 @@ export function startPractice(screen, state, go, questions, { back = [], rest = 
   function next() {
     newOnScreen();
     set = null;
+    keepStill(false);
     context.classList.remove('set');
     fill(foot);
     recordings.hush();
@@ -51,18 +52,20 @@ export function startPractice(screen, state, go, questions, { back = [], rest = 
     if (!question) return finish();
     showPlace(question);
     if (question.exercise !== shown) showContext(question); else context.classList.add('later');
-    what.textContent = hintFor(question);
+    what.textContent = hintFor(questions.find(q => q.a?.length > 1) ?? question);  // with several on the screen, this one needs the most words
     if (session.sharesScreen(question)) showSet(questions); else showQuestion(question);
     screen.scrollTop = 0;
   }
 
-  // Goes on when an answer is saved, unless you have stopped in the meantime. Until then the buttons at the bottom are off:
-  // to go on twice would leave a question out.
+  // Goes on when an answer is saved, unless you have stopped in the meantime.
   async function nextAfter(saving) {
-    for (const b of foot.querySelectorAll('button')) b.disabled = true;
+    keepStill(true);
     await saving;
     if (session === current) next();
   }
+
+  // Until then nothing on the page can be tapped: to answer or to go on twice would leave a question out.
+  function keepStill(still) { for (const part of [context, body, foot]) part.inert = still; }
 
   async function leave() {
     body.inert = true;
@@ -87,7 +90,7 @@ export function startPractice(screen, state, go, questions, { back = [], rest = 
     if (session.askedBefore(question)) parts.unshift('Once more');
     else if (session.back.has(question)) parts.unshift('To see again', back.includes(question) && `${back.indexOf(question) + 1} of ${back.length}`);
     else if (items.length > 1 && !session.sharesScreen(question)) parts.push(`${session.numberOf(question)} of ${items.length}`);
-    place.textContent = parts.filter(Boolean).join(' · ');
+    place.textContent = parts.filter(Boolean).join('\u00a0· ');  // a line never begins with the dot
   }
 
   // The words of the book, and below them in English what to do. All else is behind a button, so that the question has room.

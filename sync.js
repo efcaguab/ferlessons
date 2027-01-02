@@ -7,7 +7,7 @@ import { FEW, packsFor, unpack } from './packs.js';
 
 const KEY = 'ferlessons-sync';
 let settings = JSON.parse(localStorage.getItem(KEY) || 'null');  // { repo, token }
-let kept = settings;  // the ones that work. New ones take their place once the repository can be read with them
+let kept = settings;  // the ones that work. New ones take their place once they can read and write
 let running = null, timer, longest;
 let failures = 0;  // in a row
 let noRoom = false;  // on a full device, pictures and sound wait until you ask, or each sync would download the same ones again
@@ -68,6 +68,9 @@ async function once() {
   const about = await call('');
   if (!about.private) throw problem('public');
   const head = await call(`git/ref/heads/${about.default_branch}`).then(ref => ref.object.sha, e => { if (e.reason === 409) return ''; throw e; });  // 409: it is still empty
+  // A new token has to be able to write too, or it would take the place of one that can. This makes something that no file in
+  // the repository uses. An empty one doesn't take it yet.
+  if (settings !== kept && head) await call('git/blobs', { method: 'POST', body: JSON.stringify({ content: 'Ferlessons' }) });
   keep();
   const here = new Map((await store.files(true)).map(f => [f.path, f.sha]));
   // The list of files is long, so get it only when something changed since the last complete sync.
@@ -86,11 +89,11 @@ async function once() {
   localStorage.setItem(KEY + '-head', now);
 }
 
-// The repository can be read, so keep the connection, also when the rest fails: the next sync goes on with it.
+// The connection works, so keep it, also when the rest fails: the next sync goes on with it.
 function keep() {
   if (settings === kept) return;
-  kept = settings;
   localStorage.setItem(KEY, JSON.stringify(settings));
+  kept = settings;
   tell({ on: true, repo: settings.repo });
 }
 
@@ -216,6 +219,7 @@ export async function now() {
 
 // Also for a new token. What there was before stays until the new one works. Returns what is wrong, or nothing when it works.
 export async function connect(repo, token) {
+  if (!/^[\x21-\x7e]+$/.test(token.trim())) return REASONS[401];  // with other signs in it, it can't even be sent
   await running;
   const { problem, passing, refused } = status;
   settings = { repo: repo.trim().replace(/^https:\/\/github\.com\//, '').replace(/\/$|\.git$/g, ''), token: token.trim() };
@@ -238,5 +242,6 @@ export async function disconnect() {
   settings = kept = null;
   localStorage.removeItem(KEY);
   localStorage.removeItem(KEY + '-head');
-  tell({ on: false, problem: '', passing: false, refused: false });
+  localStorage.removeItem(KEY + '-last');
+  tell({ on: false, problem: '', passing: false, refused: false, last: 0 });
 }

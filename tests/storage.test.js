@@ -21,7 +21,7 @@ test('an answer that the database doesn’t take is kept, also when you close th
 // Taps on all of these while the phone is still busy with saving. Some of them may be switched off by then.
 async function whileBusy(it, first, ...names) {
   const done = await it.busy();
-  await it.press(first); await it.page.waitForTimeout(450);
+  await it.press(first); await it.page.waitForTimeout(750);
   for (const name of names) { await it.button(name).click({ force: true }); await it.page.waitForTimeout(450); }
   await done();
 }
@@ -37,7 +37,7 @@ test('on a slow phone, tapping again neither answers nor skips the next question
   await whileBusy(it, 'ano', 'Next', 'Next'); await it.sees('question', 'Dva');
   await whileBusy(it, 'ne', 'Count as right', 'Count as right'); await it.sees('question', 'Tři');
   await whileBusy(it, 'ne', 'Count as right', 'Next'); await it.sees('task', 'Task t'); await it.sees('question', 'Jedna');
-  await whileBusy(it, 'ano', 'Next', 'Next'); await it.sees('question', 'Dva');
+  await whileBusy(it, 'ano', 'Next', 'ne', 'Next'); await it.sees('question', 'Dva');
   await it.press('ano'); await it.press('Next'); await it.sees('question', 'Tři'); await it.press('ne'); await it.press('Next');
   await it.sees('title', '2 of 3'); await whileBusy(it, 'Count as right', 'Practise the misses');
   await it.page.waitForTimeout(100);

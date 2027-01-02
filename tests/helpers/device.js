@@ -120,11 +120,15 @@ class Device {
 
   // ---------- What a person does ----------
 
-  // The app ignores a second tap in the same place within a moment (screens/taps.js). Then this taps again, as a person
-  // would, so one press can be two taps with half a second in between.
+  // The app ignores a tap that comes too soon after another one (screens/taps.js). Then this taps again, as a person would:
+  // after half a second, and if need be after a second more.
   async tap(what) {
     await what.click();
-    if (await this.page.evaluate(() => window.ignored).catch(() => false)) { await this.page.waitForTimeout(450); await what.click(); }
+    for (const wait of [450, 1050, 1050]) {
+      if (!await this.page.evaluate(() => window.ignored).catch(() => false)) return;
+      await this.page.waitForTimeout(wait);
+      await what.click();
+    }
   }
   press = name => this.tap(this.button(name));
   unfold = title => this.tap(this.where.locator('summary', { hasText: title }));

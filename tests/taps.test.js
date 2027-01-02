@@ -97,3 +97,49 @@ test('the same choice goes in two gaps with two quick taps', async t => {
   await it.twice(it.button('ano'));
   await it.press('Check'); assert.equal(await it.verdict(), 'Right');
 });
+
+test('a quick tap on the next question doesn’t count the miss as right that has just come over it', async t => {
+  const items = Array.from({ length: 8 }, (_, i) => question(`${i + 1}`, `Volba ${i + 1} {}`, 'ano'));
+  const it = await device(t, { github: githubWith([section('S', [exercise('e', { items })])]), viewport: { width: 390, height: 700 } });
+  await it.connect(); await it.press(/^Start/); await it.sees('row', 'Volba 8');
+  await it.row(1).press('ne'); const under = await it.placeOf(it.button('Count as right')); await it.press('OK');
+  assert.equal(await it.buttonAt(under), 'ne', 'another question is where “Count as right” comes');
+  const miss = await it.placeOf(it.row(2).button('ne'), 20), now = Date.now() / 1000;
+  await it.touch(miss, now); await it.page.waitForTimeout(500);
+  assert.equal(await it.buttonAt(under), 'Count as right'); await it.touch(under, now + 0.5); await it.page.waitForTimeout(300);
+  assert.equal(await it.row(2).count('wrong'), 2, 'it is still a miss'); assert.equal(await it.count('verdict'), 1);
+  await it.touch(under, now + 0.8); await it.gone('verdict'); assert.equal(await it.row(2).count('wrong'), 0, 'by now you have seen it');
+});
+
+test('“OK” again and again shows each miss, and doesn’t skip the rest', async t => {
+  const items = ['1', '2', '3', '4'].map(id => question(id, `{} ${id} {}`, 'ano', 'ano'));
+  const it = await device(t, { github: githubWith([section('S', [exercise('e', { items })])]) });
+  await it.connect(); await it.press(/^Start/); await it.sees('row', '4');
+  for (const n of [1, 2]) for (const _ of [1, 2]) await it.row(n).press('ne');
+  await it.press('Check 2'); await it.page.waitForTimeout(450);
+  const ok = await it.placeOf(it.button('OK'), -60), now = Date.now() / 1000;
+  // Each time after so many seconds, what is on the button by then.
+  const buttons = []; let at = 0;
+  for (const wait of [0, 0.45, 0.45, 0.8, 0.8]) { at += wait; await it.page.waitForTimeout(wait * 1000); buttons.push(await it.buttonAt(ok)); await it.touch(ok, now + at); }
+  await it.page.waitForTimeout(50); assert.deepEqual(buttons, ['OK', 'OK', 'Skip the rest', 'Skip the rest', 'Skip the rest']); assert.equal(await it.count('row'), 4);
+  await it.press('Skip the rest'); await it.sees('footer', '0 of 2 answered');  // the two misses
+});
+
+test('a double tap on a line to put in order gives it a number, and doesn’t take it back', async t => {
+  const it = await device(t, { github: githubWith([section('S', [exercise('o', { kind: 'order', options: undefined, items: [question('1', '', '– A', '– B')] })])]) });
+  await it.connect(); await it.press(/^Start/); await it.sees('choice', '– B');
+  await it.twice(it.button('– B')); assert.deepEqual((await it.texts('number')).filter(Boolean), ['1']);
+  await it.press(/– B$/); assert.deepEqual((await it.texts('number')).filter(Boolean), [], 'a tap after that does');
+});
+
+test('in a test, tapping “Next” again doesn’t answer the next question with nothing', async t => {
+  const items = ['Jedna', 'Dva', 'Tři'].map((q, i) => question(`${i + 1}`, q, 'ano'));
+  const hub = githubWith([section('T', [exercise('t', { kind: 'type', options: undefined, items })], { test: true })]), it = await device(t, { github: hub });
+  await it.connect(); await it.press(/^Start/); await it.write('ano'); await it.press('Next'); await it.sees('question', 'Dva');
+  const next = await it.placeOf(it.button('Next'));
+  for (const _ of [1, 2]) { await it.page.waitForTimeout(550); await it.touch(next); }
+  await it.page.waitForTimeout(100); assert.equal(await it.read('question'), 'Dva');
+  await it.page.waitForTimeout(400); await it.press('Next'); await it.sees('question', 'Tři');  // that is someone who doesn’t know it
+  await it.key('Enter'); await it.write('ne'); await it.key('Enter'); await it.sees('title', '1 of 3');
+  await it.sees('missed', 'Dva → ano You wrote: nothing');
+});

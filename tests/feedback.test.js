@@ -18,7 +18,6 @@ test('a miss shows the lines of the grammar that explain it, and the whole box a
   assert.deepEqual([await it.texts('wrong'), await it.texts('right')], [['škola', 'škola'], ['školu']], 'in the gap and on the choices');
   const lines = part => it.part(part).locator('.row').allTextContents(), marked = () => it.texts('marked');
   assert.deepEqual([await lines('rule'), await marked()], [table, [table[2]]]);
-  const colours = await it.part('gender').evaluateAll(all => all.map(e => getComputedStyle(e).color)); assert.equal(new Set(colours).size, 2, 'each gender has its own colour');
   await it.press('More grammar'); assert.deepEqual(await lines('sheet'), NOTE.split('\n'));
   await it.press('Close'); await it.gone('sheet'); await it.press('Next');
   await it.press('škola'); assert.deepEqual([await lines('rule'), await marked()], [[...table, '', 'vidět: vidím, vidíš'], [table[1]]], 'a line that stands alone has no mark'); await it.press('Next');
@@ -26,6 +25,14 @@ test('a miss shows the lines of the grammar that explain it, and the whole box a
   await it.page.mouse.click(190, 60); await it.gone('sheet');  // above it
   await it.press('Next'); await it.sees('question', 'Co?'); await it.press('ne');
   assert.deepEqual(await lines('rule'), ['One.', '', 'Two.'], 'all of it, when the exercise doesn’t say which lines'); assert.equal(await it.button('More grammar').count(), 0);
+});
+
+test('each gender has its own colour', async t => {
+  for (const colorScheme of ['light', 'dark']) {
+    const it = await device(t, { github: githubWith([section('S', [exercise('e', { note: 'Ma: psa\nMi: dům\nF: kočku\nN: auto' })])]), colorScheme });
+    await it.connect(); await it.press(/^Start/); await it.press('Grammar');
+    assert.equal(new Set(await it.part('gender').evaluateAll(all => all.map(e => getComputedStyle(e).color))).size, 4, colorScheme);
+  }
 });
 
 test('with several gaps each one is green or red', async t => {

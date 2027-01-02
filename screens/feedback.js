@@ -43,12 +43,12 @@ function rule(question) {
   return el('div', { class: 'rule' }, lines && el('p', {}, lines), !isAll && more);
 }
 
-// A long text scrolls on its own, and fades out at the bottom while there is more. When a marked line would be out of sight,
-// the text begins with the first of them.
+// A long text scrolls on its own, and fades out at the bottom while there is more: the lower part of it, see .more in
+// style.css. When a marked line would be there, or out of sight, the text begins with the first of them.
 function fadeOut(text) {
-  const fade = () => text.classList.toggle('more', text.scrollHeight - text.scrollTop - text.clientHeight > 4);
+  const more = () => text.scrollHeight - text.scrollTop - text.clientHeight > 4, fade = () => text.classList.toggle('more', more());
   const marked = [...text.querySelectorAll('.this')], top = line => line.offsetTop - text.offsetTop;
-  if (marked.some(line => top(line) + line.offsetHeight > text.clientHeight)) text.scrollTop = top(marked[0]);
+  if (more() && marked.some(line => top(line) + line.offsetHeight > .6 * text.clientHeight)) text.scrollTop = top(marked[0]);
   text.onscroll = fade;
   fade();
 }

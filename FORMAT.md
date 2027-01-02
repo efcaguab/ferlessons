@@ -43,7 +43,7 @@ A lesson has `format` (1), `id`, `title`, an optional `number`, an optional `abo
 | `added` | `true` when this is not an exercise in the book, such as one made from a word list. The app says so |
 | `with` | `true` when this goes with the exercise above it in the same section, such as one from a workbook. The list on the home screen shows it indented |
 | `tip` | Optional: something from the teacher's guide of the book, such as what the exercise is for |
-| `hint` | Optional: what to do, in the app's own words. The app shows it below the words of the book, and has a general one for each kind. Best is one line for each exercise that says exactly what to do |
+| `hint` | Optional: what to do, in the app's own words. The app shows it below the words of the book, and has a general one for each kind. Best is one line for each exercise that says exactly what to do. The app adds how to take something back, such as “Tap a gap to empty it.” |
 | `write` | Optional, for `self`: the headings of the boxes to write in, in the language of the lesson, such as `["jídlo", "pití"]`. One box without a heading when left out, and none with `[]` |
 | `audio` | Optional: a file, from the folder of the lesson |
 | `listen` | `true` when you can't answer without the `audio`. Then you can skip the exercise when you can't listen now |
@@ -57,7 +57,7 @@ A lesson has `format` (1), `id`, `title`, an optional `number`, an optional `abo
 | `a` | A list with one answer for each gap. An answer can be a list of texts that are all right. The first one is shown, or after a typed answer the one that is most like it |
 | `image` | Optional: a file, from the folder of the lesson. Pictures can be jpg, png, webp, gif or svg, and sound mp3, m4a or wav |
 | `voice` | Optional: a sound file, from the folder of the lesson, that says the answer. The app plays it after you answer, or with the example answer of a `self` question, which then needs an `a`. In a test it is silent until the results. The best thing to say is the whole sentence with the answer in it |
-| `rule` | Optional: which line of the `note` explains the answer. It is how that line begins, such as `"F:"`, or a list when there are more of them: `["F:", "být:"]`. After a miss the app shows these lines, with those around them up to the next empty one, and a button for the rest. Without a `rule`, the app shows the whole `note`. But when another question of the exercise has one, even an empty list `[]`, it means that no line explains this answer, and there is only the button |
+| `rule` | Optional, and not for `self`: which line of the `note` explains the answer. It is how that line begins, such as `"F:"`, or a list when there are more of them: `["F:", "být:"]`. After a miss the app shows these lines, with those around them up to the next empty one, and a button for the rest. Without a `rule`, the app shows the whole `note`. But when another question of the exercise has one, even an empty list `[]`, it means that no line explains this answer, and there is only the button |
 
 | Kind | What you do | `a` |
 | --- | --- | --- |

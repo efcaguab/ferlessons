@@ -2,8 +2,9 @@
 // unlike the others they know what these are made of.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { rowsOf } from '../rules.js';
-import { device, eventually } from './helpers/device.js';
+import { changed, device, eventually } from './helpers/device.js';
 import { exercise, githubWith, question, section } from './helpers/lessons.js';
 
 // Gives the page a function for the place and size of everything that matches, on the screen.
@@ -15,6 +16,13 @@ const measure = it => it.page.evaluate(() => {
 });
 const places = (it, selector) => it.page.evaluate(selector => window.places(selector), selector);
 const scrollTo = (it, end) => it.page.locator('#practice').evaluate((e, end) => { e.scrollTop = end === 'bottom' ? e.scrollHeight : 0; }, end);
+// Each of these has to be in sight, all of it: on the screen, and with nothing in front of it.
+async function inSight(it, ...selectors) {
+  for (const selector of selectors) assert(await it.page.evaluate(selector => {
+    const r = document.querySelector(selector).getBoundingClientRect(), x = r.x + Math.min(r.width / 2, 40);
+    return [r.top + 2, r.bottom - 2].every(y => document.elementFromPoint(x, y)?.closest(selector));
+  }, selector), selector);
+}
 
 test('all choices are there, side by side, in the rows that they were counted for', async t => {
   const few = [['ano', 'ne'], ['Jedu domů na kole.', 'Jedu domů vlakem.', 'Nejedu.']];  // short ones side by side, and long ones below each other
@@ -103,27 +111,20 @@ test('what matters stays in sight, however long the page is', async t => {
     exercise('s', { kind: 'self', options: undefined, note: 'A rule.', items: [question('1', lines.join(' '), 'An example')] })])]);
   const it = await device(t, { github: hub, viewport: { width: 320, height: 520 } });
   await it.connect(); await it.press(/^Start/);
-  // Whether all of it can be seen: on the screen, and with nothing in front of it.
-  const inSight = async (...selectors) => {
-    for (const selector of selectors) assert(await it.page.evaluate(selector => {
-      const r = document.querySelector(selector).getBoundingClientRect(), x = r.x + Math.min(r.width / 2, 40);
-      return [r.top + 2, r.bottom - 2].every(y => document.elementFromPoint(x, y)?.closest(selector));
-    }, selector), selector);
-  };
-  await it.sees('task', 'Task e'); await scrollTo(it, 'bottom'); await inSight('#practice > header button', '.goal-line');
+  await it.sees('task', 'Task e'); await scrollTo(it, 'bottom'); await inSight(it, '#practice > header button', '.goal-line');
   await it.tap(it.part('choice').first()); await it.sees('verdict', /You chose: A line/);
-  await inSight('#verdict', '#verdict > .link', '.rule .link', '#practice footer > button', '.solution', '.rule .this');
+  await inSight(it, '#verdict', '#verdict > .link', '.rule .link', '#practice footer > button', '.solution', '.rule .this');
   assert.deepEqual([await it.page.locator('.solution.more').count(), await it.page.locator('.rule .more').count()], [0, 1], 'only the rule is too long');
-  await scrollTo(it, 'top'); await inSight('#verdict');
+  await scrollTo(it, 'top'); await inSight(it, '#verdict');
   await it.press('Next'); await it.press('ano'); await it.press('Next');
-  await it.sees('footer', /0 of 12/); await inSight('#practice footer .main', '#practice footer small');
+  await it.sees('footer', /0 of 12/); await inSight(it, '#practice footer .main', '#practice footer small');
   for (const line of (await it.part('choice').all()).reverse()) await it.tap(line);
   await it.press('Check'); await it.sees('verdict', /Not yet/);
-  await inSight('#verdict', '#verdict .link', '#practice footer > button');
+  await inSight(it, '#verdict', '#verdict .link', '#practice footer > button');
   assert(await it.page.locator('.solution.more').count(), 'shows that there is more');
   await it.page.locator('.solution').evaluate(e => { e.scrollTop = e.scrollHeight; }); await it.page.locator('.solution:not(.more)').waitFor();
   await it.press('Next'); await it.part('box').fill('mine'); await it.press('Show an example answer');
-  await inSight('.two');  // the buttons after the example
+  await inSight(it, '.two');  // the buttons after the example
   await it.press('Got it'); await it.press('Stop');
   await eventually(() => hub.answersTo('c/l1/s/1').map(({ r, a }) => [r, a]), [['right', 'mine']]);
 });
@@ -131,7 +132,7 @@ test('what matters stays in sight, however long the page is', async t => {
 test('all letters follow the text size of the phone, and nothing gets wider than the screen', async t => {
   const four = ['1', '2', '3', '4'].map(id => question(id, `Cena ${id} {}`, 'sto korun')), own = kind => ({ kind, options: undefined }), note = 'A rule.\nF: one';
   const it = await device(t, { github: githubWith([section('S', [
-    exercise('e', { note, example: 'Ano.', audio: 'a.mp3' }), exercise('p', { note, options: ['sto korun', 'dvě koruny'], items: four }), exercise('t', { ...own('type'), note, items: four }),
+    exercise('e', { note, example: 'Ano.', audio: 'a.mp3', options: ['ano', 'ne', 'nejneobhospodařovávatelnějšími'] }), exercise('p', { note, options: ['sto korun', 'dvě koruny'], items: four }), exercise('t', { ...own('type'), note, items: four }),
     exercise('o', { ...own('order'), items: [question('1', '', '– A', '– B')] }), exercise('s', { ...own('self'), items: four.map(({ id, a }) => question(id, 'Cena', ...a)) })])]) });
   await it.connect();
   const width = async what => (await it.page.locator(what).boundingBox()).width;
@@ -147,7 +148,10 @@ test('all letters follow the text size of the phone, and nothing gets wider than
     assert(normal.sizes.length > 3); assert.deepEqual([normal.wide, large.wide], [[], []], `${name}: too wide`);
     for (const [i, [text, size]] of large.sizes.entries()) assert(Math.abs(size / normal.sizes[i][1] - 53 / 17) < .01, `${name}: “${text}” is ${size}`);
   };
-  await check('the first screen'); await it.press(/Task e/); await it.press('ne'); await it.sees('verdict', 'Not yet'); await check('a miss'); await it.press('Stop');
+  await check('the first screen'); await it.press(/Task e/); await check('a question'); await it.press('ne'); await it.sees('verdict', 'Not yet'); await check('a miss');
+  await look('53px'); await inSight(it, '#practice > header button', '#practice > footer > button');
+  const [head, room, foot] = await it.page.evaluate(() => [document.querySelector('#practice > header').offsetHeight, parseFloat(getComputedStyle(document.querySelector('#context h2')).scrollMarginTop) - 8, document.querySelector('#practice > footer').getBoundingClientRect().top]);
+  assert(Math.abs(head - room) < 1, `the first line is ${head} high, and the page leaves ${room} for it`); assert(foot >= head - 1, 'the panel ends below it'); await look(''); await it.press('Stop');
   await it.press(/Task t/); await it.row(1).write('sto korum'); await it.row(1).press('Check'); await it.row(1).sees('result', 'Not yet'); await check('typing');
   await it.row(1).press('Why?'); await it.sees('sheet', 'Not yet'); await check('why it is a miss'); await it.press('Close'); await it.press('Stop');
   await it.press(/Task o/); await it.press('– A'); await check('lines'); await it.press('Stop');
@@ -229,4 +233,44 @@ test('nothing moves on a screen with several questions, and its sound stays in s
   assert(stop.y < 20 && sound.y >= stop.y + stop.height && sound.y < 80, 'the sound is right below the first line');
   await it.press('Stop'); await it.press(/Task f/); await it.sees('row', 'Volba 4'); const typed = await now();
   await it.row(1).write(long.replace('ý', 'y')); await it.row(1).press('Check'); await it.row(1).sees('result', long); assert.equal(await now(), typed, 'the longest of the right answers');
+});
+
+test('nothing moves at the end of a page either, when the panel about a miss goes away', async t => {
+  const items = Array.from({ length: 9 }, (_, i) => question(`${i + 1}`, `Volba ${i + 1} {}`, 'ano'));
+  const it = await device(t, { github: githubWith([section('S', [exercise('e', { items })])]), viewport: { width: 390, height: 500 } });
+  await it.connect(); await measure(it); await it.press(/^Start/); await it.sees('row', 'Volba 9');
+  await it.row(8).press('ne'); await it.sees('verdict', 'Not yet'); await scrollTo(it, 'bottom'); const before = await places(it, '.rows li');
+  await it.press('OK'); await it.gone('verdict'); assert.equal(await places(it, '.rows li'), before);
+  await it.row(7).press('ne'); await it.sees('verdict', 'Not yet'); assert.equal(await it.page.locator('.rows').evaluate(e => e.style.paddingBottom), '', 'the panel takes that room again');
+});
+
+test('after Enter you see what you write next', async t => {
+  const items = Array.from({ length: 8 }, (_, i) => question(`${i + 1}`, `Slovo ${i + 1} {}`, 'čaj'));
+  const it = await device(t, { github: githubWith([section('S', [exercise('e', { kind: 'type', options: undefined, items })])]), viewport: { width: 390, height: 480 } });
+  // Safari goes to a field without leaving room for the button at the bottom, so here the browser doesn’t scroll to it at all.
+  await it.page.evaluate(() => { const { focus } = HTMLElement.prototype; HTMLElement.prototype.focus = function () { focus.call(this, { preventScroll: true }); }; });
+  await it.connect(); await it.press(/^Start/); await it.tap(it.row(1).where.getByLabel('Gap 1'));
+  for (const _ of items.slice(1)) { await it.page.keyboard.type('čaj'); await it.key('Enter'); await inSight(it, 'input:focus', '#practice footer small'); }
+});
+
+test('the line that explains a miss is never where the text fades out, and “Why?” shows all of it', async t => {
+  const lines = Array.from({ length: 14 }, (_, i) => `Line ${i + 1}.`), note = lines.join('\n'), long = 'zelený čaj s citronem a taky s medem '.repeat(6).trim();
+  const items = lines.map((line, i) => ({ ...question(`${i + 1}`, 'Co {}?', 'ano'), rule: line }));
+  const it = await device(t, { github: githubWith([section('S', [exercise('e', { note, items }), exercise('t', { kind: 'type', options: undefined, note, items: items.slice(0, 4).map(({ id }) => question(id, 'Dám si {}.', ['čaj', long])) })])]), viewport: { width: 320, height: 520 } });
+  await it.connect(); await it.press(/^Start/);
+  for (const [i, line] of lines.entries()) {
+    await it.row(i + 1).press('ne'); await it.sees('marked', line);
+    const [fades, at] = await it.page.evaluate(() => { const text = document.querySelector('.rule p'), { bottom } = text.querySelector('.this').getBoundingClientRect(); return [text.matches('.more'), (bottom - text.getBoundingClientRect().top) / text.clientHeight]; });
+    assert(!fades || at < .61, `${line} ${at}`); await inSight(it, '.rule .this'); await it.press(i < 13 ? 'OK' : 'Stop');
+  }
+  await it.press(/Task t/); await it.row(1).write(long.replace('medem', 'mlékem')); await it.row(1).press('Check'); await it.row(1).press('Why?'); await it.sees('sheet', 'Not yet');
+  assert.deepEqual(await it.page.locator('.sheet .solution, .sheet .rule p').evaluateAll(all => all.map(e => e.scrollHeight - e.clientHeight)), [0, 0], 'only the whole sheet scrolls');
+});
+
+test('on an iPhone the text has the size that is set there', async t => {
+  // No other browser knows this name for it, so here it is a size of our own.
+  const css = await readFile(new URL('../style.css', import.meta.url), 'utf8');
+  changed['style.css'] = css.replace('@supports (-webkit-touch-callout: none)', '@supports (color: red)').replace('-apple-system-body', '23px serif'); t.after(() => { delete changed['style.css']; });
+  const it = await device(t), [size, font] = await it.page.evaluate(() => { const { fontSize, fontFamily } = getComputedStyle(document.body); return [fontSize, fontFamily]; });
+  assert.equal(size, '23px'); assert.match(font, /^Jost/);
 });
