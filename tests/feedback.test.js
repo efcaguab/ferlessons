@@ -35,6 +35,7 @@ test('with several gaps each one is green or red', async t => {
   await it.press('Ten'); await it.press('malá'); assert.deepEqual(await it.texts('chosen'), ['Ten', 'malá']); assert.equal(await it.count('sign'), 0, 'not before you check');
   await it.press('Check'); assert.deepEqual([await it.texts('right'), await it.texts('wrong')], [['Ten'], ['malá']]);
   await it.press('Next'); await it.write('Ta'); await it.write('maly', 'Gap 2'); await it.press('Check'); assert.equal(await it.verdict(), 'Not yet');
+  await it.sees('verdict', /Ten pes je malý\..*You wrote: Ta \/ maly/); assert.deepEqual(await it.texts('letters'), ['ý', 'y'], 'Ta is too different from Ten');
   const typed = part => it.part(part).evaluateAll(all => all.map(e => e.value));
   assert.deepEqual([await typed('wrong'), await typed('right')], [['Ta'], []], 'an accent is neither');
 });
@@ -53,13 +54,16 @@ test('on a screen with several questions a miss comes over the page, until “OK
 });
 
 test('with a typed answer, “Why?” is next to it, and it can count as right there', async t => {
-  const items = ['1', '2', '3', '4'].map(id => why(question(id, `Vidím ${id} {}.`, 'školu'), 'F:'));
+  const items = ['1', '2', '3', '4'].map(id => why(question(id, `Vidím ${id} {}.`, ['školu', 'základní školu']), 'F:'));
   const it = await device(t, { github: githubWith([section('S', [exercise('e', more({ kind: 'type', options: undefined, items }))])]) });
   await it.connect(); await it.press(/^Start/);
   await it.row(1).write('škola'); await it.row(1).press('Check'); await it.row(1).sees('result', 'Not yet: školu'); assert.equal(await it.count('verdict'), 0);
   await it.row(1).press('Why?'); await it.sees('sheet', /Not yet.*Vidím 1 školu.*You wrote: škola/); await it.sees('marked', 'F: malou'); await it.press('Close'); await it.gone('sheet');
   await it.row(2).write('skolu'); await it.row(2).press('Check'); await it.row(2).sees('result', 'Check the accents: školu');
+  assert.deepEqual([await it.row(1).texts('letters'), await it.row(2).texts('letters')], [['u'], ['š']], 'what was different');
   await it.row(2).press('More'); await it.sees('sheet', /You wrote: skolu/); assert.equal(await it.count('rule'), 0);
   await it.press('Count as right'); await it.gone('sheet'); await it.row(2).sees('result', 'Right'); assert.equal(await it.row(2).count('right'), 1);
+  // Of several right answers it shows the one that is most like yours.
+  await it.row(3).write('zakladní skolu'); await it.row(3).press('Check'); await it.row(3).sees('result', 'Check the accents: základní školu'); assert.deepEqual(await it.row(3).texts('letters'), ['á', 'š']);
   assert(!await it.row(2).button('More').isVisible());
 });

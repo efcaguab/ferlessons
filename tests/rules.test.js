@@ -1,7 +1,7 @@
 // The rules: checking an answer, when a question comes back, and what there is to do next. No browser needed.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { isSet, alike, answerTo, asRight, choicesFor, dayOf, daysOf, doneOn, dueOn, fromExercise, grade, inTurn, lessonNow, MOST_BACK, MOST_CHOICES, MOST_ROWS, rowsOf, stateOf, statesOf, toContinue, unanswered, weekOf } from '../rules.js';
+import { isSet, alike, answerTo, asRight, choicesFor, dayOf, daysOf, doneOn, dueOn, fromExercise, grade, inTurn, lessonNow, letterByLetter, MOST_BACK, MOST_CHOICES, MOST_ROWS, rowsOf, stateOf, statesOf, toContinue, unanswered, weekOf } from '../rules.js';
 
 const at = (day, hour = 12) => new Date(2027, 0, day, hour).getTime();
 const after = (...answers) => { const s = stateOf(answers.map(([day, r, hour]) => ({ t: at(day, hour), r }))); return s.due - dayOf(at(answers.at(-1)[0])); };
@@ -140,6 +140,14 @@ test('a longer list is cut to what is right and the choices most like it', () =>
   assert(two.includes(far[11]) && two.includes(near[0]));
   assert.equal(choicesFor({ options, a: [far] }).length, far.length + 3);
   assert.equal(choicesFor({ options, a: [near[0], near[1]] }).length, options.length);
+});
+
+test('two texts are compared letter by letter, without capitals and punctuation', () => {
+  const look = (...texts) => { const { one, two, common } = letterByLetter(...texts); return [...[one, two].map(parts => parts.map(p => p.differs ? `[${p.text}]` : p.text).join('')), Math.round(100 * common)]; };
+  assert.deepEqual(look('polevka', 'polévku'), ['pol[e]vk[a]', 'pol[é]vk[u]', 71]);
+  assert.deepEqual(look('dám si osum piv', 'Dám si osm piv!'), ['dám si os[u]m piv', 'Dám si osm piv!', 93]);
+  assert.deepEqual(look('čaj'.normalize('NFD'), 'čaje'), ['čaj', 'čaj[e]', 86], 'an accent can be a sign of its own');
+  assert.deepEqual(look('', 'ano'), ['', '[ano]', 0]); assert.deepEqual(look('', ''), ['', '', 0]);
 });
 
 test('choices look alike by their letters, also at the beginning and the end of a word', () => {

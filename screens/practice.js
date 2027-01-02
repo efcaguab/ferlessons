@@ -110,19 +110,20 @@ export function startPractice(screen, state, go, questions, { back = [], rest = 
 
   // ---- One question
 
-  // `before` is an answer in a test that you want to change: what was given, and the choices that were shown.
-  function showQuestion(question, before) {
-    const { image, exercise: { kind }, lesson } = question, options = before?.options ?? choicesFor(question);
+  function showQuestion(question) {
+    const { image, exercise: { kind }, lesson } = question, isTest = session.inTest(question);
     const picture = image && el('div', { class: 'picture' }, withFile(el('img', { alt: 'The picture for this question' }), lesson.folder + image, 'picture'));
-    const voice = session.inTest(question) ? {} : recordings.voiceOf(question);  // silent in a test
-    const { parts, check, mark } = kinds[kind](question, answered, { options, before: before?.given, hear: () => hear(voice) });
-    fill(body, picture, parts, check);
+    const voice = isTest ? {} : recordings.voiceOf(question);  // silent in a test
+    const { parts, check, mark } = kinds[kind](question, answered, { options: choicesFor(question), isTest, hear: () => hear(voice) });
+    const isTyped = kind === 'type';  // then the keyboard is over the bottom of the screen
+    fill(body, picture, parts, isTyped && check);
+    fill(foot, !isTyped && check);
     fit(screen, body);
 
     // `given` is what was typed or chosen, one text for each gap.
     function answered(result, given) {
       const answer = answerTo(question, result, given);
-      if (session.inTest(question) && kind !== 'self') return showNoted(question, answer, { given, options });
+      if (isTest && kind !== 'self') return nextAfter(session.note(question, answer) && save(answer));
       session.answer(question, result);
       const saving = save(answer);
       if (kind === 'self') return nextAfter(saving);
@@ -147,18 +148,6 @@ export function startPractice(screen, state, go, questions, { back = [], rest = 
       session.forgive(question);
       nextAfter(saving.then(() => save(asRight(answer))));
     } });
-    on.focus({ preventScroll: true });
-  }
-
-  // An answer in a test: nothing about right or wrong, and you can still change it. It is saved when you go on.
-  function showNoted(question, answer, before) {
-    const on = el('button', { class: 'main', onclick: () => {
-      for (const b of foot.querySelectorAll('button')) b.disabled = true;
-      nextAfter(session.note(question, answer) && save(answer));
-    } }, 'Next');
-    const change = el('button', { class: 'link', onclick: () => { fill(foot); showQuestion(question, before); } }, 'Change my answer');
-    const noted = question.exercise.kind === 'order' ? el('p', {}, 'Your order is noted.') : yours(question, { a: before.given.join(' / ') });
-    fill(foot, el('div', { id: 'verdict', role: 'status', lang: 'en' }, noted, change), on);
     on.focus({ preventScroll: true });
   }
 
@@ -203,7 +192,7 @@ export function startPractice(screen, state, go, questions, { back = [], rest = 
       const misses = [...results].filter(([, { r }]) => r !== 'right'), wrong = misses.filter(([, { r }]) => r === 'wrong').map(([q]) => q);
       fill(context, el('small', {}, section.title), el('h1', {}, `${results.size - misses.length} of ${results.size}`), el('p', {}, 'right in this test'));
       fill(body, misses.map(([question, answer]) => el('div', { class: 'missed' },
-        el('p', { class: 'solution', lang: question.lesson.language }, solution(question)),
+        el('p', { class: 'solution', lang: question.lesson.language }, solution(question, answer)),
         answer.r === 'accents' && el('p', { class: 'soft' }, VERDICTS.accents),
         question.exercise.kind !== 'order' && yours(question, answer),
         el('button', { class: 'link', onclick: async e => {

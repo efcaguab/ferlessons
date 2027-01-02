@@ -1,4 +1,6 @@
-// The texts of a lesson on the screen: the grammar box, the lines of it that explain a miss, and the right answer.
+// The texts of a lesson on the screen: the grammar box, the lines of it that explain a miss, and the right answer, with the
+// letters that were different in yours.
+import { alike, letterByLetter } from '../rules.js';
 import { el } from './dom.js';
 
 // The signs for the genders in a grammar box: “F: …” at the beginning of a line, or “(F)” after a word. Each has its own
@@ -27,9 +29,30 @@ export function ruleFor(question) {
   return parts.length ? bookText(parts.join('\n\n'), line => isRule(line) && !parts.includes(line)) : undefined;
 }
 
-// The whole sentence with the right answers in bold.
-export function solution({ q, a, exercise }) {
-  if (exercise.kind === 'order') return a.flatMap(line => [line, el('br')]);
-  const first = a.map(x => el('b', {}, [x].flat()[0])), parts = q.split('{}');
-  return parts.length === 1 ? [q, ' → ', first[0]] : parts.flatMap((text, i) => i ? [first[i - 1], text] : [text]);
+// The whole sentence with the right answers in bold. With the `answer` that you typed, its letters are compared with yours.
+export function solution(question, answer) {
+  const { q, a, exercise } = question;
+  if (exercise.kind === 'order') return a.map((line, i) => el('span', { class: 'row' }, `${i + 1}. ${line}`));
+  const right = gapsOf(question, answer).map(gap => el('b', {}, gap.right)), parts = q.split('{}');
+  return parts.length === 1 ? [q, ' → ', right[0]] : parts.flatMap((text, i) => i ? [right[i - 1], text] : [text]);
 }
+
+// For each gap what is `right`, and what was `given`. What was typed is compared letter by letter with the right answer that
+// looks most like it. Of what was chosen, or without an `answer`, it is the first one in the lesson.
+export function gapsOf({ a, exercise }, answer) {
+  const given = exercise.kind === 'type' && answer?.a?.split(' / ') || [];
+  if (given.length !== a.length) return a.map(accepted => ({ right: [accepted].flat()[0] }));
+  return a.map((accepted, i) => {
+    const right = [accepted].flat().reduce((best, text) => alike(text, given[i]) > alike(best, given[i]) ? text : best);
+    return compared(given[i], right, .5) ?? { given: given[i], right };  // a few letters, so half of them is enough
+  });
+}
+
+// What you wrote and what is right, with a line below the letters that the other one doesn't have. Nothing when they have less
+// than `least` of their letters in common, because then you wrote something else.
+export function compared(given, right, least = .75) {
+  const parts = letterByLetter(given, right);
+  return parts.common < least ? undefined : { given: underlined(parts.one), right: underlined(parts.two) };
+}
+// VoiceOver would read the parts of a word one by one, so it gets the whole text.
+const underlined = parts => el('span', { role: 'text', 'aria-label': parts.map(p => p.text).join('') }, parts.map(({ text, differs }) => differs ? el('u', {}, text) : text));
