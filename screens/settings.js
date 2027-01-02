@@ -26,7 +26,7 @@ export function showSettings(screen, { unsent }, go, isOpen) {
 
 function connected(unsent) {
   const line = el('p', { class: 'soft', role: 'status' }), trouble = el('p', { class: 'notice', role: 'status' });
-  const syncNow = el('button', { onclick: () => sync() }, 'Sync now'), leave = el('button', { class: 'link', onclick: askToDisconnect }, 'Disconnect this device');
+  const syncNow = el('button', { onclick: () => sync({ asked: true }) }, 'Sync now'), leave = el('button', { class: 'link', onclick: askToDisconnect }, 'Disconnect this device');
   const { form, button } = connectForm({ repo: status.repo, text: 'Use this token', then: () => { form.reset(); fold.open = false; } });
   const fold = el('details', { class: 'fold' }, el('summary', {}, 'Use a new token'), aboutToken(status.repo), form);
   const last = status.last;

@@ -176,6 +176,9 @@ class Device {
     await this.write(token, 'Token');
     await this.press('Connect');
   }
+  // These two start on the Settings screen, and stay there.
+  async useToken(token) { await this.unfold('Use a new token'); await this.write(token, 'New token'); await this.press('Use this token'); }
+  async disconnect() { await this.press('Disconnect this device'); await this.press('Disconnect'); await this.button('Connect').waitFor(); }
   // Syncs from the Settings screen, and goes back.
   async sync() {
     await this.press('Settings'); await this.press('Sync now');
@@ -215,6 +218,13 @@ class Device {
     return () => this.page.evaluate(() => { window.busy = false; });
   }
   reopen = () => this.page.reload();
+  // Stops the app at once, as a phone does when it needs the memory: nothing in it goes on. Opens it again, as another page.
+  async stopAndOpen() {
+    const browser = await this.context.newCDPSession(this.page), stopped = this.page.waitForEvent('crash');
+    browser.send('Page.crash').catch(() => {});
+    await stopped;
+    return this.newTab();
+  }
   // Opens the app once more on this phone. `before` runs in the new page before the app does.
   newTab = before => openTab(this.context, before);
 

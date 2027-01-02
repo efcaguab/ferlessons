@@ -6,6 +6,7 @@
 // and then the app was closed. Never change that file to make a test pass. When the form changes, add a new one next to it.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { readAnswers, writeAnswers } from '../format.js';
 import { device, eventually } from './helpers/device.js';
@@ -13,6 +14,14 @@ import { GitHub } from './helpers/github.js';
 
 const phone = JSON.parse(readFileSync(new URL('saved-2027-01.json', import.meta.url), 'utf8')), { files } = phone;
 const mine = 'progress/e3c91a29.json', all = [...phone.answers, ...JSON.parse(phone.localStorage['ferlessons-unsaved'])];
+
+// GitHub with the files of that time. The stand-in for GitHub gave them names in another way than git does, and the phone
+// still has those.
+function githubOfThen() {
+  const hub = new GitHub(new Map(Object.entries(files).map(([path, { text }]) => [path, text])));
+  hub.shaOf = text => createHash('sha1').update(text).digest('hex');
+  return hub;
+}
 
 // Runs in the browser, and makes its database as the app of that time did.
 const put = ({ localStorage: kept, answers, files, shas }) => new Promise((done, failed) => {
@@ -30,7 +39,7 @@ const put = ({ localStorage: kept, answers, files, shas }) => new Promise((done,
 });
 
 test('a phone goes on where it was in January 2027, and brings all of its answers to GitHub', async t => {
-  const hub = new GitHub(new Map(Object.entries(files).map(([path, { text }]) => [path, text])));
+  const hub = githubOfThen();
   const it = await device(t, { github: hub, date: '2027-01-02T20:45+01:00', timezoneId: 'Europe/Prague', before: page => page.evaluate(put, phone) });
   await it.sees('celebration', /40 questions/); await it.press('Done');
   await it.sees('goal', 'Done for today');
@@ -43,7 +52,7 @@ test('a phone goes on where it was in January 2027, and brings all of its answer
 });
 
 test('a new phone goes on from what was on GitHub in January 2027', async t => {
-  const hub = new GitHub(new Map(Object.entries(files).map(([path, { text }]) => [path, text])));
+  const hub = githubOfThen();
   const it = await device(t, { github: hub, date: '2027-01-02T20:45+01:00', timezoneId: 'Europe/Prague' });
   await it.connect();
   assert.deepEqual(await it.texts('lessonName'), ['1. First 13/18', '2. Second 0/2', 'Mine 1/1']);
