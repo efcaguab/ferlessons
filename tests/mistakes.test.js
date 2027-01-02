@@ -6,7 +6,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { problemsInCourse, problemsInLesson, unknownFields } from '../mistakes.js';
+import { FIELDS, problemsInCourse, problemsInLesson, unknownFields } from '../mistakes.js';
 
 const course = { format: 1, id: 'c', title: 'C', language: 'cs', lessons: [{ id: 'l', file: 'l/lesson.json' }] };
 const question = { id: '1', q: 'x {}', a: ['a'] }, exercise = { id: 'e', source: 's', task: 't', kind: 'pick', options: ['a', 'b'], items: [question] };
@@ -14,41 +14,96 @@ const question = { id: '1', q: 'x {}', a: ['a'] }, exercise = { id: 'e', source:
 const lesson = more => ({ format: 1, id: 'l', title: 'L', sections: [{ title: 's', exercises: [exercise] }], ...more });
 const withExercise = more => lesson({ sections: [{ title: 's', exercises: [{ ...exercise, ...more }] }] });
 const withQuestion = (more, kind = 'pick') => withExercise({ kind, items: [{ ...question, ...more }] });
+// Every field that there is.
+const everything = lesson({ number: 3, about: 'What it is for', sections: [{ title: 's', test: true, exercises: [
+  {
+    ...exercise, example: 'Like this', note: 'A rule', text: 'Tea 20', textTitle: 'Menu', added: true, with: true, tip: 'Why', hint: 'Look',
+    audio: 'a.mp3', unkeyed: true, from: 'A guide', items: [{ ...question, options: ['a', 'c'], image: 'a.jpg', voice: 'a.m4a' }],
+  },
+  { ...exercise, id: 'f', kind: 'self', write: ['One', ''] },
+] }] });
 
 test('a lesson without mistakes has none', () => {
   const other = [
-    lesson({ number: 3, about: 'What it is for' }), withExercise({ with: true, added: true, unkeyed: true, from: 'A guide', hint: 'Look', text: 'Tea 20', textTitle: 'Menu', audio: 'a.mp3' }),
-    withQuestion({ a: [['a', 'b']], image: 'a.jpg', voice: 'a.mp3' }), withQuestion({ q: '' }), withQuestion({ q: 'x' }, 'type'), withQuestion({ a: ['One', 'Two', 'One'] }, 'order'), withQuestion({ a: undefined }, 'self'),
+    withQuestion({ a: [['a', 'b']] }), withQuestion({ q: '' }), withQuestion({ q: '{} {}', a: ['a', 'b'] }), withQuestion({ q: 'x' }, 'type'), withExercise({ kind: 'type', options: undefined }),
+    withQuestion({ a: ['One', 'Two', 'One'] }, 'order'), withQuestion({ a: undefined }, 'self'), withExercise({ kind: 'self', write: [] }),
   ];
-  for (const l of [lesson(), ...other]) { assert.deepEqual(problemsInLesson(l), []); assert.deepEqual(unknownFields(l), []); }
+  for (const l of [lesson(), everything, ...other]) { assert.deepEqual(problemsInLesson(l), [], JSON.stringify(l)); assert.deepEqual(unknownFields(l), []); }
+  const exercises = everything.sections[0].exercises;
+  const used = { lesson: [everything], section: everything.sections, exercise: exercises, question: exercises.flatMap(e => e.items) };
+  for (const [thing, fields] of Object.entries(FIELDS)) {
+    assert.deepEqual(fields.filter(f => !used[thing].some(x => f in x)), [], `all fields of a ${thing} are in this test`);
+  }
   assert.deepEqual(problemsInCourse(course), []);
 });
 
-test('each mistake in a lesson is named once', () => {
-  const wrong = [
-    { format: 1, id: 'l', title: 'L' }, lesson({ id: undefined }), lesson({ id: 'a/b' }), lesson({ title: '' }), lesson({ format: 2 }), lesson({ about: 5 }), lesson({ sections: {} }), lesson({ sections: [null] }),
-    lesson({ sections: [{ title: 's', exercises: [null] }] }), lesson({ sections: [{ title: 's', exercises: [exercise, exercise] }] }), lesson({ sections: [{ title: 's', test: 'yes', exercises: [exercise] }] }),
-    ...[{ id: 'a b' }, { kind: 'draw' }, { task: undefined }, { hint: 5 }, { tip: ['a'] }, { from: {} }, { write: ['a'] }, { with: 'x' }, { added: 1 }, { textTitle: 'Menu' }, { text: 'Tea 20', textTitle: 5 }, { text: 'Tea 20', textTitle: '' },
-      { options: 'ab' }, { options: [1, 2] }, { audio: 5 }, { audio: 'a.jpg' }, { items: [] }, { items: 'abc' }, { items: [null] }, { items: [question, question] },
-      { kind: 'self', write: 'a' }, { kind: 'self', write: [1] }].map(withExercise),
-    ...[{ id: undefined }, { id: 1 }, { q: undefined }, { q: 5 }, { a: undefined }, { a: 'a' }, { a: [] }, { a: [[]] }, { a: [3] }, { a: ['c'] }, { a: ['a', 'b'] }, { q: '{} {}' },
-      { options: 'ab' }, { options: ['a'] }, { options: ['a', 'b', 'a'] }, { image: 'a.bmp' }, { image: 5 }, { voice: 'a.jpg' }, { voice: 3 }].map(more => withQuestion(more)),
-    withQuestion({ a: 'text' }, 'self'), withQuestion({ a: ['one', 'two'] }, 'self'), withQuestion({ a: [['one', 'two']] }, 'order'),
-  ];
-  for (const l of wrong) assert.equal(problemsInLesson(l).length, 1, `${JSON.stringify(l)}: ${problemsInLesson(l).join('; ')}`);
+test('each mistake in a lesson is named, and named once', () => {
+  const texts = ['hint', 'tip', 'from', 'note', 'text', 'example'], truths = ['with', 'added', 'unkeyed'];
+  const exercises = list => lesson({ sections: [{ title: 's', exercises: list }] });
+  const wrong = {
+    'format should be 1': [lesson({ format: 2 }), lesson({ format: undefined })],
+    'The lesson has no id, or one with other signs': [lesson({ id: undefined }), lesson({ id: 'a/b' })],
+    'The lesson has no title': [lesson({ title: '' })],
+    'about should be a text': [lesson({ about: 5 })],
+    'sections should be a list': [lesson({ sections: undefined }), lesson({ sections: {} }), lesson({ sections: [null] }),
+      exercises([null]), exercises(['e']), lesson({ sections: [{ exercises: [exercise] }] })],
+    's: test should be true or false': [lesson({ sections: [{ title: 's', test: 'yes', exercises: [exercise] }] })],
+    'e: another exercise has this id': [exercises([exercise, exercise])],
+    'the id may only have letters, digits, _ and -': [withExercise({ id: 'a b' })],
+    'e: unknown kind “draw”': [withExercise({ kind: 'draw' })],
+    'e: needs a task and a source': [withExercise({ task: undefined }), withExercise({ source: '' })],
+    ...Object.fromEntries(texts.map(field => [`e: ${field} should be a text`, [withExercise({ [field]: 5 }), withExercise({ [field]: ['a'] })]])),
+    'e: textTitle should be a text': [withExercise({ text: 'Tea 20', textTitle: 5 })],
+    'e: textTitle needs a text': [withExercise({ textTitle: 'Menu' })],
+    'e: textTitle is empty': [withExercise({ text: 'Tea 20', textTitle: '' })],
+    ...Object.fromEntries(truths.map(field => [`e: ${field} should be true or false`, [withExercise({ [field]: 'x' }), withExercise({ [field]: 1 })]])),
+    'e: write is only for self': [withExercise({ write: ['a'] })],
+    'e: write should be a list of headings': [withExercise({ kind: 'self', write: 'a' }), withExercise({ kind: 'self', write: [1] })],
+    'e: items should be a list of questions': [withExercise({ items: [] }), withExercise({ items: 'abc' }), withExercise({ items: [null] })],
+    'the id is missing, used twice, or has other signs': [withQuestion({ id: undefined }), withQuestion({ id: 1 }), withExercise({ items: [question, question] })],
+    'e question 1: has no q': [withQuestion({ q: undefined }), withQuestion({ q: 5 })],
+    'e question 1: a should be a list with an answer for each gap':
+      [withQuestion({ a: undefined }), withQuestion({ a: 'a' }), withQuestion({ a: [] }), withQuestion({ a: 'text' }, 'self')],
+    'e question 1: each answer should be a text, or a list of texts':
+      [withQuestion({ a: [[]] }), withQuestion({ a: [3] }), withQuestion({ q: '{} {}', a: ['a', 3] }), withQuestion({ a: [['a', 3]] })],
+    'e question 1: a should be a list with one text': [withQuestion({ a: ['one', 'two'] }, 'self'), withQuestion({ a: [['one', 'two']] }, 'self')],
+    'e question 1: each line should be one text': [withQuestion({ a: ['One', ['Two', 'Three']] }, 'order')],
+    'e question 1: 2 answers for 1 gaps': [withQuestion({ a: ['a', 'b'] })],
+    'e question 1: 1 answers for 2 gaps': [withQuestion({ q: '{} {}' })],
+    'e question 1: “c” is not one of the options': [withQuestion({ a: ['c'] }), withQuestion({ a: [['a', 'c']] })],
+    'e question 1: options should be a list of texts': [withExercise({ options: 'ab' }), withExercise({ options: [1, 2] }), withQuestion({ options: 'ab' })],
+    'e question 1: needs at least two options': [withQuestion({ options: ['a'] })],
+    'e question 1: the same option is there twice': [withQuestion({ options: ['a', 'b', 'a'] })],
+    'e: audio should be a file': [withExercise({ audio: 5 })],
+    'e: the app can\'t show or play a.jpg': [withExercise({ audio: 'a.jpg' })],
+    'e question 1: image should be a file': [withQuestion({ image: 5 })],
+    'e question 1: audio should be a file': [withQuestion({ voice: 3 })],
+    'e question 1: the app can\'t show or play a.bmp': [withQuestion({ image: 'a.bmp' })],
+    'e question 1: the app can\'t show or play a.jpg': [withQuestion({ voice: 'a.jpg' })],
+  };
+  for (const [mistake, lessons] of Object.entries(wrong)) for (const l of lessons) {
+    const problems = problemsInLesson(l);
+    assert(problems.length === 1 && problems[0].includes(mistake), `${JSON.stringify(l)}\n  should say: ${mistake}\n  and says: ${problems.join('; ')}`);
+  }
   assert(problemsInLesson(null).length);
-  assert.deepEqual(problemsInLesson(withQuestion({ image: 'no.jpg' }), () => false), ['e question 1: no file no.jpg']);
+  assert.deepEqual(problemsInLesson(everything, file => file !== 'a.jpg'), ['e question 1: no file a.jpg']);
 });
 
 test('each mistake in a list of lessons is named', () => {
-  for (const wrong of [null, {}, { ...course, id: undefined }, { ...course, lessons: undefined }, { ...course, lessons: [null] }, { ...course, format: 2 }]) assert(problemsInCourse(wrong).length);
+  for (const [wrong, mistake] of [
+    [{ ...course, format: 2 }, 'format should be 1'], [{ ...course, id: undefined }, 'The course has no id'],
+    [{ ...course, title: '' }, 'The course has no title'], [{ ...course, language: undefined }, 'The course has no language'],
+    ...[undefined, {}, [null], [{ id: 'l' }], [{ file: 'l/lesson.json' }]]
+      .map(lessons => [{ ...course, lessons }, 'lessons should be a list, and each lesson needs an id and a file']),
+  ]) assert.deepEqual(problemsInCourse(wrong), [mistake]);
+  assert(problemsInCourse(null).length);
 });
 
 test('a typing mistake in the name of a field is found, and FORMAT.md explains every field', () => {
   assert.deepEqual(unknownFields({ ...withExercise({ hnit: 'Look' }), secton: 1 }), ['The lesson: there is no field “secton”', 'e: there is no field “hnit”']);
   assert.deepEqual(unknownFields(withQuestion({ voise: 'a.mp3' })), ['e question 1: there is no field “voise”']);
-  const known = readFileSync(new URL('../mistakes.js', import.meta.url), 'utf8').match(/const FIELDS = {([^]*?)\n};/)[1], text = readFileSync(new URL('../FORMAT.md', import.meta.url), 'utf8');
-  assert.deepEqual([...known.matchAll(/'(\w+)'/g)].map(([, field]) => field).filter(field => !text.includes(`\`${field}\``) && !text.includes(`"${field}"`)), []);
+  const text = readFileSync(new URL('../FORMAT.md', import.meta.url), 'utf8');
+  assert.deepEqual(Object.values(FIELDS).flat().filter(field => !text.includes(`\`${field}\``) && !text.includes(`"${field}"`)), []);
 });
 
 test('the tool checks a whole folder, and ends with an error when something is wrong', t => {

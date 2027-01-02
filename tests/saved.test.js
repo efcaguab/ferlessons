@@ -34,8 +34,8 @@ test('a phone goes on where it was in January 2027, and brings all of its answer
   const it = await device(t, { github: hub, date: '2027-01-02T20:45+01:00', timezoneId: 'Europe/Prague', before: page => page.evaluate(put, phone) });
   await it.sees('celebration', /40 questions/); await it.press('Done');
   await it.sees('goal', 'Done for today');
-  assert.deepEqual(await it.texts('lessonName'), ['1. First16/18', '2. Second0/2', 'Mine1/1']);
-  await it.sees('start', /Continue1\. First · Together.*Review3 questions to see again/);
+  assert.deepEqual(await it.texts('lessonName'), ['1. First 16/18', '2. Second 0/2', 'Mine 1/1']);
+  await it.sees('start', 'Continue 1. First · Together Review 3 questions to see again');
   await eventually(() => readAnswers(hub.files.get(mine)), all);
   assert.equal(hub.asked('git/blobs'), 0, 'no file comes again');
   await it.press('Settings'); await it.page.getByText('Connected to me/data.').waitFor(); await it.press('Back');
@@ -46,7 +46,7 @@ test('a new phone goes on from what was on GitHub in January 2027', async t => {
   const hub = new GitHub(new Map(Object.entries(files).map(([path, { text }]) => [path, text])));
   const it = await device(t, { github: hub, date: '2027-01-02T20:45+01:00', timezoneId: 'Europe/Prague' });
   await it.connect();
-  assert.deepEqual(await it.texts('lessonName'), ['1. First13/18', '2. Second0/2', 'Mine1/1']);
+  assert.deepEqual(await it.texts('lessonName'), ['1. First 13/18', '2. Second 0/2', 'Mine 1/1']);
   await it.sees('goal', '37 of 40 today');
 });
 
