@@ -2,7 +2,7 @@
 // No browser needed.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { questionsIn, readAnswers, together, typeOf, writeAnswers } from '../format.js';
+import { mergeAnswers, questionsIn, readAnswers, typeOf, writeAnswers } from '../format.js';
 import { anyOf, chance } from './helpers/chance.js';
 
 test('a question has a key made of the ids, and its own choices or those of its exercise', () => {
@@ -30,7 +30,7 @@ test('answers survive a file, and two devices go together', () => {
   const odd = [{ q: 'x', t: 1, r: 'wrong', a: 'a "b" \\ c\nd\u2028 🍺 / }' }];
   assert.deepEqual(readAnswers(writeAnswers('d', odd)), odd);
   assert.equal(writeAnswers('d', two).split('\n').filter(line => line.includes('"q"')).length, 2, 'one answer on a line, so that a change is easy to read');
-  assert.deepEqual(together(one, two), [two[1], one[0]]);
+  assert.deepEqual(mergeAnswers(one, two), [two[1], one[0]]);
 });
 
 test('a damaged answer in a file is left out, and a file from a newer version is not read', () => {
@@ -41,7 +41,7 @@ test('a damaged answer in a file is left out, and a file from a newer version is
 
 test('an answer that was counted as right on another device is right here too', () => {
   const miss = { q: 'a', t: 1, r: 'wrong' }, right = { q: 'a', t: 1, r: 'right' };
-  for (const lists of [[[miss], [right]], [[right], [miss]]]) assert.deepEqual(together(...lists), [right]);
+  for (const lists of [[[miss], [right]], [[right], [miss]]]) assert.deepEqual(mergeAnswers(...lists), [right]);
 });
 
 test('however devices go together, nothing is lost, each answer is there once, and right stays right', () => {
@@ -51,11 +51,11 @@ test('however devices go together, nothing is lost, each answer is there once, a
     // Each device has some of them, and on each one some may be counted as right.
     const lists = Array.from({ length: 3 }, () => given.filter(() => random() < 0.6)
       .map(({ q, t, ...rest }) => random() < 0.3 ? { q, t, r: 'right' } : { q, t, ...rest }));
-    const all = together(...lists), ids = new Set(lists.flat().map(a => `${a.t} ${a.q}`));
+    const all = mergeAnswers(...lists), ids = new Set(lists.flat().map(a => `${a.t} ${a.q}`));
     assert.deepEqual([all.length, new Set(all.map(a => `${a.t} ${a.q}`))], [ids.size, ids]);
     assert(all.every((a, i) => !i || all[i - 1].t <= a.t), 'the oldest first');
     for (const a of all) assert.equal(a.r, lists.flat().some(b => b.t === a.t && b.q === a.q && b.r === 'right') ? 'right' : 'wrong');
-    assert.deepEqual(plain(together(...lists.reverse())).sort(), plain(all).sort(), 'in any order');
-    assert.deepEqual(together(all, ...lists), all, 'once more changes nothing');
+    assert.deepEqual(plain(mergeAnswers(...lists.reverse())).sort(), plain(all).sort(), 'in any order');
+    assert.deepEqual(mergeAnswers(all, ...lists), all, 'once more changes nothing');
   }
 });

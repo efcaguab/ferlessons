@@ -1,5 +1,4 @@
-// Starts the app, and switches between the three screens. What is known about the lessons and your answers is in `state`,
-// which the screens read. After a change in the database, call refresh().
+// Starts the app, and switches between the three screens.
 import * as store from './store.js';
 import * as sync from './sync.js';
 import { daysOf, statesOf } from './rules.js';
@@ -9,7 +8,14 @@ import { leavePractice, startPractice } from './screens/practice.js';
 import { showSettings } from './screens/settings.js';
 import './screens/taps.js';
 
-const state = { courses: [], states: new Map(), days: new Map(), problems: [], unsent: 0 };
+// What the screens show. refresh() makes it from the lessons and the answers on the device, so call that after they change.
+const state = {
+  courses: [],        // with their lessons and questions, see courses() in store.js
+  states: new Map(),  // key of a question → when it comes back, and its first and last answer, see stateOf() in rules.js
+  days: new Map(),    // number of a day → the questions answered on it, for the goal
+  problems: [],       // sentences about what can't be read
+  unsent: 0,          // how many answers are only on this device
+};
 const screens = Object.fromEntries(['home', 'practice', 'settings'].map(id => [id, document.getElementById(id)]));
 let current = 'home', turn = 0;
 let newVersion = false;  // whether the files of a new version are on the device
@@ -18,7 +24,8 @@ async function refresh() {
   const problems = [];
   try {
     const courses = await store.courses(problems), answers = await store.allAnswers(problems), states = statesOf(answers);
-    const real = courses.some(c => c.lessons.some(l => l.questions.some(q => !q.key.startsWith('sample/'))));  // then answers to the sample don't count for the goal, because other devices don't have them
+    // With real lessons, answers to the sample don't count for the goal any more, because other devices don't have them.
+    const real = courses.some(c => c.lessons.some(l => l.questions.some(q => !q.key.startsWith('sample/'))));
     Object.assign(state, { courses, states, days: daysOf(real ? store.forRepository(answers) : answers), unsent: await store.unsent(sync.mine) });
   } catch { problems.push('Can’t read what is stored on this device. Close the app and open it again. Your answers are kept.'); }
   state.problems = problems;

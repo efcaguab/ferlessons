@@ -1,6 +1,6 @@
 // One practice session, from the first question until you stop: what is next, when a miss comes back, how a test goes, and
 // the score at the end. No screen code here, and nothing is saved here: screens/practice.js does both.
-import { COMES_BACK, isSet } from './rules.js';
+import { COMES_BACK, fitsOneScreen } from './rules.js';
 
 export class Session {
   // `questions` is what to practise, in this order. In a review, questions from a test are like all others.
@@ -35,7 +35,7 @@ export class Session {
   }
 
   // Whether the questions of this exercise share a screen. A test and a review always go one at a time.
-  sharesScreen({ section, exercise }) { return !this.review && !section.test && isSet(exercise); }
+  sharesScreen({ section, exercise }) { return !this.review && !section.test && fitsOneScreen(exercise); }
 
   // Misses that come back at once, all together: after a test, or after a screen with several questions.
   askAgain(questions) { this.queue.unshift(...questions); }
@@ -64,7 +64,7 @@ export class Session {
   putBack(question) {
     const { queue } = this, test = queue.findIndex(q => this.inTest(q));
     let at = test < 0 ? COMES_BACK : Math.min(COMES_BACK, test);
-    while (queue[at] && this.sharesScreen(queue[at]) && queue[at].exercise === queue[at - 1]?.exercise) at++;
+    while (queue[at] && this.sharesScreen(queue[at]) && queue[at].exercise === queue[at - 1].exercise) at++;
     queue.splice(at, 0, question);
   }
 
@@ -106,7 +106,7 @@ export class Session {
   // ---- The end
 
   // Whether anything comes after the results of a test: more questions, or a last screen with something to say.
-  get goesOn() { return this.queue.length + this.scored.size + this.skipped.size + this.later.size > 0; }
+  get goesOn() { return Boolean(this.queue.length || this.scored.size || this.skipped.size || this.later.size); }
 
   // `right` is the number that you had right the first time, and `missed` has the other questions.
   summary() {
