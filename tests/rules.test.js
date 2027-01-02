@@ -109,6 +109,12 @@ test('answers survive a file, and two devices go together', () => {
   assert.deepEqual(together(one, two), [two[1], one[0]]);
 });
 
+test('a damaged answer in a file is left out, and a file from a newer version is not read', () => {
+  const good = { q: 'x', t: 1, r: 'right' }, file = (format, ...answers) => JSON.stringify({ format, device: 'd', answers });
+  assert.deepEqual(readAnswers(file(1, null, good, {}, { ...good, q: 5 }, { ...good, t: '1' }, { q: 'x', t: 1 })), [good]);
+  assert.throws(() => readAnswers(file(2, good)), /newer version/);
+});
+
 test('an answer that was counted as right on another device is right here too', () => {
   const miss = { q: 'a', t: 1, r: 'wrong' }, right = { q: 'a', t: 1, r: 'right' };
   for (const lists of [[[miss], [right]], [[right], [miss]]]) assert.deepEqual(together(...lists), [right]);

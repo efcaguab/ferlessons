@@ -71,10 +71,11 @@ export const questionsIn = (course, lesson) => lesson.sections.flatMap(section =
 
 // Saved answers: one file for each device, with one answer on a line, so that a change in GitHub is easy to read.
 export const writeAnswers = (device, answers) => `{\n"format": 1,\n"device": ${JSON.stringify(device)},\n"answers": [\n${answers.map(a => JSON.stringify(a)).join(',\n')}\n]\n}\n`;
+// A damaged answer, for example after a change by hand in GitHub, is left out, so that the others still count.
 export function readAnswers(text) {
   const { format, answers } = JSON.parse(text);
   if (format !== 1 || !Array.isArray(answers)) throw new Error('These answers are from a newer version of the app.');
-  return answers;
+  return answers.filter(a => typeof a?.q === 'string' && Number.isFinite(a.t) && typeof a.r === 'string');
 }
 
 // Puts lists of answers together. The same question at the same time is the same answer. Then the first list wins, but
