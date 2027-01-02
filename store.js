@@ -1,6 +1,7 @@
 // Keeps everything on the device, in the browser's database (IndexedDB): the answers given here, and a copy of the files
 // in the private repository (lessons, pictures, sound, and the answers from other devices).
-import { KINDS, problemsIn, problemsInCourse, questionsIn, readAnswers, together } from './format.js';
+import { KINDS, questionsIn, readAnswers, together } from './format.js';
+import { problemsInCourse, problemsInLesson } from './mistakes.js';
 
 const DEVICE = 'ferlessons-device';
 export const device = localStorage.getItem(DEVICE) ?? crypto.getRandomValues(new Uint32Array(1))[0].toString(16).padStart(8, '0');
@@ -148,7 +149,7 @@ async function load(path, read, more, problems) {
         const lesson = { ...JSON.parse(text), language: course.language, folder: (folder + file).replace(/[^/]+$/, '') };
         // Exercises of a kind from a newer version are left out, and don't count as a mistake.
         const known = { ...lesson, sections: lesson.sections.map(s => ({ ...s, exercises: s.exercises.filter(e => KINDS.includes(e.kind)) })) };
-        if (problemsIn(known).length) throw new Error();
+        if (problemsInLesson(known).length) throw new Error();
         parsed.set(folder + file, { ...lesson, questions: questionsIn(course, lesson) });
       }
       lessons.push(parsed.get(folder + file));
