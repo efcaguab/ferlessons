@@ -670,6 +670,36 @@ test('a token that stops working shows on the first screen, with what is not sav
   await it.page.locator('.notice').waitFor({ state: 'detached' });
 });
 
+test('a damaged answer of another device hides nothing', async t => {
+  const files = repository().set('progress/other.json', JSON.stringify({ format: 1, device: 'other', answers: [null, { q: 'c/l1/e/1', t: Date.now(), r: 'right' }, { q: 5 }] }));
+  const it = await phone(t, github(files));
+  await connect(it);
+  await sees(it.page, '.lesson h3', /First.*1\/2/); assert.equal(await it.page.locator('#home [role=status]').count(), 0);
+});
+
+test('answers from a newer version of the app are never overwritten', async t => {
+  const hub = github(repository()), it = await phone(t, hub), newer = '{ "format": 2, "answers": [] }';
+  const mine = `progress/${await it.page.evaluate(() => localStorage.getItem('ferlessons-device'))}.json`;
+  hub.files.set(mine, newer);
+  await connect(it); await sees(it.page, '.notice', /Sync failed: These answers are from a newer version of the app\.$/);
+  await it.press(/^Start/); await it.press('ano'); await it.press('Next'); await it.press('Stop');
+  await sees(it.page, '.notice', /1 answer only on this device/);
+  assert.equal(hub.files.get(mine), newer);
+});
+
+test('a full device says so, and goes on when there is room again', async t => {
+  const it = await phone(t, github(repository()));
+  await it.page.evaluate(() => {
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (...what) { if (this.name === 'files' && window.full) throw new DOMException('No room.', 'QuotaExceededError'); return put.apply(this, what); };
+    window.full = true;
+  });
+  await connect(it); await sees(it.page, '.notice', /no room left/);
+  await it.page.evaluate(() => { window.full = false; });
+  await it.press('Settings'); await it.press('Sync now'); await it.page.getByText(/Last sync/).waitFor(); await it.press('Back');
+  await sees(it.page, '.lesson h3', 'First'); assert.equal(await it.page.locator('.notice').count(), 0);
+});
+
 test('answers go to GitHub when you stop and when you leave the app, and only then is the list of files read again', async t => {
   const hub = github(repository()), it = await phone(t, hub);
   await connect(it); await it.press(/^Start/); await it.press('ano'); await it.press('Next'); await sees(it.page, '.sentence', 'Dva');

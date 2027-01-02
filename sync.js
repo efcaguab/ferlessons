@@ -15,7 +15,8 @@ let onStatus = () => {}, onNews = () => {};
 export const watch = (whenStatus, whenNews) => { onStatus = whenStatus; onNews = whenNews; };
 const tell = changes => { Object.assign(status, changes); onStatus(); };
 
-const problem = code => Object.assign(new Error(), { code });
+// What can go wrong, by its reason: the number that GitHub gives, or a word.
+const problem = reason => Object.assign(new Error(), { reason });
 const REASONS = {
   401: 'GitHub didn’t accept the token. Make a new one and connect again.',
   403: 'The token can’t write to this repository. Set its “Contents” to “Read and write”.',
@@ -24,7 +25,11 @@ const REASONS = {
   offline: 'No connection with GitHub. The app will try again.',
   409: 'Another device was saving at the same moment. The app will try again in a few minutes.',
   wait: 'Too many requests to GitHub. The app will try again in a few minutes.',
+  full: 'This device has no room left for the lessons. Make some room on it, then sync again.',
 };
+// The browser has its own errors too, and its own name for a full device.
+const reasonOf = e => e.reason ?? (e.name === 'QuotaExceededError' ? 'full' : null);
+const inWords = e => REASONS[reasonOf(e)] ?? (e.reason ? `Sync failed (GitHub error ${e.reason}).` : `Sync failed: ${(e.message || e.name).replace(/\.?$/, '.')}`);
 
 async function call(path, { raw, ...options } = {}) {
   // Without a limit, a request that never ends would block every later sync. Sound can take a while.
@@ -44,7 +49,7 @@ export const mine = `progress/${store.device}.json`;
 async function once() {
   const about = await call('');
   if (!about.private) throw problem('public');
-  const head = await call(`git/ref/heads/${about.default_branch}`).then(ref => ref.object.sha, e => { if (e.code === 409) return ''; throw e; });  // 409: it is still empty
+  const head = await call(`git/ref/heads/${about.default_branch}`).then(ref => ref.object.sha, e => { if (e.reason === 409) return ''; throw e; });  // 409: it is still empty
   const here = new Map((await store.files(true)).map(f => [f.path, f.sha]));
   // The list of files is long, so get it only when something changed since the last complete sync.
   if (!head || !here.size || head !== localStorage.getItem(KEY + '-head')) await getFiles(head, here);
@@ -114,10 +119,10 @@ export function sync() {
     e => {
       pending = true;
       localStorage.removeItem(KEY + '-head');  // look at everything again
-      status.passing = ['offline', 'wait', 409].includes(e.code);
+      status.passing = ['offline', 'wait', 409].includes(e.reason);
       // The first time soon, because it may be a hiccup.
-      if (status.passing) timer = setTimeout(() => { if (document.visibilityState === 'visible') sync(); }, e.code === 'offline' && !failures++ ? 30000 : 5 * 60000);
-      status.problem = REASONS[e.code] ?? `Sync failed${e.code ? ` (GitHub error ${e.code})` : `: ${e.message}`}.`;
+      if (status.passing) timer = setTimeout(() => { if (document.visibilityState === 'visible') sync(); }, e.reason === 'offline' && !failures++ ? 30000 : 5 * 60000);
+      status.problem = inWords(e);
     },
   ).then(() => { running = null; tell({ busy: false, left: 0 }); onNews(); });
   return running;
