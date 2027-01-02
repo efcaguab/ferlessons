@@ -60,11 +60,8 @@ function type(question, answered, { before }) {
   const inputs = a.map((x, i) => el('input', { ...AS_TYPED, 'aria-label': `Gap ${i + 1}`, size: Math.min(size(x) + 2, 26), enterkeyhint: i < a.length - 1 ? 'next' : 'go',
     onkeydown: e => { if (e.key !== 'Enter' || e.isComposing) return; e.preventDefault(); if (inputs[i + 1]) inputs[i + 1].focus(); else finish(); } }));
   inputs.forEach((input, i) => { input.value = before?.[i] ?? ''; });
-  let finished = false;
   const check = el('button', { class: 'main', onclick: finish }, 'Check');
   function finish() {
-    if (finished) return;
-    finished = true;
     const given = inputs.map(i => i.value.trim());
     for (const i of inputs) i.disabled = true;
     check.remove();

@@ -1,4 +1,4 @@
-// All questions of an exercise on one screen, for exercises with short questions. rules.js says which ones (isSet).
+// All questions of an exercise on one screen, for exercises with short questions. rules.js says which ones (fitsOneScreen).
 // Every result has its room from the start, unseen, so that nothing moves when it shows.
 import { answerTo, asRight, choicesFor } from '../rules.js';
 import { AS_TYPED, el, icon } from './dom.js';
@@ -81,7 +81,7 @@ export function askTogether(questions, { session, save, next }) {
 
   // Nothing to get right: say or write it, look at the example, and choose whether to be asked again.
   // Saved as “ask again” at first, and changed to right when you leave. The other order can't work, because when one answer
-  // has two results, the app always takes “right” (together() in format.js).
+  // has two results, the app always takes “right” (mergeAnswers in format.js).
   function spoken(q) {
     const voice = voiceOf(q), [name] = exercise.write ?? [''];
     const box = name === undefined ? el('span') : el('textarea', { ...cs, ...AS_TYPED, rows: 1, 'aria-label': name || 'Your answer', placeholder: 'Say it, or write it', enterkeyhint: 'done',
@@ -93,7 +93,7 @@ export function askTogether(questions, { session, save, next }) {
       if (done.has(q)) return;
       box.blur();  // puts the keyboard away
       box.readOnly = true;
-      if (!box.value?.trim()) box.placeholder = 'Said out loud';
+      box.placeholder = 'Said out loud';  // shows when you wrote nothing
       session.count(q, 'right');
       done.add(q);
       keep();
