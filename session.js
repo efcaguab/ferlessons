@@ -1,6 +1,6 @@
 // One practice session, from the first question until you stop: what is next, when a miss comes back, how a test goes, and
 // the score at the end. No screen code here, and nothing is saved here: screens/practice.js does both.
-import { COMES_BACK, isSet } from './rules.js';
+import { COMES_BACK, fitsOneScreen } from './rules.js';
 
 export class Session {
   // `questions` is what to practise, in this order. Those that are also in `back` came back from earlier. They go one at a
@@ -26,7 +26,8 @@ export class Session {
   // ---- What is next
 
   // Takes the questions for the next screen: one, or all that come next of an exercise with short ones. None at the end.
-  // When a test is over, its results come first.
+  // Look at testIsOver first, because then the results of the test come before the next question. And take them once for each
+  // screen, because they aren't in the queue any more after this.
   take() {
     const [first] = this.queue;
     if (first && this.inTest(first)) this.test = first.section;
@@ -40,7 +41,7 @@ export class Session {
   }
 
   // Whether a question shares its screen with the others of its exercise. A test, and what came back, always go one at a time.
-  sharesScreen(question) { return !this.back.has(question) && !question.section.test && isSet(question.exercise); }
+  sharesScreen(question) { return !this.back.has(question) && !question.section.test && fitsOneScreen(question.exercise); }
 
   // The number of a question in its exercise, as you go through it. Those that you answered on another day count too.
   numberOf({ exercise }) {
@@ -88,6 +89,7 @@ export class Session {
     if (this.tries.get(question) === 1) this.missed.delete(question);
   }
 
+  // Questions that you left without an answer on a screen with several. Those that you had missed before are for another day.
   skip(questions) { for (const q of questions) (this.tries.has(q) ? this.later : this.skipped).add(q); }
 
   // When you can't listen now: skips what is on the screen, and what comes right after it and needs sound too.
@@ -105,7 +107,7 @@ export class Session {
     return !this.takenBefore(this.test);
   }
 
-  takenBefore(test) { return this.all.every(q => q.section !== test || this.states.has(q.key)); }
+  takenBefore(test) { const mine = this.all.filter(q => q.section === test); return mine.length > 0 && mine.every(q => this.states.has(q.key)); }
 
   get testIsOver() { return this.test !== null && this.queue[0]?.section !== this.test; }
 
@@ -123,7 +125,7 @@ export class Session {
   // ---- The end
 
   // Whether anything comes after the results of a test: more questions, or a last screen with something to say.
-  get goesOn() { return this.queue.length + this.scored.size + this.skipped.size + this.later.size > 0; }
+  get goesOn() { return Boolean(this.queue.length || this.scored.size || this.skipped.size || this.later.size); }
 
   // `right` is the number that you had right the first time, and `missed` has the other questions.
   summary() {

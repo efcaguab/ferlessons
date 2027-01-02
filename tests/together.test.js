@@ -28,22 +28,63 @@ test('short questions share a screen: the misses come back together, and what yo
   await it.press('Skip the rest');
   await it.sees('footer', '0 of 1 answered'); await it.sees('row', 'Volba 2'); await it.row(1).press('ano'); await it.press('Next');
   await it.sees('question', 'Jedna 1'); await it.press('ano'); await it.press('Next');
-  await it.sees('task', 'Write');
+  await it.sees('task', 'Write'); assert(await it.leavesTypingAlone());
   await it.row(1).write('čaj'); await it.key('Enter');
   await it.page.keyboard.type('caj'); await it.key('Enter');  // Enter goes on to the next one
   await it.row(2).sees('result', 'Check the accents: čaj');
   for (const n of [3, 4]) { await it.row(n).write('čaj'); await it.row(n).press('Check'); }
   await it.press('Next');
-  await it.sees('task', 'Say it');
+  await it.sees('task', 'Say it'); assert(await it.leavesTypingAlone());
   await it.row(1).write('sto', 'Your answer'); await it.key('Enter'); await it.row(1).sees('result', 'sto korun');
   for (const n of [2, 3, 4]) await it.row(n).press('Show');
   await it.row(2).press('Ask again'); await it.row(3).press('Ask again'); await it.row(3).press('Ask again'); await it.press('Ask me 1 again');
   await it.sees('row', 'Cena 2'); await it.row(1).press('Show'); await it.press('Next');
-  await it.sees('title', '6 of 9'); await it.sees('context', 'You skipped 1 question.'); await it.press('Done');
+  await it.sees('title', '6 of 9'); assert.equal(await it.read('context'), '6 of 9 right the first time You skipped 1 question.');
+  await it.press('Done');
   await it.sees('start', 'Continue'); assert.doesNotMatch((await it.texts('start')).join(), /again/);
-  const results = question => hub.answersTo(`c/l1/${question}`).map(a => a.r).join();
-  await eventually(() => ['c/2', 'c/3', 'c/4', 's/1', 's/2', 's/3', 's/4'].map(results), ['wrong,right', 'right', '', 'right', 'wrong,right', 'right', 'right']);
+  const expected = { 'c/2': 'wrong right', 'c/3': 'right', 'c/4': '', 's/1': 'right', 's/2': 'wrong right', 's/3': 'right', 's/4': 'right' };
+  await eventually(() => Object.fromEntries(Object.keys(expected).map(q => [q, hub.answersTo(`c/l1/${q}`).map(a => a.r).join(' ')])), expected);
   assert.equal(hub.answersTo('c/l1/s/1')[0].a, 'sto');
+});
+
+test('each question says how it went, and the button below says what comes next', async t => {
+  const items = four('Volba', 'ano').map(({ voice, ...item }) => item);
+  const it = await device(t, { github: githubWith([section('S', [exercise('c', { note: 'A rule.', items })])]) });
+  await it.connect(); await it.press(/^Start/); await it.sees('row', 'Volba 4');
+  const footer = () => it.read('footer'), heard = () => it.read('heard'), all = async n => [await it.row(n).texts('right'), await it.row(n).texts('wrong')];
+  assert.equal(await footer(), '0 of 4 answered Skip this exercise'); assert.equal(await it.count('goOn'), 0);
+  await it.row(1).press('ano'); assert.deepEqual(await all(1), [['ano', 'ano'], []], 'in the gap and on the choice'); assert.equal(await heard(), 'Right');
+  assert.equal(await footer(), 'Right 1 of 4 answered Skip the rest'); assert.equal(await it.count('goOn'), 0);
+  await it.row(2).press('ne'); assert.deepEqual(await all(2), [['ano'], ['ne', 'ne']]);
+  assert.equal(await footer(), 'Not yet Volba 2 ano You chose: ne A rule. Count as right 2 of 4 answered OK'); assert.equal(await it.count('goOn'), 1, 'stands out now');
+  await it.press('OK'); assert.equal(await footer(), '2 of 4 answered Skip the rest');
+  await it.row(3).press('ano');
+  await it.row(4).press('ne'); assert.equal(await footer(), 'Not yet Volba 4 ano You chose: ne A rule. Count as right Ask me 2 again', 'the last one needs no OK');
+  await it.press('Count as right'); assert.deepEqual(await all(4), [['ne', 'ne'], []]); assert.equal(await footer(), 'Right Ask me 1 again');
+  await it.press('Ask me 1 again');
+  await it.sees('footer', '0 of 1'); assert.equal(await footer(), '0 of 1 answered Skip this exercise');
+  await it.row(1).press('ne'); await it.press('Count as right'); assert.equal(await footer(), 'Right Next');
+  await it.press('Next'); assert.equal(await it.read('context'), '3 of 4 right the first time');
+});
+
+test('Enter goes to the next gap and then to the next question, and after a tap on Check the keyboard goes away', async t => {
+  const items = ['1', '2', '3', '4'].map(id => question(id, `Slovo ${id} {} a {}`, 'káva', 'čaj'));
+  const hub = githubWith([section('S', [exercise('t', { kind: 'type', options: undefined, items })])]);
+  const it = await device(t, { github: hub }), type = async (...words) => { for (const word of words) { await it.page.keyboard.type(word); await it.key('Enter'); } };
+  await it.connect(); await it.press(/^Start/);
+  await it.tap(it.row(2).where.getByLabel('Gap 1'));
+  await type('káva'); assert.equal(await it.enterKey(), 'next', 'there is another question');
+  await type('čaj'); assert.equal(await it.row(2).read('result'), 'Right');
+  await type('káva'); await it.page.keyboard.type('caj'); await it.row(3).press('Check');  // in the next question by now
+  assert.equal(await it.row(3).read('result'), 'Check the accents: káva … čaj More'); assert.equal(await it.keyboardIsUp(), false);
+  // With the second gap filled already, Enter in the first one and then a tap is still a tap.
+  await it.row(1).write('čaj', 'Gap 2'); await it.row(1).write('káva'); await it.key('Enter'); await it.row(1).press('Check');
+  assert.equal(await it.row(1).read('result'), 'Right'); assert.equal(await it.keyboardIsUp(), false, 'not on to the one that is left');
+  await it.row(4).write(' '); await it.key('Enter'); await it.key('Enter');
+  assert.equal(await it.count('result'), 3, 'nothing but a space is no answer');
+  await it.row(4).write('káva'); await it.key('Enter'); await type('čaj'); assert.equal(await it.row(4).read('result'), 'Right');
+  assert.equal(await it.keyboardIsUp(), false, 'this was the last one');
+  await it.press('Next'); await it.sees('title', '3 of 4');
 });
 
 test('speaking questions on one screen are kept when you stop or leave the app, and come back one by one', async t => {
@@ -57,7 +98,7 @@ test('speaking questions on one screen are kept when you stop or leave the app, 
   const third = () => hub.answersTo('c/l1/s/3').map(a => a.r);
   await eventually(third, ['wrong']); await it.leave(); await eventually(third, ['right']); await it.comeBack();
   await it.row(4).press('Show'); await it.press('Stop');  // this one counts as right too
-  await it.sees('start', /^Continue2 questions to see again/); await it.press(/^Continue/); await it.sees('question', 'Cena'); assert.equal(await it.count('row'), 0);
+  await it.sees('start', /^Continue 2 questions to see again/); await it.press(/^Continue/); await it.sees('question', 'Cena'); assert.equal(await it.count('row'), 0);
 });
 
 test('one button checks all that you filled in, and its misses show one after the other', async t => {
@@ -87,7 +128,7 @@ test('what you filled in is checked when you stop, and only then', async t => {
   const write = async (n, first, second) => { await it.row(n).write(first); await it.row(n).write(second, 'Gap 2'); };
   await write(1, 'čaj', 'káva'); await write(2, 'čaj', 'ka'); await write(3, 'čaj', '');
   await it.leave(); await it.comeBack(); assert.equal(await it.count('result'), 0, 'not when you go to another app'); await it.sees('footer', 'Check 2');
-  await it.press('Stop'); await it.sees('start', /^Continue1 question to see again/); await it.sees('goal', '2 of 40');
+  await it.press('Stop'); await it.sees('start', /^Continue 1 question to see again/); await it.sees('goal', '2 of 40');
   await eventually(() => ['1', '2', '3'].map(id => hub.answersTo(`c/l1/t/${id}`).map(({ r, a }) => [r, a].join(' ')).join()), ['right ', 'wrong čaj / ka', '']);  // the third one isn't complete, so it stays new
   assert.deepEqual(await it.heard(), []);
 });
@@ -95,7 +136,8 @@ test('what you filled in is checked when you stop, and only then', async t => {
 test('each of several questions has its own voice, and the recording of the exercise goes first', async t => {
   const items = ['1', '2', '3', '4'].map(id => ({ ...question(id, `Volba ${id} {}`, 'ano'), voice: `${id}.mp3` }));
   const voices = Object.fromEntries(['1', '2', '3'].map(id => [`courses/c/l1/${id}.mp3`, `voice ${id}`]));  // the last one isn’t there yet
-  const it = await device(t, { github: githubWith([section('S', [exercise('e', { audio: 'a.mp3', items })])], voices) });
+  const exercises = [exercise('e', { audio: 'a.mp3', items }), exercise('s', { kind: 'self', options: undefined, items })];
+  const it = await device(t, { github: githubWith([section('S', exercises)], voices) });
   await it.connect(); await it.press(/^Start/); await it.sees('row', 'Volba 4');
   assert(!await it.row(1).button('Hear it').isVisible(), 'it would give the answer away');
   await it.row(1).press('ano'); assert.deepEqual(await it.listen(), ['notes', 'voice 1']);
@@ -104,6 +146,22 @@ test('each of several questions has its own voice, and the recording of the exer
   await it.press('Play'); await it.row(3).press('ano'); await it.listen(); assert.deepEqual(await it.playing(), ['the sound']);
   await it.row(3).press('Hear it'); assert.deepEqual(await it.playing(), ['voice 3']);
   await it.row(4).press('ano'); await it.row(4).sees('right', 'ano'); assert(!await it.row(4).button('Hear it').isVisible());
+  await it.press('Ask me 1 again'); await it.row(1).press('ano'); await it.press('Next');
+  // A speaking question says its example.
+  await it.sees('task', 'Task s'); await it.listen(); const before = (await it.heard()).length;
+  await it.row(1).press('Show'); assert.deepEqual((await it.heard()).slice(before), ['voice 1']);
+});
+
+test('what you write for a speaking question stays as you wrote it, and counts once', async t => {
+  const hub = githubWith([section('S', [exercise('s', { kind: 'self', options: undefined, items: four('Cena', 'sto korun') })])]), it = await device(t, { github: hub });
+  await it.connect(); await it.press(/^Start/);
+  const box = n => it.row(n).where.getByLabel('Your answer');
+  await it.tap(box(1)); await it.page.keyboard.type(' dvě  stě '); assert.equal(await it.count('result'), 0, 'only Enter shows the example');
+  await it.key('Enter'); assert.equal(await it.row(1).read('result'), 'sto korun'); assert.equal(await it.keyboardIsUp(), false);
+  assert.equal(await box(1).isEditable(), false); await it.tap(box(1)); await it.key('Enter');
+  await it.row(2).write('  ', 'Your answer'); await it.row(2).press('Show'); assert.equal(await box(2).getAttribute('placeholder'), 'Said out loud');
+  await it.press('Skip the rest'); await it.press('Done');
+  await eventually(() => hub.answers().map(({ q, r, a }) => [q, r, a]), [['c/l1/s/1', 'right', 'dvě  stě'], ['c/l1/s/2', 'right', undefined]]);
 });
 
 test('speaking questions on one screen can have a name for the box to write in, or no box', async t => {

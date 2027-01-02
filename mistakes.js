@@ -7,6 +7,8 @@ const isText = x => isString(x) && x !== '';
 const isId = x => isString(x) && /^[\w-]+$/.test(x);
 const isThing = x => typeof x === 'object' && x !== null;
 const isListOf = (is, x) => Array.isArray(x) && x.every(is);
+const isTruth = x => typeof x === 'boolean';
+const isOptional = (is, x) => x === undefined || is(x);  // a field that isn't needed is left out, and not empty
 
 // A course.json.
 export function problemsInCourse(course) {
@@ -23,10 +25,10 @@ export function problemsInLesson(lesson, has = () => true) {
   if (lesson?.format !== FORMAT) problems.push(`format should be ${FORMAT}`);
   if (!isId(lesson?.id)) problems.push('The lesson has no id, or one with other signs than letters, digits, _ and -');
   if (!isText(lesson?.title)) problems.push('The lesson has no title');
-  if (!isString(lesson?.about ?? '')) problems.push('about should be a text');
+  if (!isOptional(isString, lesson?.about)) problems.push('about should be a text');
   if (!isListOf(s => isText(s?.title) && isListOf(isThing, s.exercises), lesson?.sections)) return [...problems, 'sections should be a list, and each section needs a title and exercises'];
-  for (const { title, test = false, exercises } of lesson.sections) {
-    if (typeof test !== 'boolean') problems.push(`${title}: test should be true or false`);
+  for (const { title, test, exercises } of lesson.sections) {
+    if (!isOptional(isTruth, test)) problems.push(`${title}: test should be true or false`);
     for (const e of exercises) {
       if (ids.has(e.id)) problems.push(`${e.id}: another exercise has this id`);
       ids.add(e.id);
@@ -41,13 +43,13 @@ function problemsInExercise(e, has) {
   if (!isId(e.id)) say('the id may only have letters, digits, _ and -');
   if (!KINDS.includes(e.kind)) say(`unknown kind “${e.kind}”`);
   if (!isText(e.task) || !isText(e.source)) say('needs a task and a source');
-  for (const field of ['hint', 'tip', 'from', 'note', 'text', 'textTitle', 'example']) if (!isString(e[field] ?? '')) say(`${field} should be a text`);
-  for (const field of ['with', 'added', 'unkeyed', 'listen']) if (typeof (e[field] ?? false) !== 'boolean') say(`${field} should be true or false`);
+  for (const field of ['hint', 'tip', 'from', 'note', 'text', 'textTitle', 'example']) if (!isOptional(isString, e[field])) say(`${field} should be a text`);
+  for (const field of ['with', 'added', 'unkeyed', 'listen']) if (!isOptional(isTruth, e[field])) say(`${field} should be true or false`);
   if (e.textTitle !== undefined && !e.text) say('textTitle needs a text');
   if (e.textTitle === '') say('textTitle is empty');
   if (e.listen && !e.audio) say('listen needs an audio');
   if (e.write !== undefined && e.kind !== 'self') say('write is only for self');
-  if (!isListOf(isString, e.write ?? [])) say('write should be a list of headings');
+  if (!isOptional(x => isListOf(isString, x), e.write)) say('write should be a list of headings');
   for (const text of problemsWithFile(e.audio, 'audio', has)) say(text);
   if (!isListOf(isThing, e.items) || !e.items.length) { say('items should be a list of questions'); return problems; }
   for (const item of e.items) {
@@ -61,6 +63,7 @@ function problemsInExercise(e, has) {
 function problemsInQuestion({ q, a, image, voice, options, rule }, e, has) {
   const problems = [...problemsWithFile(image, 'image', has), ...problemsWithFile(voice, 'audio', has), ...problemsInRule(rule, e.note)];
   const choices = options ?? e.options ?? [];
+  if (e.kind === 'self' && voice !== undefined && a === undefined) problems.push('a voice needs an answer to say');
   if (!isString(q)) problems.push('has no q');
   else if (!isListOf(isString, choices)) problems.push('options should be a list of texts');
   else problems.push(...problemsInAnswers(a, { kind: e.kind, gaps: gapsIn(q), choices }));
@@ -98,19 +101,23 @@ function problemsWithFile(path, type, has) {
 
 // A typing mistake in the name of a field. Only tools/check.js asks for these: the app goes past a field that it doesn't
 // know, because a newer version can have more of them.
-const FIELDS = {
+export const FIELDS = {
   lesson: ['format', 'id', 'title', 'number', 'about', 'sections'],
   section: ['title', 'test', 'exercises'],
   exercise: ['id', 'source', 'kind', 'task', 'items', 'options', 'example', 'note', 'text', 'textTitle', 'added', 'with', 'tip', 'hint', 'write', 'audio', 'listen', 'unkeyed', 'from'],
   question: ['id', 'q', 'a', 'options', 'image', 'voice', 'rule'],
 };
 export function unknownFields(lesson) {
-  const look = (thing, known, name) => Object.keys(thing).filter(field => !known.includes(field)).map(field => `${name}: there is no field “${field}”`);
-  return [
-    ...look(lesson, FIELDS.lesson, 'The lesson'),
-    ...lesson.sections.flatMap(section => look(section, FIELDS.section, section.title)),
-    ...lesson.sections.flatMap(section => section.exercises).flatMap(e => [
-      ...look(e, FIELDS.exercise, e.id),
-      ...e.items.flatMap(item => look(item, FIELDS.question, `${e.id} question ${item.id}`))]),
-  ];
+  const problems = [];
+  const look = (thing, known, name) => { for (const field of Object.keys(thing)) if (!known.includes(field)) problems.push(`${name}: there is no field “${field}”`); };
+  const things = x => Array.isArray(x) ? x.filter(isThing) : [];  // anything else is a mistake that problemsInLesson() names
+  if (isThing(lesson)) look(lesson, FIELDS.lesson, 'The lesson');
+  for (const section of things(lesson?.sections)) {
+    look(section, FIELDS.section, section.title);
+    for (const e of things(section.exercises)) {
+      look(e, FIELDS.exercise, e.id);
+      for (const item of things(e.items)) look(item, FIELDS.question, `${e.id} question ${item.id}`);
+    }
+  }
+  return problems;
 }

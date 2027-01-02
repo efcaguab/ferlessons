@@ -4,8 +4,8 @@ import { grade, gradeGap, MOST_CHOICES, shuffled } from '../rules.js';
 import { AS_TYPED, el, icon } from './dom.js';
 import { compared } from './text.js';
 
-// Each kind makes a question, and calls answered(result, given) once, when you have answered. `given` is a list with what you
-// typed or chose: one text for each gap. It returns
+// Each kind makes a question, and calls answered(result, given) when you have answered. That happens once, because then it
+// switches off its own buttons and fields. `given` is a list with what you typed or chose: one text for each gap. It returns
 //   parts    the elements of the question
 //   check    the button to tap when you are done. With one gap to choose for there is none, because the tap is the answer
 //   mark     shows a result where you gave the answer, and after “Count as right” once more. Not for `self`
@@ -82,11 +82,8 @@ function type(question, answered, { isTest }) {
   const { a } = question, size = x => Math.max(...[x].flat().map(t => t.length));
   const inputs = a.map((x, i) => el('input', { ...AS_TYPED, 'aria-label': `Gap ${i + 1}`, size: Math.min(size(x) + 2, 26), enterkeyhint: i < a.length - 1 ? 'next' : 'go',
     onkeydown: e => { if (e.key !== 'Enter' || e.isComposing) return; e.preventDefault(); if (inputs[i + 1]) inputs[i + 1].focus(); else finish(); } }));
-  let finished = false;
   const check = doneButton(isTest, finish);
   function finish() {
-    if (finished) return;
-    finished = true;
     const given = inputs.map(i => i.value.trim());
     for (const i of inputs) i.disabled = true;
     check.remove();
@@ -138,9 +135,11 @@ function order({ q, a, lesson }, answered, { isTest }) {
 function self({ q, a, exercise, lesson }, answered, { hear }) {
   const { language: lang } = lesson;
   const boxes = (exercise.write ?? ['']).map(name => ({ name, box: el('textarea', { ...AS_TYPED, rows: 2, 'aria-label': name || 'Your answer', lang }) }));
-  const written = () => boxes.filter(b => b.box.value.trim()).map(b => `${b.name && `${b.name}: `}${b.box.value.trim()}`);
-  let rated = false;
-  const rate = result => () => { if (!rated) answered(result, written().length ? written() : undefined); rated = true; };
+  const rate = result => () => {
+    for (const b of buttons.children) b.disabled = true;
+    const written = boxes.filter(b => b.box.value.trim()).map(b => `${b.name && `${b.name}: `}${b.box.value.trim()}`);
+    answered(result, written.length ? written : undefined);
+  };
   const buttons = el('div', { class: 'two' }, el('button', { onclick: rate('wrong') }, 'Ask me again'), el('button', { class: 'main', onclick: rate('right') }, 'Got it'));
   const show = el('button', { class: 'main', onclick: () => {
     document.activeElement?.blur();  // puts the keyboard away

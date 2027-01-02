@@ -11,6 +11,7 @@ import { celebrate, countAnswers, goalLine } from './goal.js';
 import { hintFor, kinds } from './kinds.js';
 import * as recordings from './recordings.js';
 import { fit, showMore } from './room.js';
+import { newOnScreen } from './taps.js';
 import { bookText, solution } from './text.js';
 import { askTogether } from './together.js';
 
@@ -38,6 +39,7 @@ export function startPractice(screen, state, go, questions, { back = [], rest = 
   next();
 
   function next() {
+    newOnScreen();
     set = null;
     context.classList.remove('set');
     fill(foot);
@@ -54,8 +56,10 @@ export function startPractice(screen, state, go, questions, { back = [], rest = 
     screen.scrollTop = 0;
   }
 
-  // Goes on when an answer is saved, unless you have stopped in the meantime.
+  // Goes on when an answer is saved, unless you have stopped in the meantime. Until then the buttons at the bottom are off:
+  // to go on twice would leave a question out.
   async function nextAfter(saving) {
+    for (const b of foot.querySelectorAll('button')) b.disabled = true;
     await saving;
     if (session === current) next();
   }
@@ -114,8 +118,8 @@ export function startPractice(screen, state, go, questions, { back = [], rest = 
   function showQuestion(question) {
     const { image, exercise: { kind }, lesson } = question, isTest = session.inTest(question);
     const picture = image && el('div', { class: 'picture' }, withFile(el('img', { alt: 'The picture for this question' }), lesson.folder + image, 'picture'));
-    const voice = isTest ? {} : recordings.voiceOf(question);  // silent in a test
-    const { parts, check, mark } = kinds[kind](question, answered, { options: choicesFor(question), isTest, hear: () => hear(voice) });
+    const voice = isTest ? recordings.SILENT : recordings.voiceOf(question);
+    const { parts, check, mark } = kinds[kind](question, answered, { options: kind === 'pick' ? choicesFor(question) : [], isTest, hear: () => hear(voice) });
     const isTyped = kind === 'type';  // then the keyboard is over the bottom of the screen
     fill(body, picture, parts, isTyped && check);
     fill(foot, !isTyped && check);
@@ -142,14 +146,13 @@ export function startPractice(screen, state, go, questions, { back = [], rest = 
   // Right or not, and what it should have been. This is at the bottom, so that it shows however long the page is. The page
   // itself stays where it is, because after a miss the whole sentence is here too.
   function showVerdict(question, answer, saving, voice) {
-    const panel = el('div'), on = el('button', { class: 'main', 'aria-describedby': 'said', onclick: () => { on.disabled = true; nextAfter(saving); } }, 'Next');
-    fill(foot, panel, on);
+    const panel = el('div'), goOn = el('button', { class: 'main', 'aria-describedby': 'said', onclick: () => nextAfter(saving) }, 'Next');
+    fill(foot, panel, goOn);
     showPanel(panel, question, answer, { hear: hear(voice, answer.r), forgive: () => {
-      for (const b of foot.querySelectorAll('button')) b.disabled = true;
       session.forgive(question);
       nextAfter(saving.then(() => save(asRight(answer))));
     } });
-    on.focus({ preventScroll: true });
+    goOn.focus({ preventScroll: true });
   }
 
   // ---- Several questions on one screen
@@ -189,7 +192,9 @@ export function startPractice(screen, state, go, questions, { back = [], rest = 
     draw();
     screen.scrollTop = 0;
 
+    // Again after each “Count as right”. By then the next miss is in the place of that one.
     function draw() {
+      newOnScreen();
       const misses = [...results].filter(([, { r }]) => r !== 'right'), wrong = misses.filter(([, { r }]) => r === 'wrong').map(([q]) => q);
       fill(context, el('small', {}, section.title), el('h1', {}, `${results.size - misses.length} of ${results.size}`), el('p', {}, 'right in this test'));
       fill(body, misses.map(([question, answer]) => el('div', { class: 'missed' },

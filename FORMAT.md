@@ -16,7 +16,7 @@ progress/<device>.json                  the answers from one device, written by 
 
 ## A lesson
 
-A lesson has `format` (1), `id`, `title`, an optional `number`, an optional `about` (what the lesson is for), and `sections`. A section has a `title` and `exercises`. Exercises follow the order of the book. A section with `"test": true` is a test: the app shows its results only at the end of the section.
+A lesson has `format` (1), `id`, `title`, an optional `number`, an optional `about` (what the lesson is for), and `sections`. A section has a `title` and `exercises`. Exercises follow the order of the book. A section with `"test": true` is a test: the app shows its results only at the end of the section. Leave out an optional field that you don't need, because `null` is a mistake.
 
 ```json
 {
@@ -51,7 +51,7 @@ A lesson has `format` (1), `id`, `title`, an optional `number`, an optional `abo
 
 | Field of a question | |
 | --- | --- |
-| `id` | Unique in the exercise |
+| `id` | Unique in the exercise. Every id is a text of letters without accents, digits, `_` and `-` |
 | `q` | The text. Each `{}` is a gap. Without one, the answer goes below the text |
 | `a` | A list with one answer for each gap. An answer can be a list of texts that are all right. The first one is shown, or after a typed answer the one that is most like it |
 | `image` | Optional: a file, from the folder of the lesson. Pictures can be jpg, png, webp, gif or svg, and sound mp3, m4a or wav |
@@ -103,8 +103,17 @@ For a topic that needs more practice, put questions in `own/lesson.json` in the 
 
 ## Saved answers
 
+Each device has one file, `progress/<device>.json`, with one answer on a line:
+
 ```json
-{ "q": "czech/l03/wb-15/2", "t": 1798778400000, "r": "accents", "a": "cernou kavu" }
+{
+"format": 1,
+"device": "3fa9c01b",
+"answers": [
+{"q":"czech/l03/wb-15/1","t":1798778340000,"r":"right"},
+{"q":"czech/l03/wb-15/2","t":1798778400000,"r":"accents","a":"cernou kavu"}
+]
+}
 ```
 
 `q` is the question, `t` the time in milliseconds, `r` the result (`right`, `accents` or `wrong`), and `a` what you answered when it wasn't right, or what you wrote in a `self` exercise. Nothing else is saved. Levels and dates are worked out from these, see `rules.js`.

@@ -14,11 +14,16 @@ const device = (t, options) => anyDevice(t, { date: noon(TODAY), ...options });
 const answersOn = (day, n) => Array.from({ length: n }, (_, i) => ({ q: `c/l1/old/${i}`, t: noon(day) - 36e5 + i, r: 'right' }));
 // GitHub with these sections, and `today` answers of another device.
 const withAnswers = (sections, today, earlier = []) => githubWith(sections, answersOf('other', [...earlier, ...answersOn(TODAY, today)]));
-const line = it => it.part('goalLine').textContent();
+// The line at the top while you practise, such as '38/40' or 'Goal met: 41'. Its bar has to say the same.
+async function line(it) {
+  const text = await it.read('goalLine'), [done, goal = 40] = text.match(/\d+/g).map(Number);
+  assert.equal(await it.filled('goalLineBar'), Math.min(done / goal, 1), 'the bar at the top');
+  return text;
+}
 
 test('the goal counts every question once, also from another device, and says so once when it is met', async t => {
   const it = await device(t, { github: withAnswers(single(8), 37, answersOn(TODAY - 1, 40)) });
-  await it.connect(); await it.sees('goal', '37 of 40 today');
+  await it.connect(); await it.sees('goal', '37 of 40 today'); assert.equal(await it.filled('goalBar'), 37 / 40);
   await it.press(/^Start/); assert.equal(await line(it), '37/40');
   await it.press('ne'); assert.equal(await it.verdict(), 'Not yet'); assert.equal(await line(it), '38/40');
   await it.press('Count as right'); await it.sees('question', 'Question 2'); assert.equal(await line(it), '38/40');
@@ -30,14 +35,39 @@ test('the goal counts every question once, also from another device, and says so
   await it.press('Keep going'); assert.equal(await it.count('celebration'), 0);
   await it.sees('question', 'Question 4');
   await it.press('ano'); await it.press('Next'); assert.equal(await line(it), 'Goal met: 41'); assert.equal(await it.count('celebration'), 0);
-  await it.press('Stop'); await it.sees('goal', /Done for today[^]*41 questions/); assert.equal(await it.count('celebration'), 0);
+  await it.press('Stop'); await it.sees('goal', 'Done for today 41 questions'); assert.equal(await it.count('celebration'), 0);
+  assert.equal(await it.filled('goalBar'), 1);
+});
+
+test('a question that comes back counts once, and speaking counts too', async t => {
+  const speak = exercise('s', { kind: 'self', options: undefined, items: [question('1', 'Mluvte')] });
+  const it = await device(t, { github: withAnswers([section('Part', [exercise('e', { items: many(1) }), speak])], 5) });
+  await it.connect(); await it.press(/^Start/); await it.press('ne'); assert.equal(await line(it), '6/40'); await it.press('Next');
+  await it.sees('question', 'Mluvte'); await it.press('Got it');
+  await it.sees('question', 'Question 1'); assert.equal(await line(it), '7/40');
+  await it.press('ano'); assert.equal(await it.verdict(), 'Right'); assert.equal(await line(it), '7/40', 'the same question');
+  await it.press('Next'); await it.press('Done'); await it.sees('start', 'All done for today');
+  assert.equal((await it.week())[2], 'Wednesday: practised (today)');
+});
+
+test('at midnight a new day starts, also in the middle of it, and the goal of yesterday isn’t celebrated today', async t => {
+  const night = new Date(2027, 0, TODAY, 23, 59), it = await device(t, { date: night, github: withAnswers(single(8), 39) });
+  await it.connect(); await it.press(/^Start/); await it.press('ano'); assert.equal(await line(it), 'Goal met: 40');
+  await it.page.clock.runFor(2 * 60000);
+  await it.press('Next'); await it.sees('question', 'Question 2'); assert.equal(await it.count('celebration'), 0);
+  await it.press('ano'); assert.equal(await line(it), '1/40'); await it.press('Next'); await it.sees('question', 'Question 3');
+  await it.press('Stop'); await it.sees('goal', '1 of 40 today');
+  assert.deepEqual((await it.week()).slice(1, 4), ['Tuesday', '✓ Wednesday: goal met', 'Thursday: practised (today)']);
 });
 
 test('stopping right after the answer that meets the goal, and stopping from there', async t => {
   const first = await device(t, { github: withAnswers(single(8), 39) });
   await first.connect(); await first.press(/^Start/); await first.press('Sound'); await first.press('ano'); await first.press('Stop');
-  await first.sees('celebration', 'Done for today'); assert.equal(await first.waves(), 0, 'no tune with the sound off'); await first.press('Done');
-  await first.sees('goal', 'Done for today'); assert.equal(await first.count('celebration'), 0);
+  await first.sees('celebration', 'Done for today'); assert.equal(await first.waves(), 0, 'no tune with the sound off');
+  assert.equal(await first.read('celebration'), 'Done for today 40 questions. M T W T F S S Done', 'the first day of this week');
+  await first.press('Done');
+  await first.sees('goal', 'Done for today'); assert.equal(await first.read('goal'), 'Done for today M T W T F S S');
+  assert.equal(await first.count('celebration'), 0);
   const second = await device(t, { github: withAnswers(single(8), 39) });
   await second.connect(); await second.press(/^Start/); await second.press('ano'); await second.press('Next');
   await second.sees('celebration', 'Done for today'); await second.press('Stop here');
@@ -51,6 +81,25 @@ test('stopping while the answer that meets the goal is still being saved', async
   await it.press('ano'); await it.press('Next'); await it.press('Stop'); await saved();
   await it.sees('celebration', 'Done for today'); assert.equal(await it.button('Keep going').count(), 0, 'you have stopped already');
   await it.press('Done'); await it.sees('start', 'Continue'); assert.equal(await it.count('celebration'), 0);
+  // The same below several questions on one screen.
+  const speak = exercise('s', { kind: 'self', options: undefined, items: many(4) });
+  const other = await device(t, { github: withAnswers([section('Part', [speak, ...single(1)[0].exercises])], 36) });
+  await other.connect(); await other.press(/^Start/); for (const n of [1, 2, 3, 4]) await other.row(n).press('Show');
+  const kept = await other.busy();
+  await other.press('Next'); await other.press('Stop'); await kept();
+  await other.sees('celebration', 'Done for today'); assert.equal(await other.button('Keep going').count(), 0);
+});
+
+test('the tune for the goal doesn’t go over a recording that plays on', async t => {
+  const meet = async items => {
+    const it = await device(t, { github: withAnswers([section('Part', [exercise('e', { audio: 'a.mp3', items }), ...single(1)[0].exercises])], 39) });
+    await it.connect(); await it.press(/^Start/); await it.press('Play'); await it.press('ano');
+    const waves = await it.waves();
+    await it.press('Next'); await it.sees('celebration', 'Done for today');
+    return [await it.waves() - waves, await it.playing()];
+  };
+  assert.deepEqual(await meet(many(2)), [0, ['the sound']], 'the next question is about the same recording');
+  assert.deepEqual(await meet(many(1)), [12, []], 'the next one isn’t, so the recording stops anyway');
 });
 
 test('a test isn’t interrupted by the goal', async t => {
@@ -70,11 +119,25 @@ test('with several questions on one screen, the goal waits until you go on', asy
 });
 
 test('the week shows days with the goal and days with some practice, and a new day starts at nothing', async t => {
-  const it = await device(t, { github: withAnswers(single(8), 5, [...answersOn(TODAY - 3, 40), ...answersOn(TODAY - 2, 40), ...answersOn(TODAY - 1, 3)]) });
+  // Here it is Friday. There was nothing on Wednesday, and Sunday is in the week before.
+  const before = [[3, 40], [4, 40], [5, 3], [7, 41], [8, 5]].flatMap(([day, n]) => answersOn(day, n));
+  const it = await device(t, { date: noon(8), github: githubWith(single(8), answersOf('other', before)) });
   await it.connect(); await it.sees('goal', '5 of 40 today');
-  assert.deepEqual(await it.part('weekday').evaluateAll(all => all.map(day => day.className)), ['met', 'some', 'some today', '', '', '', '']);
-  await it.later(1); await it.comeBack();
-  await it.sees('goal', '0 of 40 today');
+  assert.deepEqual(await it.texts('weekday'), ['M', 'T', 'W', 'T', 'F', 'S', 'S']);
+  assert.deepEqual(await it.week(), ['✓ Monday: goal met', 'Tuesday: practised', 'Wednesday', '✓ Thursday: goal met', 'Friday: practised (today)', 'Saturday', 'Sunday']);
+  await it.press(/^Start/); assert.equal(await line(it), '5/40');
+  await it.later(1); await it.comeBack(); assert.equal(await line(it), '0/40', 'you come back to the same question on another day');
+  await it.press('Stop'); await it.sees('goal', '0 of 40 today');
+});
+
+test('when nothing is left to practise, the first screen asks for no more, and shows only the week', async t => {
+  const it = await device(t, { github: githubWith([section('Part', [exercise('e', { items: many(1) })])]) });
+  await it.connect(); await it.press(/^Start/); await it.press('ano'); await it.press('Next'); await it.press('Done');
+  await it.sees('start', /All done for today/); assert.equal(await it.read('goal'), 'M T W T F S S');
+  // But when that was enough for the goal, it says so.
+  const other = await device(t, { github: withAnswers(single(1), 39) });
+  await other.connect(); await other.press(/^Start/); await other.press('ano'); await other.press('Next'); await other.press('Stop here');
+  await other.sees('start', /All done for today/); assert.equal(await other.read('goal'), 'Done for today M T W T F S S');
 });
 
 test('a double tap on Next doesn’t close the goal, and Escape does', async t => {
@@ -100,10 +163,10 @@ test('the goal is still celebrated when the app closes right after the answer th
 });
 
 test('answers to the sample don’t count once there are real lessons', async t => {
-  const it = await device(t, { github: withAnswers(single(4), 3) });
+  const hub = withAnswers(single(4), 3), it = await device(t, { github: hub });
   await it.press(/^Start/); await it.press('green'); assert.equal(await line(it), '1/40');
   await it.press('Stop'); await it.sees('goal', '1 of 40 today');
-  await it.connect(); await it.sees('goal', '3 of 40 today');
+  await it.connect(); await it.sees('goal', '3 of 40 today'); assert.equal(hub.answers().length, 3, 'and they don’t go to GitHub');
 });
 
 test('a finished test that is taken again counts at its end, and the line above moves nothing', async t => {

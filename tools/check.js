@@ -22,9 +22,8 @@ for (const { name } of readdirSync(root, { withFileTypes: true }).filter(entry =
   for (const { id, file } of [...course.lessons, ...(existsSync(join(folder, own.file)) ? [own] : [])]) {
     const path = join(folder, file), lesson = read(path);
     if (lesson === undefined) continue;
-    const found = problemsInLesson(lesson, f => existsSync(join(dirname(path), f)));
-    if (!found.length) {
-      found.push(...unknownFields(lesson));
+    const found = [...problemsInLesson(lesson, f => existsSync(join(dirname(path), f))), ...unknownFields(lesson)];
+    if (lesson?.id) {
       // Answers are saved under the id of the lesson, so two lessons with one id would share them.
       if (ids.has(lesson.id)) found.push(`another lesson has the id ${lesson.id}`);
       if (lesson.id !== id) found.push(`its id is ${lesson.id}, but it should be ${id}`);

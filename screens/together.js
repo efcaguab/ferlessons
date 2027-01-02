@@ -1,4 +1,4 @@
-// All questions of an exercise on one screen, for exercises with short questions. rules.js says which ones (isSet).
+// All questions of an exercise on one screen, for exercises with short questions. rules.js says which ones (fitsOneScreen).
 // Nothing moves when a result shows: it has its room from the start, unseen, or it comes over the page.
 import { answerTo, asRight, choicesFor } from '../rules.js';
 import { AS_TYPED, el, fill, icon } from './dom.js';
@@ -135,7 +135,7 @@ export function askTogether(questions, { session, save, next }) {
 
   // Nothing to get right: say or write it, look at the example, and choose whether to be asked again.
   // Saved as “ask again” at first, and changed to right when you leave. The other order can't work, because when one answer
-  // has two results, the app always takes “right” (together() in format.js).
+  // has two results, the app always takes “right” (mergeAnswers in format.js).
   function spoken(q) {
     const voice = voiceOf(q), [name] = exercise.write ?? [''];
     const box = name === undefined ? el('span') : el('textarea', { ...cs, ...AS_TYPED, rows: 1, 'aria-label': name || 'Your answer', placeholder: 'Say it, or write it', enterkeyhint: 'done',
@@ -171,8 +171,8 @@ export function askTogether(questions, { session, save, next }) {
 
   // What you don't want to be asked again counts as done.
   async function settle() {
-    const fine = [...open].filter(([q]) => !again.has(q));
-    for (const [q] of fine) open.delete(q);
-    if (fine.length) await save(...fine.map(([, answer]) => ({ ...answer, r: 'right' })));
+    const known = [...open].filter(([q]) => !again.has(q));
+    for (const [q] of known) open.delete(q);
+    if (known.length) await save(...known.map(([, answer]) => ({ ...answer, r: 'right' })));
   }
 }

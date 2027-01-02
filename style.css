@@ -1,8 +1,8 @@
 @font-face { font-family: Jost; font-weight: 400; src: url(fonts/jost-400.woff2) format("woff2") }
 @font-face { font-family: Jost; font-weight: 500; src: url(fonts/jost-500.woff2) format("woff2") }
 @font-face { font-family: Jost; font-weight: 600; src: url(fonts/jost-600.woff2) format("woff2") }
-/* The same look as Fercards: black, white and grey. Colour is for right and wrong, and for the genders in a grammar box. It
-   never comes without a word, a sign or a letter */
+/* The same look as Fercards: black, white and grey. Green is for right, and for the goal of the day when you meet it. Red is
+   for wrong. In a grammar box each gender has a colour. None of them comes without a word, a sign or a letter */
 :root {
   color-scheme: light dark;
   --bg: #ffffff;

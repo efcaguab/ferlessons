@@ -27,7 +27,7 @@ Plain JavaScript, no framework, no build step.
 - “Continue” starts with questions that came back, and then follows the book, from the first question without an answer. What you missed comes first, until you have had it right on two other days. Others follow until you have seen ten questions again that day, one from each exercise in turn. So it is at most ten in one go (`MOST_BACK` in `rules.js`), and every day has something new too. The rest waits for another day, or for when nothing else is new. Then it follows after the last new question, and the button says “Review” when there are no new ones at all.
 - “Continue” stays in the lesson of the last question that was new to you, until it is done. To change, open another lesson. What came back doesn't change it. An exercise that you choose yourself goes on into the next ones. In the list, a small sign shows which ones have a recording and which ones you say or write.
 - A question that you miss comes back after four others, until you get it right.
-- Questions come one at a time, and the line above says which one of its exercise it is, such as “3 of 10”. After the first one the instructions of the exercise get smaller, and its example is behind a button, like its grammar box and its text. When a question is too long for the screen, `screens/room.js` makes it more compact, so that you see all the choices at once if that is possible. An exercise with at least four short questions (`isSet` in `rules.js`) has them all on one screen instead. There one button at the bottom checks what you filled in, also when you stop. The misses come back together, right after the others, and what you skip stays without an answer. A test, and what came back, are always one at a time.
+- Questions come one at a time, and the line above says which one of its exercise it is, such as “3 of 10”. After the first one the instructions of the exercise get smaller, and its example is behind a button, like its grammar box and its text. When a question is too long for the screen, `screens/room.js` makes it more compact, so that you see all the choices at once if that is possible. An exercise with at least four short questions (`fitsOneScreen` in `rules.js`) has them all on one screen instead. There one button at the bottom checks what you filled in, also when you stop. The misses come back together, right after the others, and what you skip stays without an answer. A test, and what came back, are always one at a time.
 - After a miss, the right answer shows, and the lines of the grammar box that explain it (`rule` in [FORMAT.md](FORMAT.md)). The rest of the box is behind “More grammar”. With several questions on the screen this comes over the page, until you tap “OK” or answer the next one, so that nothing moves. When you type there, it is behind “Why?” next to the answer, because the keyboard would be in front of it.
 - A test shows nothing about right or wrong until its end. Another tap changes an answer until you tap “Next”, and only then it is saved. Then come the score and the misses, and the misses are asked again like other questions. If you stop half way, “Continue” goes on, and the misses don't come back until the test is finished. When you take a finished test again, its answers are saved together at the end, so stopping half way drops them. When a question from a test comes back on another day, it is like all others.
 - Speaking and writing exercises are not checked. You can write in a box, compare with an example, and choose “Ask me again” (like a miss) or “Got it”. With several on the screen, “Ask again” is a switch, and without it a question counts as done when you go on, stop or leave the app. When it is the only question left, “Ask me again” ends the session, and the question comes back the next time. They don't count in the score at the end.
@@ -35,7 +35,7 @@ Plain JavaScript, no framework, no build step.
 - Only the first answer of a day counts for the waits.
 - With typing, capitals and punctuation make no difference. An answer that is right apart from its accents shows “Check the accents”, and comes back the next day. The letters that differ from the right answer have a line below them, and so do those of an open answer that is nearly the same as its example.
 - “Count as right” is for an answer that is fine but not in the key, or a tap on the wrong choice.
-- The second half of a double tap doesn’t count, because something else may have come in the same place by then, such as “Count as right” or the next question.
+- The second half of a double tap doesn’t count, because something else may have come in the same place by then, such as “Count as right” or the next question. On a slow phone it can take longer until that comes, and then a tap in the same place doesn’t count for a moment either.
 
 The app stores your answers, and works out everything else from them when it opens. So after changing a rule, such as `WAITS`, all questions follow it at once.
 
@@ -60,6 +60,16 @@ On an iPhone all text follows the text size that is set there, and the large siz
 Each device writes only its own file, `progress/<device>.json`, and reads those of the others. So two devices can't overwrite each other. The app syncs when it opens, when you come back to it, when you stop or leave the app, 15 seconds after an answer, and at least every 2 minutes while you go on. When a sync fails for a reason that doesn't pass by itself, such as a token that has expired, the first screen says so, with the number of answers that are only on this device. It also does after Disconnect, as soon as there are new answers.
 
 Connect on the Settings screen with a GitHub token that can only reach the private repository, with “Contents” set to “Read and write”. The app refuses a public repository. When the token stops working, make a new one and give it to “Use a new token” on the same screen. The old one stays until the new one works. Disconnect asks first, because to connect again you need a new token.
+
+## What is on the device
+
+| Where | What |
+| --- | --- |
+| The database `ferlessons` (IndexedDB), from `store.js` | `answers`: every answer given on this device. `files`: a copy of the files in the private repository. `shas`: the version of each of them |
+| `localStorage` | `ferlessons-device`: the name of the file for this device. `ferlessons-sync`: the repository and the token. `ferlessons-sync-head` and `ferlessons-sync-last`: what the last sync saw, and when it was. `ferlessons-unsaved`: answers that the database didn't take yet. `ferlessons-goal-met`: the goal was met, and the app hasn't said so yet |
+| The cache, from `sw.js` | The files of the app itself |
+
+Phones in use have all of this already, and a new version of the app has to go on from it. `tests/saved.test.js` checks that with what a phone had in January 2027.
 
 ## Put it online
 
