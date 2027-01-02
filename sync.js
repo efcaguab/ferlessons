@@ -25,7 +25,7 @@ const REASONS = {
   403: 'The token can’t write to this repository. Set its “Contents” to “Read and write”.',
   404: 'Repository not found. Check its name, and that the token can reach it.',
   public: 'That repository is public, so anyone could read the lessons. Make it private first.',
-  offline: 'No connection with GitHub. The app will try again.',
+  offline: 'No connection to GitHub. The app will try again.',
   409: 'Another device was saving at the same moment. The app will try again in a few minutes.',
   wait: 'Too many requests to GitHub. The app will try again later.',
   full: 'This device has no room left for the lessons. Make some room on it, then sync again.',

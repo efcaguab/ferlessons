@@ -40,9 +40,9 @@ A lesson has `format` (1), `id`, `title`, an optional `number`, an optional `abo
 | `options` | The choices, for `pick`. A question can have its own `options` instead |
 | `example`, `note`, `text` | Optional: an example, a grammar box of the book, a text or dialogue to read. In a grammar box, `Ma:`, `Mi:`, `F:` or `N:` at the beginning of a line, or in brackets after a word, gets the colour of that gender |
 | `textTitle` | Optional: what to call the `text`, in the language of the lesson, such as “Jídelní lístek” (menu), when it isn't something to read through. The app says “Read the text” otherwise |
-| `added` | `true` when this is not an exercise in the book, such as one made from a word list. The app says so |
+| `added` | `true` when this is not an exercise in the book, such as one made from a word list. Also a note that the app doesn't show |
 | `with` | `true` when this goes with the exercise above it in the same section, such as one from a workbook. The list on the home screen shows it indented |
-| `tip` | Optional: something from the teacher's guide of the book, such as what the exercise is for |
+| `tip` | Optional: advice for the learner, such as what to pay attention to. It often comes from the teacher's guide of the book, but doesn't say so |
 | `hint` | Optional: what to do, in the app's own words. The app shows it below the words of the book, and has a general one for each kind. Best is one line for each exercise that says exactly what to do. The app adds how to take something back, such as “Tap a gap to empty it.” |
 | `write` | Optional, for `self`: the headings of the boxes to write in, in the language of the lesson, such as `["jídlo", "pití"]`. One box without a heading when left out, and none with `[]` |
 | `audio` | Optional: a file, from the folder of the lesson |
@@ -78,19 +78,28 @@ Check a lesson with `node tools/check.js <folder of the private repository>`. It
 
 On a phone you can't turn to another page, so an exercise must have on its own screen all that it needs. Books often point elsewhere: to a page, a menu, a table, a picture, the text or recording of an exercise before, a dictionary, or what a partner has. For each exercise of a new lesson, read the instruction, the questions, the `tip` and the `hint`, and ask what you would have to look up. Then bring that along:
 
-- Keep the instruction of the book as it is, also when it names a page. Say in the `hint` where the thing is now, such as “The menu of page 25 is here”.
+- Keep the instruction of the book as it is, also when it names a page. Say in the `hint` where the thing is now, such as “The menu from page 25 is here”.
 - Best is in the question itself. Cut a long menu or table into its own parts, with one question for each. Then it is in sight without a tap, also when it comes back alone, and four or more of these short questions share a screen.
 - A text or dialogue that all questions are about goes in `text`, again in each exercise that needs it. Fill its gaps in only where that gives no answers away. It opens over the page with a tap on “Read the text”, and a `hint` can say so. When there is a recording of it, add the `audio` too: without it, a `text` makes the questions come one at a time.
 - For a partner, let the `hint` say how to play both, and put the partner's half in the questions.
 
 A new question gets a new `id`, and the old ones keep theirs.
 
+## The app's own words
+
+The words of the book stay as they are. What we write ourselves is the `about`, each `hint` and `tip`, and a `source` that the book has no name for:
+
+- Write to the learner, about the language or what to do. Leave out where a text came from, who wrote it, and how the lesson was made. Keep that in the README of the private repository, or in `from`. Only `source` names a page, because that helps to find the exercise in the paper book.
+- Write whole sentences that someone would say: “You are in a restaurant. Tap the reply that fits.”, and not “In a restaurant: tap the reply that fits.”
+- Say the same thing in the same way in each exercise, such as “Play the recording, pause after each phrase, and repeat it out loud.”
+- In an `about`, say what you learn to do, then the grammar, and then at most one piece of advice.
+
 ## Adding a lesson
 
 A new lesson is content only, and needs no change in the app:
 
 1. Put its files in a new folder, such as `courses/<course>/l04/`.
-2. See that each exercise has everything on its own screen, as above.
+2. See that each exercise has everything on its own screen, and that our own words read well, as above.
 3. Add it to `lessons` in `course.json`, in its place in the book. The app shows the lessons in this order.
 4. Run the check, then `node tools/pack.js <folder of the private repository>`, and push.
 

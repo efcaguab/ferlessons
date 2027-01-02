@@ -21,7 +21,7 @@ test('a miss shows the lines of the grammar that explain it, and the whole box a
   await it.press('More grammar'); assert.deepEqual(await lines('sheet'), NOTE.split('\n'));
   await it.press('Close'); await it.gone('sheet'); await it.press('Next');
   await it.press('škola'); assert.deepEqual([await lines('rule'), await marked()], [[...table, '', 'vidět: vidím, vidíš'], [table[1]]], 'a line that stands alone has no mark'); await it.press('Next');
-  await it.press('škola'); assert.deepEqual(await lines('rule'), [], 'no line explains it'); await it.press('Grammar from the book'); await it.sees('sheet', /The one that you see/);
+  await it.press('škola'); assert.deepEqual(await lines('rule'), [], 'no line explains it'); await it.press('See the grammar'); await it.sees('sheet', /The one that you see/);
   await it.page.mouse.click(190, 60); await it.gone('sheet');  // above it
   await it.press('Next'); await it.sees('question', 'Co?'); await it.press('ne');
   assert.deepEqual(await lines('rule'), ['One.', '', 'Two.'], 'all of it, when the exercise doesn’t say which lines'); assert.equal(await it.button('More grammar').count(), 0);

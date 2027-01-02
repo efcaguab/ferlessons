@@ -39,7 +39,7 @@ test('on a slow phone, tapping again neither answers nor skips the next question
   await whileBusy(it, 'ne', 'Count as right', 'Next'); await it.sees('task', 'Task t'); await it.sees('question', 'Jedna');
   await whileBusy(it, 'ano', 'Next', 'ne', 'Next'); await it.sees('question', 'Dva');
   await it.press('ano'); await it.press('Next'); await it.sees('question', 'Tři'); await it.press('ne'); await it.press('Next');
-  await it.sees('title', '2 of 3'); await whileBusy(it, 'Count as right', 'Practise the misses');
+  await it.sees('title', '2 of 3'); await whileBusy(it, 'Count as right', 'Practise what you missed');
   await it.page.waitForTimeout(100);
   assert.equal(await it.read('context'), '3 of 3 right the first time', 'it isn’t a miss any more, so this is the end');
 });

@@ -80,7 +80,7 @@ test('a first sync that stops half way keeps the connection, and goes on later',
   hub.fail = path => path === `git/blobs/${shaOf('the sound')}` ? 500 : 0;
   await it.connect();
   await it.sees('notice', /GitHub error 500/); await it.sees('lessonName', /First/);
-  await it.press(/^Start/); await it.sees('context', /sound isn’t on this device yet/); await it.press('Stop');
+  await it.press(/^Start/); await it.sees('context', /recording isn’t on this device yet/); await it.press('Stop');
   hub.fail = () => 0;
   await it.reopen(); await eventually(() => hub.asked(shaOf('the sound')), 1); await it.sync();
   assert.equal(await it.count('notice'), 0);
@@ -113,7 +113,7 @@ test('a lesson shows as soon as it is there, and you can start while its sound i
   const lessonComes = hub.hold(hub.files.get('courses/c/l1/lesson.json')), soundComes = hub.hold('the sound');
   await it.tryToConnect(); await it.press('Back'); await it.button('Settings').waitFor();
   lessonComes(); await it.sees('lessonName', 'First');
-  await it.press(/^Start/); await it.sees('context', /sound isn’t on this device yet/); await it.press('ano'); await it.press('Next');
+  await it.press(/^Start/); await it.sees('context', /recording isn’t on this device yet/); await it.press('ano'); await it.press('Next');
   await it.press('Stop'); soundComes(); await it.sync();
   await it.press(/^Continue/); await it.press('Play'); assert.deepEqual(await it.playing(), ['the sound']);
 });
@@ -123,8 +123,8 @@ test('a token that stops working shows on the first screen, with what is not sav
   await it.connect(); await it.press(/^Start/);
   hub.fail = () => 401;
   await it.press('ano'); await it.press('Next'); await it.press('Stop');
-  await it.sees('notice', /didn’t accept the token.*1 answer only on this device/); assert.equal(hub.answers().length, 0);
-  await it.press(/Sync doesn’t work/); await it.sees('title', 'Settings'); await it.press('Back');
+  await it.sees('notice', /didn’t accept the token.*1 answer is only on this device/); assert.equal(hub.answers().length, 0);
+  await it.press(/Sync isn’t working/); await it.sees('title', 'Settings'); await it.press('Back');
   hub.fail = () => 0;
   await it.comeBack();
   // The notice also goes away while a sync is busy, so look at the answer itself first.
@@ -153,7 +153,7 @@ test('without a connection the app says nothing, until answers have waited for t
   const failed = it.page.waitForEvent('requestfailed'); await it.press('Done'); await failed; await it.page.waitForTimeout(100);
   await it.sees('lessonName', /2\/2/); assert.equal(await it.count('notice'), 0);
   await it.later(4); await it.comeBack();
-  await it.sees('notice', /No connection with GitHub.*1 answer only on this device/);
+  await it.sees('notice', /No connection to GitHub.*1 answer is only on this device/);
   hub.online = true; await it.context.setOffline(false);
   await eventually(() => hub.answers().length, 2); await it.gone('notice');
 });
@@ -177,7 +177,7 @@ test('when the connection fails, the app tries again soon, and after that every 
 
 test('connecting without a connection says so, and then it is up to you', async t => {
   const hub = githubWith(), it = await device(t, { github: hub });
-  hub.online = false; await it.tryToConnect(); await it.page.getByText('No connection with GitHub. Try again.').waitFor();
+  hub.online = false; await it.tryToConnect(); await it.page.getByText('No connection to GitHub. Try again.').waitFor();
   hub.online = true; await it.comeBack(); await it.page.waitForTimeout(200); assert.deepEqual(hub.log, [], 'the app doesn’t connect by itself');
   await it.press('Connect'); await it.sees('lessonName', 'First');
 });
@@ -232,7 +232,7 @@ test('after Disconnect nothing goes to GitHub, but your answers stay, and go alo
   await it.button('Settings').waitFor(); assert.equal(await it.count('notice'), 0, 'all answers are on GitHub');
   const asked = hub.log.length;
   await it.press(/^Continue/); await it.press('ne'); await it.press('Next'); await it.press('Done'); await it.sees('lessonName', /2\/2/);
-  await it.sees('notice', /Not connected to GitHub.*1 answer only on this device/);
+  await it.sees('notice', /Not connected to GitHub.*1 answer is only on this device/);
   await it.tryToConnect({ token: 'wrong' }); await it.page.getByText('GitHub didn’t accept the token.').waitFor(); await it.comeBack();
   await it.reopen(); await it.sees('lessonName', /2\/2/); assert.equal(hub.log.length, asked, 'the old token is not used any more');
   // Its address is fine too, and so are the spaces that come along when you paste something.
@@ -293,6 +293,6 @@ test('answers from a newer version of the app are never overwritten', async t =>
   hub.files.set(mine, newer);
   await it.connect(); await it.sees('notice', /Sync failed: These answers are from a newer version of the app\.$/);
   await it.press(/^Start/); await it.press('ano'); await it.press('Next'); await it.press('Stop');
-  await it.sees('notice', /1 answer only on this device/);
+  await it.sees('notice', /1 answer is only on this device/);
   assert.equal(hub.files.get(mine), newer);
 });

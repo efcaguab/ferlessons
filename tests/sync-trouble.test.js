@@ -74,7 +74,7 @@ test('answers are safe on GitHub when the new sound doesn’t fit on the phone',
 test('with a token that can’t write, the lessons and the sound still come in', async t => {
   const refused = { status: 403, body: '{ "message": "Resource not accessible by personal access token" }' };
   const { hub, it } = await behind(t, 'a new sound', { more: hub => { hub.fail = (path, method) => method === 'PUT' ? refused : 0; } });
-  await it.sees('notice', /can’t write.*1 answer only on this device/);
+  await it.sees('notice', /can’t write.*1 answer is only on this device/);
   assert.equal(hub.asked(`git/blobs/${shaOf('a new sound')}`), 1);
 });
 
@@ -97,7 +97,7 @@ test('what is gone from the repository makes room, also when something new doesn
   hub.files.delete('courses/c/l1/a.mp3'); hub.files.set('courses/c/l1/new.mp3', 'a new sound');
   hub.fail = path => path === `git/blobs/${shaOf('a new sound')}` ? 500 : 0;
   await it.comeBack(); await it.sees('notice', /GitHub error 500/);
-  await it.press(/^Start/); await it.sees('context', /sound isn’t on this device yet/);
+  await it.press(/^Start/); await it.sees('context', /recording isn’t on this device yet/);
 });
 
 test('what another device saves at the same moment comes in with the next sync', async t => {

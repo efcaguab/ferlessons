@@ -71,7 +71,7 @@ test('the first screen says what comes next, and how far you are', async t => {
   await it.press('ne'); await it.press('Next'); await it.press('Done');
   await it.sees('start', '2. Second'); assert.equal(await it.read('start'), 'Continue 2. Second · S', 'the first one is done, so back to this one');
   await it.press(/^Continue/); await it.press('ne'); await it.press('Next'); await it.press('Done');
-  await it.sees('start', 'All done'); assert.equal(await it.read('start'), 'All done for today. Questions come back in the next days.');
+  await it.sees('start', 'All done'); assert.equal(await it.read('start'), 'All done for today. Questions will come back over the next few days.');
   assert.deepEqual(await lessons(), ['1. First 2/2', '2. Second 2/2']);
 });
 
@@ -113,11 +113,11 @@ test('on another day, “Continue” starts with what came back, also without a 
   await it.press(/^Start/); await it.press('red'); await it.press('Next'); await it.press('Stop');
   await it.sees('start', 'Continue'); assert.doesNotMatch(await start(), /again/);
   await it.later(8); await it.comeBack();
-  await it.sees('start', /^Continue 1 question to see again, then Try it out · One of each kind$/);
-  await it.press(/^Continue/); await it.sees('place', /^To see again · 1 of 1 · Sample, ex. 1$/); await it.sees('question', 'červený');
+  await it.sees('start', /^Continue 1 question to review, then Try it out · One of each kind$/);
+  await it.press(/^Continue/); await it.sees('place', /^Review · 1 of 1 · Sample, ex. 1$/); await it.sees('question', 'červený');
   await it.press('green'); await it.press('Next'); await it.sees('question', 'zelený'); assert.deepEqual(await it.texts('place'), ['Sample, ex. 1 · 2 of 2'], 'this one is new');
   await it.press('green'); await it.press('Stop');
-  await it.sees('start', /^Continue 1 question to see again, then/);  // missed, and not put right yet
+  await it.sees('start', /^Continue 1 question to review, then/);  // missed, and not put right yet
 });
 
 test('after the last new question comes all else that came back', async t => {
@@ -125,18 +125,18 @@ test('after the last new question comes all else that came back', async t => {
   const hub = githubWith([section('S', [exercise('e', { items: known })]), section('T', [exercise('n', { items: [question('1', 'Something new', 'ano')] })])],
     answersOf('other', known.map(({ id }) => ({ q: `c/l1/e/${id}`, t: Date.now() - 8 * 864e5, r: 'right' }))));
   const it = await device(t, { github: hub });
-  await it.connect(); await it.sees('start', /^Continue 10 questions to see again, then First · T$/); await it.press(/^Continue/);
-  for (let i = 1; i <= 10; i++) { await it.sees('place', `To see again · ${i} of 10`); await it.press('ano'); await it.press('Next'); }
+  await it.connect(); await it.sees('start', /^Continue 10 questions to review, then First · T$/); await it.press(/^Continue/);
+  for (let i = 1; i <= 10; i++) { await it.sees('place', `Review · ${i} of 10`); await it.press('ano'); await it.press('Next'); }
   await it.sees('question', 'Something new'); await it.press('ano'); await it.press('Next');
-  for (const n of [11, 12]) { await it.sees('question', `Known ${n}`); assert.deepEqual(await it.texts('place'), ['To see again · p. 1']); await it.press('ano'); await it.press('Next'); }
+  for (const n of [11, 12]) { await it.sees('question', `Known ${n}`); assert.deepEqual(await it.texts('place'), ['Review · p. 1']); await it.press('ano'); await it.press('Next'); }
   await it.sees('title', '13 of 13');
 });
 
 test('when nothing is new, the button is for what came back', async t => {
   const it = await device(t, { github: githubWith(ONE, answersOf('other', ['1', '2'].map(id => ({ q: `c/l1/e/${id}`, t: Date.now() - 8 * 864e5, r: 'right' })))) });
-  await it.connect(); await it.sees('start', /^Review 2 questions to see again$/);
+  await it.connect(); await it.sees('start', /^Review 2 questions$/);
   await it.sees('goal', '0 of 40 today');
-  await it.press(/^Review/); await it.press('ne'); await it.press('Next'); await it.sees('place', 'To see again · 2 of 2 · p. 1'); await it.press('ne'); await it.press('Next');
+  await it.press(/^Review/); await it.press('ne'); await it.press('Next'); await it.sees('place', 'Review · 2 of 2 · p. 1'); await it.press('ne'); await it.press('Next');
   await it.sees('place', /^Once more · p\. 1$/); await it.press('ano'); await it.press('Next'); await it.sees('title', '1 of 2'); assert.deepEqual(await it.texts('place'), []); await it.press('Done');
   await it.sees('start', /All done for today/);
 });

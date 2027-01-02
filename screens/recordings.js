@@ -33,7 +33,7 @@ export function playerFor({ exercise, lesson }) {
   const audio = player = el('audio', { preload: 'metadata' });
   audio.addEventListener('play', () => { hush(); tellPhone(); });  // this can also come from the lock screen
   audio.addEventListener('pause', () => tellPhone());  // also at its end
-  return withFile(audio, lesson.folder + exercise.audio, 'sound', controlsOf(audio, () => { tellPhone(true); audio.play().catch(() => {}); }));
+  return withFile(audio, lesson.folder + exercise.audio, 'recording', controlsOf(audio, () => { tellPhone(true); audio.play().catch(() => {}); }));
 }
 export function isPlaying() { return Boolean(player && !player.paused); }
 

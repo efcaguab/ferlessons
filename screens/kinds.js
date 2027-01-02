@@ -173,5 +173,5 @@ export function hintFor({ exercise: { kind, hint, write }, a, q }) {
     order: 'Tap the lines in the right order.',
     self: write?.length === 0 ? 'Say it out loud.' : 'Say your answer out loud, or write it here.',
   }[kind];
-  return what + (several ? ' Tap a gap to empty it.' : kind === 'order' ? ' Tap one again to take its number back.' : '');
+  return what + (several ? ' Tap a gap to empty it.' : kind === 'order' ? ' Tap a line again to remove its number.' : '');
 }
