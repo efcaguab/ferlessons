@@ -65,7 +65,8 @@ test('each kind of question says what to do, and the exercise can say it better'
     [one('e', '', ['– A', '– B'], { kind: 'order' }), 'Tap the lines in the right order. Tap one again to take its number back.'],
     [one('f', 'Mluvte', [], { kind: 'self' }), 'Say your answer out loud, or write it here.'],
     [one('g', 'Opakujte', [], { kind: 'self', write: [] }), 'Say it out loud.'],
-    [one('h', 'Tři', ['ano'], { ...choose, hint: 'Look at the menu.' }), 'Look at the menu.']];
+    [one('h', 'Tři', ['ano'], { ...choose, hint: 'Look at the menu.' }), 'Look at the menu.'],
+    [one('i', '{} i {}', ['ano', 'ne'], { ...choose, hint: 'Yes or no?' }), 'Yes or no? Tap a gap to empty it.']];
   const it = await device(t, { github: githubWith(all.map(([e]) => section(`Part ${e.id}`, [e]))) });
   await it.connect();
   for (const [{ id, task }, hint] of all) {

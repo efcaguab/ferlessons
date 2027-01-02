@@ -164,12 +164,14 @@ function self({ q, a, exercise, lesson }, answered, { hear }) {
   return { parts: [q && el('p', { class: 'sentence', lang }, q), ...boxes.map(({ name, box }) => name ? el('label', { lang }, name, box) : box), a ? show : buttons] };
 }
 
-// What to do, in the app's own words. An exercise can have its own `hint`.
+// What to do, in the app's own words. An exercise can have its own `hint`. How to take something back is always added here.
 export function hintFor({ exercise: { kind, hint, write }, a, q }) {
-  return hint || {
-    pick: a?.length > 1 ? 'Tap the answers, from the first gap to the last. Tap a gap to empty it.' : 'Tap the right answer.',
+  const several = kind === 'pick' && a.length > 1;
+  const what = hint || {
+    pick: several ? 'Tap the answers, from the first gap to the last.' : 'Tap the right answer.',
     type: q.includes('{}') ? 'Type what goes in the gap.' : 'Type your answer.',
-    order: 'Tap the lines in the right order. Tap one again to take its number back.',
+    order: 'Tap the lines in the right order.',
     self: write?.length === 0 ? 'Say it out loud.' : 'Say your answer out loud, or write it here.',
   }[kind];
+  return what + (several ? ' Tap a gap to empty it.' : kind === 'order' ? ' Tap one again to take its number back.' : '');
 }

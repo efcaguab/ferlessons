@@ -43,7 +43,7 @@ A lesson has `format` (1), `id`, `title`, an optional `number`, an optional `abo
 | `added` | `true` when this is not an exercise in the book, such as one made from a word list. The app says so |
 | `with` | `true` when this goes with the exercise above it in the same section, such as one from a workbook. The list on the home screen shows it indented |
 | `tip` | Optional: something from the teacher's guide of the book, such as what the exercise is for |
-| `hint` | Optional: what to do, in the app's own words. The app shows it below the words of the book, and has a general one for each kind. Best is one line for each exercise that says exactly what to do |
+| `hint` | Optional: what to do, in the app's own words. The app shows it below the words of the book, and has a general one for each kind. Best is one line for each exercise that says exactly what to do. The app adds how to take something back, such as “Tap a gap to empty it.” |
 | `write` | Optional, for `self`: the headings of the boxes to write in, in the language of the lesson, such as `["jídlo", "pití"]`. One box without a heading when left out, and none with `[]` |
 | `audio` | Optional: a file, from the folder of the lesson |
 | `listen` | `true` when you can't answer without the `audio`. Then you can skip the exercise when you can't listen now |
