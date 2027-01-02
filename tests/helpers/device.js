@@ -70,18 +70,22 @@ async function openTab(context, before) {
 
 // What the tests call the parts of the screens.
 const PARTS = {
-  title: 'h1', message: 'main:not([hidden]) > [role=status]', celebration: 'dialog',
+  title: 'h1', message: 'main:not([hidden]) > [role=status]', celebration: '.goal-met', sheet: '.sheet',
   // The first screen. `start` has the large buttons at the top, and `notice` says that the sync doesn’t work.
   start: '.start', notice: '.notice', goal: '.goal', weekday: '.week li',
   lesson: '.lesson', lessonName: '.lesson h3', exercise: '.exercise', exerciseBelow: '.exercise.with',
   // What belongs to the exercise. Later it is folded into one line: `brief`. `place` says where a question is from, and whether you have seen it before.
   context: '#context', task: '#context h2', place: '.place', brief: '.brief summary', example: '.example', textTitle: '.text summary', sound: '#practice audio',
   goalLine: '.goal-line small',
-  // A question and its answer. `model` is the example answer, and `rule` the grammar that shows after a miss.
+  // A question and its answer. `model` is the example answer. After an answer, what you gave is green (`right`) or red
+  // (`wrong`), with a small `sign`, and `heard` says it to VoiceOver on a screen with several questions. After a miss, `rule`
+  // has what the grammar says about it. There, the line that explains it is `marked`, and each `gender` has its colour.
   question: '.sentence', hint: '.hint', choice: '.choices button', placed: '.placed button', box: '#question textarea',
-  model: '.model', verdict: '#verdict', rule: '#verdict .rule',
-  // Several questions on one screen. `row` is one of them, and `result` shows once it is answered.
-  row: '.rows li', result: '.result.shown', resultRight: '.result.right', footer: '#practice footer',
+  model: '.model', verdict: '#verdict',
+  right: '.gap.right b, .choices .right, input.right', wrong: '.gap.wrong b, .choices .wrong, input.wrong', sign: '.sign', heard: '.only-heard',
+  chosen: '.choices .chosen', rule: '.rule', marked: '.rule .this', gender: '.row b',
+  // Several questions on one screen. `row` is one of them. What you type or say has its result below it.
+  row: '.rows li', result: '.result.shown', footer: '#practice footer',
   // The end.
   missed: '.missed', solution: '.missed .solution',
 };

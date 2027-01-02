@@ -1,12 +1,13 @@
 // The four kinds of questions, and all that is different between them. Whether an answer comes back, or is saved, is up to
 // the screen that shows the question: practice.js, or together.js for several at once.
-import { grade, MOST_CHOICES, shuffled } from '../rules.js';
-import { AS_TYPED, el } from './dom.js';
+import { grade, gradeGap, MOST_CHOICES, shuffled } from '../rules.js';
+import { AS_TYPED, el, icon } from './dom.js';
 
 // Each kind makes a question, and calls answered(result, given) once, when you have answered. `given` is a list with what you
 // typed or chose: one text for each gap. It returns
 //   parts    the elements of the question
 //   check    the button to tap when you are done. With one gap to choose for there is none, because the tap is the answer
+//   mark     shows a result where you gave the answer, and after “Count as right” once more. Only for `pick` and `type`
 // It gets
 //   options  the choices to show
 //   before   what was given, when you change an answer in a test
@@ -18,6 +19,13 @@ function sentence({ q, lesson }, gaps) {
   const parts = q.split('{}'), props = { class: 'sentence', lang: lesson.language };
   if (parts.length === 1) return [el('p', props, q), ...gaps.map(g => el('p', { class: 'below' }, g))];
   return [el('p', props, ...parts.flatMap((text, i) => i ? [gaps[i - 1], text] : [text]))];
+}
+
+// Green or red, where you gave the answer, with a small sign unless there is no room for it. A wrong accent is neither.
+function show(element, result, hasRoom = true) {
+  for (const r of ['right', 'wrong']) element.classList.toggle(r, r === result);
+  element.querySelector('.sign')?.remove();
+  if (result && hasRoom) element.append(el('i', { class: 'sign' }, icon(result)));
 }
 
 // Tap the answers into the gaps, from the first to the last.
@@ -33,18 +41,28 @@ function pick(question, answered, { options, before }) {
   const check = el('button', { class: 'main', onclick: finish }, 'Check');
   function draw() {
     gaps.forEach((gap, i) => {
-      gap.lastChild.textContent = given[i] ?? '';
+      gap.querySelector('b').textContent = given[i] ?? '';
       gap.setAttribute('aria-label', given[i] ? `Gap ${i + 1}: ${given[i]}` : `Gap ${i + 1}`);
       gap.classList.toggle('next', given.indexOf(null) === i);
     });
-    for (const c of choices) c.disabled = !given.includes(null);
+    choices.forEach((choice, i) => {
+      choice.disabled = !given.includes(null);
+      choice.classList.toggle('chosen', given.includes(options[i]));
+    });
     check.disabled = given.includes(null);
   }
   function finish() {
     for (const b of [...gaps, ...choices]) b.disabled = true;
     check.remove();
-    // Here an accent can be the whole point, such as i or í, so there is no “nearly”.
-    answered(a.every((x, i) => [x].flat().includes(given[i])) ? 'right' : 'wrong', given);
+    answered(given.every(fits) ? 'right' : 'wrong', given);
+  }
+  // Here an accent can be the whole point, such as i or í, so there is no “nearly”.
+  function fits(text, i) { return [a[i]].flat().includes(text); }
+  // With one gap, on the choices too: what you tapped, and what is right.
+  function mark(result) {
+    const isOne = given.length === 1;
+    gaps.forEach((gap, i) => show(gap, result === 'right' || fits(given[i], i) ? 'right' : 'wrong', !isOne));
+    if (isOne) choices.forEach((choice, i) => show(choice, options[i] === given[0] ? result : result === 'wrong' && fits(options[i], 0) && 'right'));
   }
   draw();
   // Side by side when they are short, or when there are many.
@@ -52,6 +70,7 @@ function pick(question, answered, { options, before }) {
   return {
     parts: [...sentence(question, q.includes('{}') ? gaps : []), el('div', { class: short ? 'choices short' : 'choices', lang: lesson.language }, choices)],
     check: a.length > 1 && check,
+    mark,
   };
 }
 
@@ -70,7 +89,8 @@ function type(question, answered, { before }) {
     check.remove();
     answered(grade(given, a), given);
   }
-  return { parts: sentence(question, inputs), check };
+  const mark = result => inputs.forEach((input, i) => show(input, result === 'right' ? result : gradeGap(input.value, a[i]), false));
+  return { parts: sentence(question, inputs), check, mark };
 }
 
 // Tap the lines in the right order. A tap on a placed line takes it back. Here `given` has the numbers of the lines.
@@ -119,16 +139,3 @@ export function hintFor({ exercise: { kind, hint, write }, a, q }) {
     self: write?.length === 0 ? 'Say it out loud.' : 'Say your answer out loud, or write it here.',
   }[kind];
 }
-
-// What the app says about each result.
-export const VERDICTS = { right: 'Right', accents: 'Check the accents', wrong: 'Not yet' };
-
-// The whole sentence with the right answers in bold.
-export function solution({ q, a, exercise }) {
-  if (exercise.kind === 'order') return a.flatMap(line => [line, el('br')]);
-  const first = a.map(x => el('b', {}, [x].flat()[0])), parts = q.split('{}');
-  return parts.length === 1 ? [q, ' → ', first[0]] : parts.flatMap((text, i) => i ? [first[i - 1], text] : [text]);
-}
-
-// What you answered, to compare.
-export const yours = ({ exercise, lesson }, { a }) => el('p', { class: 'soft' }, exercise.kind === 'type' ? 'You wrote: ' : 'You chose: ', el('span', { lang: lesson.language }, a || 'nothing'));

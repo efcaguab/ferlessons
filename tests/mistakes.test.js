@@ -40,6 +40,15 @@ test('each mistake in a lesson is named once', () => {
   assert.deepEqual(problemsInLesson(withQuestion({ image: 'no.jpg' }), () => false), ['e question 1: no file no.jpg']);
 });
 
+test('a rule is how one line of the grammar box begins', () => {
+  const problems = (rule, note) => problemsInLesson(withExercise({ note, items: [{ ...question, rule }] }));
+  const note = 'Vidím…\nMa: psa\nF: kočku\n\nF: also this';
+  for (const rule of ['Ma:', ['Ma:', 'Vidím'], []]) assert.deepEqual(problems(rule, note), []);
+  assert.deepEqual(problems(['Ma:', 'N:', 'F:'], note), ['e question 1: “N:” should be how one line of the note begins', 'e question 1: “F:” should be how one line of the note begins']);
+  assert.deepEqual(problems('Ma:'), ['e question 1: “Ma:” should be how one line of the note begins']);
+  for (const rule of ['', 5, [5], null]) assert.deepEqual(problems(rule, note), ['e question 1: rule should be a text, or a list of texts']);
+});
+
 test('each mistake in a list of lessons is named', () => {
   for (const wrong of [null, {}, { ...course, id: undefined }, { ...course, lessons: undefined }, { ...course, lessons: [null] }, { ...course, format: 2 }]) assert(problemsInCourse(wrong).length);
 });

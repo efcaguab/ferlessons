@@ -35,7 +35,7 @@ test('all choices are there, side by side, in the rows that they were counted fo
 test('what matters stays in sight, however long the page is', async t => {
   const lines = Array.from({ length: 12 }, (_, i) => `A line of a long dialogue, number ${i}, that needs more than one row on a phone`);
   const hub = githubWith([section('S', [
-    exercise('e', { note: 'A rule.\n'.repeat(40), options: lines.slice(0, 6).concat('ano', 'ne') }),
+    exercise('e', { note: `${'A rule.\n'.repeat(30)}This one.${'\nA rule.'.repeat(9)}\n\nThe rest.`, options: lines.slice(0, 6).concat('ano', 'ne'), items: ['1', '2'].map(id => ({ ...question(id, 'Jedna', 'ano'), rule: 'This one.' })) }),
     exercise('o', { kind: 'order', options: undefined, items: [question('1', '', ...lines)] }),
     exercise('s', { kind: 'self', options: undefined, note: 'A rule.', items: [question('1', lines.join(' '), 'An example')] })])]);
   const it = await device(t, { github: hub, viewport: { width: 320, height: 520 } });
@@ -48,9 +48,9 @@ test('what matters stays in sight, however long the page is', async t => {
     }, selector), selector);
   };
   await it.tap(it.part('choice').first()); await it.sees('verdict', /You chose: A line/);
-  await inSight('#verdict', '#verdict .link', '#practice footer > button', '.solution');
+  await inSight('#verdict', '#verdict > .link', '.rule .link', '#practice footer > button', '.solution', '.rule .this');
   await scrollTo(it, 'top'); await inSight('#verdict');
-  await it.press('Next'); await it.press('ne'); await it.press('Next');
+  await it.press('Next'); await it.press('ano'); await it.press('Next');
   while (await it.count('choice')) await it.tap(it.part('choice').last());
   await it.press('Check'); await it.sees('verdict', /Not yet/);
   await inSight('#verdict', '#verdict .link', '#practice footer > button');
@@ -97,9 +97,9 @@ test('nothing moves on a screen with several questions, and its sound stays in s
   const it = await device(t, { github: githubWith([section('S', [exercise('e', { audio: 'a.mp3', items })])]) });
   await it.connect(); await measure(it); await it.press(/^Start/); await it.sees('row', 'Volba 4');
   const now = async () => { await scrollTo(it, 'top'); return places(it, '.rows li, .rows .sentence, .rows .choices button'); }, start = await now();
-  await it.row(1).press('ano'); await it.row(1).sees('result', 'Right'); assert.equal(await now(), start, 'right');
-  await it.row(2).press('ne'); await it.row(2).sees('result', 'Not yet'); assert.equal(await now(), start, 'a miss');
-  await it.row(2).press('Count as right'); await it.row(2).sees('resultRight', 'Right'); assert.equal(await now(), start, 'counted as right');
+  await it.row(1).press('ano'); await it.row(1).sees('right', 'ano'); assert.equal(await now(), start, 'right');
+  await it.row(2).press('ne'); await it.sees('verdict', 'Not yet'); assert.equal(await now(), start, 'a miss');
+  await it.press('Count as right'); await it.row(2).sees('right', 'ne'); assert.equal(await now(), start, 'counted as right');
   await it.page.setViewportSize({ width: 390, height: 400 }); await scrollTo(it, 'bottom');
   assert((await it.part('sound').boundingBox()).y < 40);
 });

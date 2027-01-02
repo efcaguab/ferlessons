@@ -1,11 +1,10 @@
 // All questions of an exercise on one screen, for exercises with short questions. rules.js says which ones (isSet).
-// Every result has its room from the start, unseen, so that nothing moves when it shows.
+// Nothing moves when a result shows: it has its room from the start, unseen, or it comes over the page.
 import { answerTo, asRight, choicesFor } from '../rules.js';
-import { AS_TYPED, el, icon } from './dom.js';
-import { kinds, VERDICTS } from './kinds.js';
+import { AS_TYPED, el, fill, icon } from './dom.js';
+import { explain, showPanel, VERDICTS } from './feedback.js';
+import { kinds } from './kinds.js';
 import { hearButton, playAnswer, voiceOf } from './recordings.js';
-
-const verdictOn = result => result === 'right' ? VERDICTS.right : `${VERDICTS[result]}: `;  // with the right answer after it
 
 // What it needs from practice.js:
 // session            what you are practising, see session.js. It keeps the score
@@ -15,23 +14,43 @@ const verdictOn = result => result === 'right' ? VERDICTS.right : `${VERDICTS[re
 export function askTogether(questions, { session, save, next }) {
   const { exercise, lesson } = questions[0], cs = { lang: lesson.language };
   const done = new Set(), again = new Set(), open = new Map();  // open: question → its answer that isn't settled yet
-  const count = el('small', { role: 'status' }), on = el('button', { onclick: async () => {
-    on.disabled = list.inert = true;
-    await settle();
-    next(questions.filter(q => again.has(q)), questions.filter(q => !done.has(q)));
-  } });
-  const rows = questions.map(q => el('li', {}, exercise.kind === 'self' ? spoken(q) : checked(q))), list = el('ol', { class: 'rows' }, rows);
+  const panel = el('div'), heard = el('p', { class: 'only-heard', role: 'status' });
+  const count = el('small', { role: 'status' }), on = el('button', { onclick: () => isCovered() ? uncover() : goOn() });
+  const rows = questions.map(q => el('li', {}, { pick: tapped, type: typed, self: spoken }[exercise.kind](q))), list = el('ol', { class: 'rows' }, rows);
   draw();
-  return { page: list, footer: [count, on], settle };
+  return { page: list, footer: [heard, panel, count, on], settle };
 
   function draw() {
     const left = questions.length - done.size;
     count.textContent = `${done.size} of ${questions.length} answered`;
     if (!left) on.textContent = again.size ? `Ask me ${again.size} again` : 'Next';
+    else if (isCovered()) on.textContent = 'OK';
     else if (questions.length === 1) on.textContent = 'Skip this one';
     else if (!done.size) on.textContent = 'Skip these';
     else on.textContent = left === 1 ? 'Skip the last one' : `Skip the other ${left}`;
-    on.classList.toggle('main', !left);
+    on.classList.toggle('main', !left || isCovered());
+  }
+
+  // Whether the panel about a miss is over questions that you still have to answer. The next answer takes it away too.
+  function isCovered() { return Boolean(panel.firstChild) && done.size < questions.length; }
+  function uncover() { fill(panel); draw(); }
+
+  async function goOn() {
+    on.disabled = list.inert = true;
+    await settle();
+    next(questions.filter(q => again.has(q)), questions.filter(q => !done.has(q)));
+  }
+
+  // Counts and keeps an answer. `tell(result, answer, forgive)` shows it, and after “Count as right” once more.
+  function answered(q, voice, result, given, tell) {
+    const answer = answerTo(q, result, given), show = result => { tell(result, answer, forgive); draw(); };
+    function forgive() { again.delete(q); save(asRight(answer)); session.forgive(q); show('right'); }
+    session.count(q, result);
+    done.add(q);
+    if (result === 'wrong') again.add(q);
+    save(answer);
+    show(result);
+    playAnswer(voice, result);
   }
 
   // The button has its room from the start too. It stays unseen when the voice isn't on the device yet.
@@ -41,34 +60,38 @@ export function askTogether(questions, { session, save, next }) {
     return button;
   }
 
-  function checked(q) {
-    const voice = voiceOf(q);
-    const mark = el('span', { class: 'mark' }, icon('wrong')), verdict = el('b', {}, verdictOn(exercise.kind === 'type' ? 'accents' : 'wrong')), solution = el('span', cs, q.a.map(a => [a].flat()[0]).join(' … '));
-    const fine = el('button', { class: 'link' }, 'Count as right');
-    const result = el('div', { class: 'result', role: 'status' }, mark, el('p', {}, verdict, solution), fine, hearAgain(q, voice));
-    function show(r) {
-      result.style.minHeight = `${result.getBoundingClientRect().height}px`;  // a shorter text keeps the room
-      mark.replaceChildren(icon(r));
-      verdict.textContent = verdictOn(r);
-      if (r === 'right') { solution.classList.add('none'); fine.classList.add('none'); }
-      result.className = `result shown ${r}`;
-    }
-    const { parts, check } = kinds[exercise.kind](q, (r, given) => {
-      const saved = answerTo(q, r, given);
-      session.count(q, r);
-      done.add(q);
-      if (r === 'wrong') again.add(q);
-      save(saved);
-      show(r);
-      for (const c of group.querySelectorAll('.choices button')) c.classList.toggle('chosen', given.includes(c.textContent));
-      fine.onclick = () => { again.delete(q); save(asRight(saved)); session.forgive(q); show('right'); draw(); };
-      playAnswer(voice, r);
-      draw();
+  // What you tapped turns green or red, and all else about a miss comes over the page.
+  function tapped(q) {
+    const voice = voiceOf(q), { parts, check, mark } = kinds.pick(q, (r, given) => answered(q, voice, r, given, (result, answer, forgive) => {
+      mark(result);
+      group.classList.add('done');
+      heard.textContent = result === 'right' ? VERDICTS.right : '';  // a miss is in the panel
+      if (result === 'right') fill(panel); else showPanel(panel, q, answer, { forgive });
+    }), { options: choicesFor(q) });
+    const group = el('div', { class: 'parts tapped' }, parts, hearAgain(q, voice), check && el('div', { class: 'swap' }, check));
+    return group;
+  }
+
+  // The result of a typed answer is right below it, because the keyboard is over the lower part of the screen.
+  function typed(q) {
+    const voice = voiceOf(q), sign = el('span', { class: 'mark' }, icon('wrong')), verdict = el('b', {}, `${VERDICTS.accents}: `), right = el('span', cs, q.a.map(a => [a].flat()[0]).join(' … '));
+    const why = el('button', { class: 'link' }, 'Why?'), line = el('div', { class: 'result', role: 'status' }, sign, el('p', {}, verdict, right), why, hearAgain(q, voice));
+    const { parts, check, mark } = kinds.type(q, (r, given) => {
+      answered(q, voice, r, given, (result, answer, forgive) => {
+        mark(result);
+        line.style.minHeight = `${line.getBoundingClientRect().height}px`;  // a shorter text keeps the room
+        sign.replaceChildren(icon(result));
+        verdict.textContent = result === 'right' ? VERDICTS.right : `${VERDICTS[result]}: `;
+        for (const e of [right, why]) e.classList.toggle('none', result === 'right');
+        why.textContent = result === 'wrong' && exercise.note ? 'Why?' : 'More';
+        why.onclick = () => explain(q, answer, { forgive });
+        line.className = `result shown ${result}`;
+      });
       // After Enter, on to the next question, so that the keyboard stays.
       if (entered) rows.slice(questions.indexOf(q) + 1).map(li => li.querySelector('input:enabled')).find(Boolean)?.focus();
-    }, { options: choicesFor(q) });
+    }, {});
     let entered = false;
-    const group = el('div', { class: 'parts' }, parts, el('div', { class: 'swap' }, result, check));
+    const group = el('div', { class: 'parts' }, parts, el('div', { class: 'swap' }, line, check));
     for (const input of group.querySelectorAll('input')) input.enterKeyHint = 'next';
     group.addEventListener('keydown', e => {
       entered = e.key === 'Enter' && e.target.matches('input');
