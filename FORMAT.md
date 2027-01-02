@@ -42,7 +42,7 @@ A lesson has `format` (1), `id`, `title`, an optional `number`, an optional `abo
 | `added` | `true` when this is not an exercise in the book, such as one made from a word list. The app says so |
 | `with` | `true` when this goes with the exercise above it in the same section, such as one from a workbook. The list on the home screen shows it indented |
 | `tip` | Optional: something from the teacher's guide of the book, such as what the exercise is for |
-| `hint` | Optional: what to do, in the app's own words. The app shows it apart from the words of the book, and has a general one for each kind |
+| `hint` | Optional: what to do, in the app's own words. The app shows it below the words of the book, and has a general one for each kind. Best is one line for each exercise that says exactly what to do |
 | `write` | Optional, for `self`: the headings of the boxes to write in, in the language of the lesson, such as `["jídlo", "pití"]`. One box without a heading when left out, and none with `[]` |
 | `audio` | Optional: a file, from the folder of the lesson |
 | `unkeyed` | `true` when the book has no key, so the answers were not checked against one. A note for whoever edits the lesson: the app doesn't show it |
@@ -78,7 +78,7 @@ On a phone you can't turn to another page, so an exercise must have on its own s
 
 - Keep the instruction of the book as it is, also when it names a page. Say in the `hint` where the thing is now, such as “The menu of page 25 is here”.
 - Best is in the question itself. Cut a long menu or table into its own parts, with one question for each. Then it is in sight without a tap, also when it comes back alone, and four or more of these short questions share a screen.
-- A text or dialogue that all questions are about goes in `text`, again in each exercise that needs it. Fill its gaps in only where that gives no answers away. It opens with a tap, above the questions, and a `hint` can say so. When there is a recording of it, add the `audio` too: without it, a `text` makes the questions come one at a time.
+- A text or dialogue that all questions are about goes in `text`, again in each exercise that needs it. Fill its gaps in only where that gives no answers away. It opens over the page with a tap on “Read the text”, and a `hint` can say so. When there is a recording of it, add the `audio` too: without it, a `text` makes the questions come one at a time.
 - For a partner, let the `hint` say how to play both, and put the partner's half in the questions.
 
 A new question gets a new `id`, and the old ones keep theirs.

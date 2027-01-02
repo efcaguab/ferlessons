@@ -32,6 +32,51 @@ test('all choices are there, side by side, in the rows that they were counted fo
   }
 });
 
+// Two questions with a picture and rather long choices, and one without a picture.
+const OPTIONS = ['Vidím velkého psa.', 'Vidím velkou školu.', 'Vidím velké auto.', 'Vidím velkou kočku.'];
+const withPicture = (...more) => githubWith([section('S', [
+  exercise('e', { options: OPTIONS, items: [...['1', '2'].map(id => ({ ...question(id, 'Co je na obrázku?\n{}\nAno, to je pravda.', OPTIONS[3]), image: 'p.svg' })), question('3', 'Co vidíš?', OPTIONS[3])] }), ...more])],
+{ 'courses/c/l1/p.svg': '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="240"/>' });
+
+test('all choices are in sight when they can be', async t => {
+  const long = OPTIONS.map(o => `${o} A taky malého psa.`), it = await device(t, { github: withPicture(
+    exercise('f', { options: long, items: [question('1', 'Co vidíš?', long[0])] }), exercise('o', { kind: 'order', options: undefined, items: [question('1', '', ...OPTIONS)] })) });
+  await it.connect();
+  const open = async (height, task) => { await it.page.setViewportSize({ width: 390, height }); await it.press(task); await it.part('choice').first().waitFor(); };
+  const stop = async () => { await it.press('Stop'); await it.button('Settings').waitFor(); };
+  const looks = () => it.page.evaluate(() => {
+    const boxes = selector => [...document.querySelectorAll(selector)].map(e => e.getBoundingClientRect());
+    const choices = boxes('.choices button'), [picture] = boxes('.picture'), [question] = boxes('.sentence');
+    return {
+      inSight: choices.every(({ x, bottom }) => Boolean(document.elementFromPoint(x + 20, bottom - 3)?.closest('.choices button'))),
+      sideBySide: new Set(choices.map(c => c.y)).size < choices.length,
+      picture: `${picture.height} high, ${picture.bottom <= question.y ? 'above' : 'beside'}`,
+    };
+  });
+  // The height of the phone, and what the question does to fit. At 620 its letters are smaller too.
+  for (const [height, sideBySide, picture] of [[780, false, '200 high, above'], [700, true, '200 high, above'], [620, true, '200 high, above'], [480, true, '120 high, beside'], [570, true, '120 high, above']]) {
+    await open(height, /Task e/); assert.deepEqual(await looks(), { inSight: true, sideBySide, picture }, `${height}`);
+    if (height !== 570) await stop();
+  }
+  // How many different sizes and places there are: only one when they are below each other.
+  const shapes = () => it.part('choice').evaluateAll(all => new Set(all.map(e => `${e.offsetLeft} ${e.offsetWidth} ${getComputedStyle(e).fontSize}`)).size);
+  await it.press(OPTIONS[3]); await it.press('Next'); assert.deepEqual(await looks(), { inSight: true, sideBySide: true, picture: '120 high, above' }, 'the next one just like it');
+  await it.press(OPTIONS[3]); await it.press('Next'); await it.sees('question', 'Co vidíš?'); assert.equal(await shapes(), 1, 'one with more room is as large as always');
+  await it.press(OPTIONS[3]); await it.press('Next'); await stop();
+  await open(330, /Task f/); assert.equal(await shapes(), 1, 'too long to be side by side'); await stop();
+  await open(330, /Task o/); assert.equal(await shapes(), 1, 'lines to put in order');
+});
+
+test('a page that goes on below fades out, with an arrow, until you are at the end', async t => {
+  const it = await device(t, { github: withPicture(), viewport: { width: 390, height: 380 } });
+  await it.connect(); await it.press(/^Start/);
+  const goesOn = () => it.page.locator('#practice footer').evaluate(e => getComputedStyle(e, '::before').opacity === '1' && getComputedStyle(e, '::after').content !== 'none');
+  await eventually(goesOn, true);
+  await scrollTo(it, 'bottom'); await eventually(goesOn, false);
+  await it.page.setViewportSize({ width: 390, height: 300 }); await eventually(goesOn, true);
+  await it.page.setViewportSize({ width: 390, height: 760 }); await eventually(goesOn, false);
+});
+
 test('what matters stays in sight, however long the page is', async t => {
   const lines = Array.from({ length: 12 }, (_, i) => `A line of a long dialogue, number ${i}, that needs more than one row on a phone`);
   const hub = githubWith([section('S', [
@@ -39,7 +84,7 @@ test('what matters stays in sight, however long the page is', async t => {
     exercise('o', { kind: 'order', options: undefined, items: [question('1', '', ...lines)] }),
     exercise('s', { kind: 'self', options: undefined, note: 'A rule.', items: [question('1', lines.join(' '), 'An example')] })])]);
   const it = await device(t, { github: hub, viewport: { width: 320, height: 520 } });
-  await it.connect(); await it.press(/^Start/); await it.unfold('Grammar from the book');
+  await it.connect(); await it.press(/^Start/);
   // Whether all of it can be seen: on the screen, and with nothing in front of it.
   const inSight = async (...selectors) => {
     for (const selector of selectors) assert(await it.page.evaluate(selector => {

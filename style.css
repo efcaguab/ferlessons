@@ -36,6 +36,9 @@ button:disabled { opacity: .35; cursor: default }
 .main { background: var(--ink); color: var(--bg) }
 .link { min-height: 44px; border: 0; padding: 0 4px; text-decoration: underline; text-underline-offset: 4px }
 .hear { display: inline-flex; align-items: center; gap: 8px; justify-self: start; margin-left: -8px }
+/* A small button for something on the side. It can be tapped a little above and below it too */
+.chip { position: relative; min-height: 36px; padding: 4px 14px; border: 0; border-radius: 18px; background: var(--blank); font-size: 16px; line-height: 1.2 }
+.chip::before { content: ""; position: absolute; inset: -5px 0 }
 input, textarea { min-height: 48px; padding: 8px 12px; background: var(--bg); border: 1.5px solid var(--soft); border-radius: 10px }
 :focus-visible { outline: 3px solid var(--ink); outline-offset: 2px }
 input:focus-visible, textarea:focus-visible { outline-width: 2px; outline-offset: -1px }
@@ -62,6 +65,12 @@ header h1 { flex: 1 }
 summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; cursor: pointer; list-style: none }
 summary::-webkit-details-marker { display: none }
 details details:not(.fold) > summary { border-top: 1.5px solid var(--line); font-weight: 500 }
+.fold { border: 1.5px solid var(--line); border-radius: 10px; padding: 0 12px }
+.fold summary { min-height: 44px }
+.fold summary::after { content: "+"; font-size: 22px; line-height: 1 }
+.fold[open] > summary::after { content: "–" }
+.fold p { padding-bottom: 12px; white-space: pre-line }
+.lesson > .fold { margin-bottom: 12px }
 .exercise { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; padding: 8px 12px; margin-bottom: 8px; border-color: var(--line); text-align: left; line-height: 1.3 }
 .exercise span { overflow-wrap: anywhere }
 .exercise span small { display: block }
@@ -101,22 +110,22 @@ details details:not(.fold) > summary { border-top: 1.5px solid var(--line); font
 #context, #question { display: grid; gap: 12px }
 .place { margin-bottom: -4px }
 .place:empty { display: none }
+.task { display: grid; gap: 4px }
 .example { padding: 6px 12px; border-radius: 8px; background: var(--blank) }
-.fold { border: 1.5px solid var(--line); border-radius: 10px; padding: 0 12px }
-.fold summary { min-height: 44px }
-.fold summary::after { content: "+"; font-size: 22px; line-height: 1 }
-.fold[open] > summary::after { content: "–" }
-.fold p { padding-bottom: 12px; white-space: pre-line }
-.lesson > .fold { margin-bottom: 12px }
+.chips { display: flex; flex-wrap: wrap; gap: 10px 8px }
+/* After the first question of an exercise, what to do gets smaller, and the example is behind a button */
+.later h2 { font-size: 17px }
+.later .example, #context:not(.later) .only-later { display: none }
 audio { width: 100%; height: 48px }
 /* The room is there before the picture, and stays when it isn't on the device */
 .picture { height: 200px }
 .picture img { display: block; max-width: 100%; max-height: 100%; border-radius: 10px; background: #fff }
 .picture img:not([src]) { visibility: hidden }
-.sentence { font-size: 22px; line-height: 1.9; white-space: pre-line; overflow-wrap: anywhere }
+.sentence { font-size: 22px; line-height: 1.35; white-space: pre-line; overflow-wrap: anywhere }
 .below input { width: 100% }
 .sentence input { font-size: 20px; max-width: 100%; min-height: 42px; padding: 4px 8px; margin: 2px 0; vertical-align: baseline }
-.gap { position: relative; display: inline-grid; max-width: 100%; min-width: 36px; min-height: 0; padding: 2px 8px; border: 0; border-bottom: 2px solid var(--soft); border-radius: 6px 6px 0 0; background: var(--blank); text-align: left; font-weight: 500; line-height: 1.3 }
+/* The margin keeps the lines with a gap apart. The others are closer together */
+.gap { position: relative; display: inline-grid; margin: 4px 0; max-width: 100%; min-width: 36px; min-height: 0; padding: 2px 8px; border: 0; border-bottom: 2px solid var(--soft); border-radius: 6px 6px 0 0; background: var(--blank); text-align: left; font-weight: 500; line-height: 1.3 }
 .gap > * { grid-area: 1 / 1; font-weight: inherit }
 .gap > span { visibility: hidden }
 .gap.next { border-color: var(--ink); box-shadow: 0 1px var(--ink) }
@@ -125,8 +134,17 @@ audio { width: 100%; height: 48px }
 .choices button { position: relative; text-align: left; line-height: 1.3 }
 .choices button:disabled { opacity: 1; border-color: var(--line); color: var(--soft) }
 .choices .chosen:disabled { border-color: var(--ink); color: var(--ink); background: var(--blank) }
-.choices.short { display: flex; flex-wrap: wrap }
-.choices.short button { min-width: 64px; text-align: center }
+.choices.short, .abreast .choices:not(.lines) { display: flex; flex-wrap: wrap }
+.choices.short button, .abreast .choices:not(.lines) button { min-width: 64px; text-align: center }
+/* What helps when a question is too long for the screen. room.js tries these one by one */
+.tight .sentence { font-size: 19px }
+.tight .choices { gap: 6px }
+.tight .choices button { min-height: 44px; padding: 6px 12px; font-size: 16px }
+.low .picture { height: 120px }
+.beside { grid-template-columns: minmax(0, 1fr) 132px }
+.beside > * { grid-column: 1 / -1 }
+.beside > .sentence { grid-area: 1 / 1 }
+.beside > .picture { grid-area: 1 / 2 }
 /* Right and wrong, where you gave the answer */
 .right { --mark: var(--right) }
 .wrong { --mark: var(--wrong) }
@@ -142,7 +160,7 @@ audio { width: 100%; height: 48px }
 textarea { display: block; width: 100%; line-height: 1.4; resize: none; field-sizing: content }
 textarea:read-only { border-color: var(--line) }
 /* What the app says, apart from the words of the book */
-.hint { padding-left: 10px; border-left: 3px solid var(--line); color: var(--soft); font-size: 16px; line-height: 1.35 }
+.hint { color: var(--soft); font-size: 16px; line-height: 1.35 }
 #verdict { display: grid; gap: 8px; padding: 14px; border: 1.5px solid var(--line); border-radius: 12px }
 /* “Check the accents” is neither right nor wrong, so it has no colour */
 #verdict:is(.right, .wrong) { border-color: var(--mark); background: color-mix(in srgb, var(--mark) 12%, var(--bg)) }
@@ -178,19 +196,17 @@ textarea:read-only { border-color: var(--line) }
 .sheet header { justify-content: space-between; padding: 8px 20px 4px 16px }
 .sheet header b { font-size: 20px; font-weight: 500 }
 .sheet .text { display: grid; gap: 8px; align-content: start; padding: 4px 16px max(16px, env(safe-area-inset-bottom)); overflow-y: auto }
+.sheet .text p { white-space: pre-line }
 .sheet .text > .link { justify-self: start; margin-left: -4px }
 .sheet .solution, .sheet .rule p { max-height: none }
 /* The footer has the space at the bottom too, so that nothing shows below it */
 #practice { padding-bottom: 0; scroll-padding-bottom: calc(16px + max(16px, env(safe-area-inset-bottom))) }
 #practice footer { position: sticky; bottom: 0; display: grid; gap: 10px; margin: auto -16px 0; padding: 8px 16px max(16px, env(safe-area-inset-bottom)); background: var(--bg) }
 #practice footer:empty { padding-top: 0 }
-
-/* After the first question, the instructions are one line */
-.brief > summary span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
-.brief[open] > summary span { padding: 10px 0; white-space: normal }
-.brief .inside { display: grid; gap: 12px; padding-bottom: 12px }
-.brief .inside > .example { padding: 6px 12px }
-.brief .inside > .hint { padding-bottom: 0 }
+/* While there is more below, the page fades out, with an arrow when you still have to answer */
+#practice footer::before { content: ""; position: absolute; inset: auto 0 100%; height: 36px; background: linear-gradient(transparent, var(--bg)); opacity: 0; pointer-events: none }
+#practice footer.more::before { opacity: 1 }
+#practice footer:empty.more::after { content: ""; position: absolute; top: -4px; left: 50%; width: 11px; height: 11px; border: solid var(--soft); border-width: 0 2.5px 2.5px 0; transform: translateX(-50%) rotate(45deg) }
 
 /* Several questions on one screen. The sound stays in sight, so the context is no box of its own here */
 #context.set { display: contents }
@@ -199,8 +215,7 @@ textarea:read-only { border-color: var(--line) }
 .rows { list-style: none }
 .rows li { padding: 14px 0 6px; border-top: 1.5px solid var(--line) }
 .parts { display: grid; gap: 6px }
-.rows .sentence { font-size: 20px; line-height: 2 }
-.rows .sentence:not(:has(.gap, input)) { line-height: 1.35 }
+.rows .sentence { font-size: 20px }
 .rows .choices { display: flex; flex-wrap: wrap }
 .rows .choices button { min-width: 64px; text-align: center }
 /* “Hear it” is beside the question, once it is answered */

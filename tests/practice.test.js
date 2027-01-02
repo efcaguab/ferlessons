@@ -70,14 +70,14 @@ test('a speaking exercise: write, compare, and see it again later instead of ove
   await eventually(() => hub.answersTo('c/l1/e/1').some(({ a }) => a === 'jídlo: guláš'), true);
 });
 
-test('a text has its own name or the general one, and stays there after the first question', async t => {
-  const items = [question('1', 'Čaj stojí {}.', '20'), question('2', 'Čaj stojí {}.', '20')], menu = { options: ['20', '30'], text: 'čaj 20', items };
-  const it = await device(t, { github: githubWith([section('S', [exercise('a', { ...menu, textTitle: 'Jídelní lístek' }), exercise('b', menu)])]) });
+test('a text has its own name or the general one, also after the first question', async t => {
+  const items = [question('1', 'Čaj stojí {}.', '20'), question('2', 'Káva stojí {}.', '20')], menu = { options: ['20', '30'], text: 'čaj 20\nkáva 30', items };
+  const it = await device(t, { github: githubWith([section('S', [exercise('a', { ...menu, textTitle: 'Jídelní lístek' }), exercise('b', { ...menu, example: 'Mléko stojí 20.' })])]) });
   await it.connect(); await it.press(/^Start/);
-  const title = async () => [await it.part('textTitle').textContent(), await it.part('textTitle').getAttribute('lang')];
-  assert.deepEqual(await title(), ['Jídelní lístek', 'cs']);
-  await it.unfold('Jídelní lístek'); assert(await it.page.getByText('čaj 20').isVisible());
-  await it.press('20'); await it.press('Next'); assert(await it.page.getByText('čaj 20').isVisible());
-  await it.press('20'); await it.press('Next'); await it.sees('task', 'Task b');
-  assert.deepEqual(await title(), ['Read the text', null]);
+  const name = async () => [await it.part('chip').textContent(), await it.part('chip').getAttribute('lang')];
+  for (const drink of ['Čaj', 'Káva']) {
+    await it.sees('question', drink); assert.deepEqual(await name(), ['Jídelní lístek', 'cs']);
+    await it.press('Jídelní lístek'); assert.match(await it.part('sheet').innerText(), /^Jídelní lístek\s+čaj 20\nkáva 30$/); await it.press('Close'); await it.press('20'); await it.press('Next');
+  }
+  await it.sees('task', 'Task b'); await it.sees('example', 'Mléko'); assert.deepEqual([await it.part('chip').first().textContent(), await it.part('chip').first().getAttribute('lang')], ['Read the text', null]);
 });
