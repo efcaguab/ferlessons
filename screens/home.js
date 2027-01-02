@@ -17,10 +17,11 @@ export function showHome(screen, state, sync, go) {
     again && el('span', {}, next ? `${again}, then` : again), next && el('span', {}, `${nameOf(now)} · ${next.section.title}`)));
   else start.push(el('p', { class: 'soft' }, lessons.length ? 'All done for today. Questions come back in the next days.' : 'No lessons here yet.'));
 
-  // No connection is fine for a few days. A problem that doesn't pass by itself needs you now.
-  const stuck = sync.on && !sync.busy && (sync.passing ? unsent && Date.now() - sync.last > 3 * 864e5 : sync.problem);
-  if (stuck) start.push(el('button', { class: 'notice', onclick: () => go('settings') }, el('b', {}, 'Sync doesn’t work'),
-    el('span', {}, sync.problem), unsent > 0 && el('span', {}, `${plural(unsent, 'answer')} only on this device.`)));
+  // No internet is fine for a few days. A problem that doesn't pass by itself needs you now, and so do answers that are only
+  // here because you disconnected.
+  const stuck = !sync.on ? unsent : !sync.busy && (sync.passing ? unsent && Date.now() - sync.last > 3 * 864e5 : sync.problem);
+  if (stuck) start.push(el('button', { class: 'notice', onclick: () => go('settings') }, el('b', {}, sync.on ? 'Sync doesn’t work' : 'Not connected to GitHub'),
+    sync.on && el('span', {}, sync.problem), unsent > 0 && el('span', {}, `${plural(unsent, 'answer')} only on this device.`)));
 
   screen.replaceChildren(...[
     el('header', {}, el('h1', {}, 'Ferlessons'), el('button', { class: 'round', 'aria-label': 'Settings', onclick: () => go('settings') }, icon('settings'))),

@@ -108,7 +108,7 @@ test('when another device saves at the same moment, the app tries again by itsel
   await it.page.clock.install(); await it.connect(); await it.press(/^Start/); await it.press('ano'); await it.press('Next');
   hub.fail = (path, method) => method === 'PUT' ? 409 : 0;
   await it.press('Stop'); await it.press('Settings'); await it.page.getByText(/Another device was saving/).waitFor(); await it.press('Back');
-  assert.equal(await it.count('notice'), 0);
+  await it.button('Settings').waitFor(); assert.equal(await it.count('notice'), 0);
   hub.fail = () => 0;
   await it.page.clock.runFor(5 * 60000); await eventually(() => hub.answers().length, 1);
 });
@@ -117,10 +117,15 @@ test('after Disconnect nothing goes to GitHub, but your answers stay, and go alo
   const hub = githubWith(), it = await device(t, { github: hub });
   await it.connect(); await it.press(/^Start/); await it.press('ano'); await it.press('Next'); await it.press('Stop');
   await eventually(() => hub.answers().length, 1);
-  await it.press('Settings'); await it.press('Disconnect'); await it.button('Connect').waitFor(); await it.press('Back');
+  await it.press('Settings'); await it.press('Disconnect this device'); await it.sees('sheet', /Your answers stay on this device/);
+  await it.press('Cancel'); await it.gone('sheet'); await it.page.getByText('Connected to me/data.').waitFor();
+  await it.press('Disconnect this device'); await it.press('Disconnect'); await it.button('Connect').waitFor(); await it.press('Back');
+  await it.button('Settings').waitFor(); assert.equal(await it.count('notice'), 0, 'all answers are on GitHub');
   const asked = hub.log.length;
   await it.press(/^Continue/); await it.press('ne'); await it.press('Next'); await it.press('Done'); await it.sees('lessonName', /2\/2/);
-  await it.reopen(); await it.sees('lessonName', /2\/2/); assert.equal(hub.log.length, asked);
+  await it.sees('notice', /Not connected to GitHub.*1 answer only on this device/);
+  await it.tryToConnect({ token: 'wrong' }); await it.page.getByText('GitHub didn’t accept the token.').waitFor(); await it.comeBack();
+  await it.reopen(); await it.sees('lessonName', /2\/2/); assert.equal(hub.log.length, asked, 'the old token is not used any more');
   await it.tryToConnect({ repository: 'https://github.com/me/data.git' }); await it.button('Settings').waitFor();
   assert.equal(hub.answers().length, 2);
   await it.press('Settings'); await it.page.getByText('Connected to me/data.').waitFor();

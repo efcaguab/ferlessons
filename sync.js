@@ -6,11 +6,12 @@ import { readAnswers, typeOf, writeAnswers } from './format.js';
 
 const KEY = 'ferlessons-sync';
 let settings = JSON.parse(localStorage.getItem(KEY) || 'null');  // { repo, token }
+let kept = settings;  // the ones that work. New ones take their place once the repository can be read with them
 let running = null, timer, longest;
 let failures = 0;  // in a row
 let pending = false;  // whether there are answers that no sync has looked at yet
 
-export const status = { on: Boolean(settings), repo: settings?.repo ?? '', busy: false, problem: '', passing: false, left: 0, last: Number(localStorage.getItem(KEY + '-last')) || 0 };
+export const status = { on: Boolean(settings), repo: settings?.repo ?? '', busy: false, problem: '', passing: false, refused: false, left: 0, last: Number(localStorage.getItem(KEY + '-last')) || 0 };
 let onStatus = () => {}, onNews = () => {};
 export const watch = (whenStatus, whenNews) => { onStatus = whenStatus; onNews = whenNews; };
 const tell = changes => { Object.assign(status, changes); onStatus(); };
@@ -18,7 +19,7 @@ const tell = changes => { Object.assign(status, changes); onStatus(); };
 // What can go wrong, by its reason: the number that GitHub gives, or a word.
 const problem = reason => Object.assign(new Error(), { reason });
 const REASONS = {
-  401: 'GitHub didn’t accept the token. Make a new one and connect again.',
+  401: 'GitHub didn’t accept the token. Make a new one.',
   403: 'The token can’t write to this repository. Set its “Contents” to “Read and write”.',
   404: 'Repository not found. Check its name, and that the token can reach it.',
   public: 'That repository is public, so anyone could read the lessons. Make it private first.',
@@ -59,7 +60,8 @@ async function once() {
 
 // The repository can be read, so keep the connection, also when the rest fails: the next sync goes on with it.
 function keep() {
-  if (status.on) return;
+  if (settings === kept) return;
+  kept = settings;
   localStorage.setItem(KEY, JSON.stringify(settings));
   tell({ on: true, repo: settings.repo });
 }
@@ -115,11 +117,12 @@ export function sync() {
   longest = null;
   tell({ busy: true });
   running = once().then(
-    () => { failures = 0; localStorage.setItem(KEY + '-last', status.last = Date.now()); Object.assign(status, { problem: '', passing: false }); },
+    () => { failures = 0; localStorage.setItem(KEY + '-last', status.last = Date.now()); Object.assign(status, { problem: '', passing: false, refused: false }); },
     e => {
       pending = true;
       localStorage.removeItem(KEY + '-head');  // look at everything again
       status.passing = ['offline', 'wait', 409].includes(e.reason);
+      status.refused = e.reason === 401;  // the token
       // The first time soon, because it may be a hiccup.
       if (status.passing) timer = setTimeout(() => { if (document.visibilityState === 'visible') sync(); }, e.reason === 'offline' && !failures++ ? 30000 : 5 * 60000);
       status.problem = inWords(e);
@@ -144,13 +147,18 @@ export async function now() {
   if (pending) await sync();
 }
 
+// Also for a new token. What there was before stays until the new one works. Returns what is wrong, or nothing when it works.
 export async function connect(repo, token) {
   await running;
+  const { problem, passing, refused } = status;
   settings = { repo: repo.trim().replace(/^https:\/\/github\.com\//, '').replace(/\/$|\.git$/g, ''), token: token.trim() };
   localStorage.removeItem(KEY + '-head');
   await sync();
-  if (!status.on) { settings = null; if (status.passing) tell({ problem: status.problem.replace(/The app will try again/, 'Try again') }); }
-  return status.on;
+  if (settings === kept) return '';
+  const wrong = status.problem.replace(/The app will try again/, 'Try again');
+  settings = kept;
+  tell({ problem, passing, refused });
+  return wrong;
 }
 
 export async function disconnect() {
@@ -158,8 +166,8 @@ export async function disconnect() {
   clearTimeout(timer);
   clearTimeout(longest);
   longest = null;
-  settings = null;
+  settings = kept = null;
   localStorage.removeItem(KEY);
   localStorage.removeItem(KEY + '-head');
-  tell({ on: false, problem: '', passing: false });
+  tell({ on: false, problem: '', passing: false, refused: false });
 }
