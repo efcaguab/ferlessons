@@ -216,3 +216,12 @@ test('a full phone doesn’t download the same sound again and again', async t =
   await it.sees('notice', /no room left/); assert.equal(asked(), before, 'not by itself');
   await it.press('Settings'); await it.press('Sync now'); await eventually(asked, before + 1);
 });
+
+test('after you made room and connected again, the sound comes in', async t => {
+  const long = Array.from({ length: 60000 }, () => Math.random().toString(36).slice(2, 10)).join('');
+  const { hub, it } = await behind(t, long, { room: 200000 });
+  await it.sees('notice', /no room left/);
+  hub.files.set('courses/c/l1/new.mp3', 'a short sound');  // now it fits
+  await it.press('Settings'); await it.press('Disconnect'); await it.button('Connect').waitFor(); await it.press('Back'); await it.connect();
+  assert.equal(hub.asked(`git/blobs/${shaOf('a short sound')}`), 1); assert.equal(await it.count('notice'), 0);
+});

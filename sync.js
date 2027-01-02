@@ -216,6 +216,7 @@ export async function connect(repo, token) {
   settings = { repo: repo.trim().replace(/^https:\/\/github\.com\//, '').replace(/\/$|\.git$/g, ''), token: token.trim() };
   localStorage.removeItem(KEY + '-head');
   localStorage.removeItem(KEY + '-until');
+  noRoom = false;
   await sync();
   if (!status.on) { settings = null; if (status.passing) tell({ problem: status.problem.replace(/The app will try again/, 'Try again') }); }
   return status.on;
