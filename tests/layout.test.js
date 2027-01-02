@@ -150,8 +150,8 @@ test('all letters follow the text size of the phone, and nothing gets wider than
   };
   await check('the first screen'); await it.press(/Task e/); await check('a question'); await it.press('ne'); await it.sees('verdict', 'Not yet'); await check('a miss');
   await look('53px'); await inSight(it, '#practice > header button', '#practice > footer > button');
-  const [head, room] = await it.page.evaluate(() => [document.querySelector('#practice > header').offsetHeight, parseFloat(getComputedStyle(document.querySelector('#context h2')).scrollMarginTop) - 8]);
-  assert(Math.abs(head - room) < 1, `the first line is ${head} high, and the page leaves ${room} for it`); await look(''); await it.press('Stop');
+  const [head, room, foot] = await it.page.evaluate(() => [document.querySelector('#practice > header').offsetHeight, parseFloat(getComputedStyle(document.querySelector('#context h2')).scrollMarginTop) - 8, document.querySelector('#practice > footer').getBoundingClientRect().top]);
+  assert(Math.abs(head - room) < 1, `the first line is ${head} high, and the page leaves ${room} for it`); assert(foot >= head - 1, 'the panel ends below it'); await look(''); await it.press('Stop');
   await it.press(/Task t/); await it.row(1).write('sto korum'); await it.row(1).press('Check'); await it.row(1).sees('result', 'Not yet'); await check('typing');
   await it.row(1).press('Why?'); await it.sees('sheet', 'Not yet'); await check('why it is a miss'); await it.press('Close'); await it.press('Stop');
   await it.press(/Task o/); await it.press('– A'); await check('lines'); await it.press('Stop');

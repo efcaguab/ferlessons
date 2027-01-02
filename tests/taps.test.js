@@ -120,7 +120,7 @@ test('“OK” again and again shows each miss, and doesn’t skip the rest', as
   const ok = await it.placeOf(it.button('OK'), -60), now = Date.now() / 1000;
   // Each time after so many seconds, what is on the button by then.
   const buttons = []; let at = 0;
-  for (const wait of [0, 0.45, 0.45, 0.3, 0.3]) { at += wait; await it.page.waitForTimeout(wait * 1000); buttons.push(await it.buttonAt(ok)); await it.touch(ok, now + at); }
+  for (const wait of [0, 0.45, 0.45, 0.8, 0.8]) { at += wait; await it.page.waitForTimeout(wait * 1000); buttons.push(await it.buttonAt(ok)); await it.touch(ok, now + at); }
   await it.page.waitForTimeout(50); assert.deepEqual(buttons, ['OK', 'OK', 'Skip the rest', 'Skip the rest', 'Skip the rest']); assert.equal(await it.count('row'), 4);
   await it.press('Skip the rest'); await it.sees('footer', '0 of 2 answered');  // the two misses
 });

@@ -72,7 +72,7 @@ Connect on the Settings screen with a GitHub token that can only reach the priva
 | Where | What |
 | --- | --- |
 | The database `ferlessons` (IndexedDB), from `store.js` | `answers`: every answer given on this device. `files`: a copy of the files in the private repository. `shas`: the version of each of them |
-| `localStorage` | `ferlessons-device`: the name of the file for this device. `ferlessons-sync`: the repository and the token. `ferlessons-sync-head` and `ferlessons-sync-last`: what the last sync saw, and when it was. `ferlessons-unsaved`: answers that the database didn't take yet. `ferlessons-goal-met`: the goal was met, and the app hasn't said so yet |
+| `localStorage` | `ferlessons-device`: the name of the file for this device. `ferlessons-sync`: the repository and the token. `ferlessons-sync-head`, `ferlessons-sync-last` and `ferlessons-sync-until`: what the last sync saw, when it was, and until when GitHub takes no more requests. `ferlessons-sound-off`: the sound is turned off. `ferlessons-unsaved`: answers that the database didn't take yet. `ferlessons-goal-met`: the goal was met, and the app hasn't said so yet |
 | The cache, from `sw.js` | The files of the app itself |
 
 Phones in use have all of this already, and a new version of the app has to go on from it. `tests/saved.test.js` checks that with what a phone had in January 2027.

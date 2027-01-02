@@ -52,7 +52,7 @@ export function startPractice(screen, state, go, questions, { back = [], rest = 
     if (!question) return finish();
     showPlace(question);
     if (question.exercise !== shown) showContext(question); else context.classList.add('later');
-    what.textContent = hintFor(question);
+    what.textContent = hintFor(questions.find(q => q.a?.length > 1) ?? question);  // with several on the screen, this one needs the most words
     if (session.sharesScreen(question)) showSet(questions); else showQuestion(question);
     screen.scrollTop = 0;
   }

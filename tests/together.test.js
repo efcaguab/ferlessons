@@ -78,7 +78,7 @@ test('Enter goes to the next gap and then to the next question, and after a tap 
   await type('káva'); await it.page.keyboard.type('caj'); await it.row(3).press('Check');  // in the next question by now
   assert.equal(await it.row(3).read('result'), 'Check the accents: káva … čaj More'); assert.equal(await it.keyboardIsUp(), false);
   // With the second gap filled already, Enter in the first one and then a tap is still a tap.
-  await it.row(1).write('čaj', 'Gap 2'); await it.row(1).write('káva'); await it.key('Enter'); await it.row(1).press('Check');
+  await it.row(1).write('čaj', 'Gap 2'); await it.row(1).write('káva'); await it.key('Enter'); await it.tap(it.part('goOn'));
   assert.equal(await it.row(1).read('result'), 'Right'); assert.equal(await it.keyboardIsUp(), false, 'not on to the one that is left');
   await it.row(4).write(' '); await it.key('Enter'); await it.key('Enter');
   assert.equal(await it.count('result'), 3, 'nothing but a space is no answer');
@@ -201,9 +201,18 @@ test('what you write for speaking questions is never lost: one button shows the 
 });
 
 test('when you stop in the middle of a word, that is no miss, and a right answer counts', async t => {
-  const hub = githubWith([section('S', [exercise('t', { kind: 'type', options: undefined, items: four('Slovo', 'čaj') })])]), it = await device(t, { github: hub });
-  await it.connect(); await it.press(/^Start/);
-  await it.row(1).write('káva'); await it.row(2).write('ča'); await it.press('Stop'); await eventually(() => hub.answers().map(({ q, r }) => [q, r]), [['c/l1/t/1', 'wrong']]);
+  let hub, it;
+  for (const word of ['', 'ča']) {  // the second word. Once you are in its box, the first one is done
+    hub = githubWith([section('S', [exercise('t', { kind: 'type', options: undefined, items: four('Slovo', 'čaj') })])]); it = await device(t, { github: hub });
+    await it.connect(); await it.press(/^Start/); await it.row(1).write('káva'); await it.tap(it.row(2).where.getByLabel('Gap 1')); await it.page.keyboard.type(word);
+    await it.press('Stop'); await eventually(() => hub.answers().map(({ q, r }) => [q, r]), [['c/l1/t/1', 'wrong']]);
+  }
   await it.press(/^Continue/); await it.sees('question', 'Slovo 1'); await it.write('čaj'); await it.press('Check'); await it.press('Next');
   await it.sees('row', 'Slovo 2'); await it.row(1).write('čaj'); await it.press('Stop'); await eventually(() => hub.answersTo('c/l1/t/2').map(({ r }) => r), ['right']);
+});
+
+test('what to do is right for all questions on the screen', async t => {
+  const items = four('Dám si', 'ano'); items[2] = question('3', '{} nebo {}?', 'ano', 'ne');
+  const it = await device(t, { github: githubWith([section('S', [exercise('e', { items, hint: 'Yes or no?' })])]) });
+  await it.connect(); await it.press(/^Start/); await it.sees('row', 'nebo'); assert.equal(await it.read('hint'), 'Yes or no? Tap a gap to empty it.');
 });

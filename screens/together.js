@@ -23,11 +23,12 @@ export function askTogether(questions, { session, save, next }) {
   const isSpoken = exercise.kind === 'self';
   let misses = [];  // what shows each miss that you haven't seen yet
   let results = null;  // while you check several questions at once, how each of them went
-  let writing = null;  // the question that you wrote in last
+  let writing = null;  // the question that you are in, such as to write, or were last
   const panel = el('div'), heard = el('p', { class: 'only-heard', role: 'status' });
   const count = el('small', { role: 'status' }), on = el('button');
   const rows = questions.map(q => el('li', {}, { pick: tapped, type: typed, self: spoken }[exercise.kind](q)));
-  const list = el('ol', { class: 'rows', onclick: draw, oninput: e => { writing = questions[rows.findIndex(row => row.contains(e.target))]; draw(); } }, rows);
+  const list = el('ol', { class: 'rows', onclick: draw, oninput: draw }, rows);
+  list.addEventListener('focusin', e => { writing = questions[rows.findIndex(row => row.contains(e.target))]; });
   draw();
   return { page: list, footer: [heard, panel, el('div', { class: 'foot' }, count, on)], settle, leave };
 
@@ -139,8 +140,8 @@ export function askTogether(questions, { session, save, next }) {
     forms.set(q, form);
     check.className = '';  // the one at the bottom is the main button
     for (const input of group.querySelectorAll('input')) input.enterKeyHint = 'next';
-    group.addEventListener('keydown', e => { entered = e.key === 'Enter' && e.target.matches('input'); }, true);
-    group.addEventListener('click', () => { entered = false; }, true);
+    group.addEventListener('keydown', e => { entered = e.key === 'Enter' && e.target.matches('input'); }, true);  // before the box gets it
+    group.addEventListener('keydown', () => { entered = false; });  // and after
     return group;
   }
   // After Enter, so that the keyboard stays. The button at the bottom may not be in front of it.
@@ -185,7 +186,7 @@ export function askTogether(questions, { session, save, next }) {
     return el('div', { class: 'parts' }, el('p', { class: 'sentence', ...cs }, q.q), el('div', { class: 'line' }, box, button), model);
   }
 
-  // You may stop in the middle of a word. So what you wrote last only counts when it's right, or when there is no right or wrong.
+  // You may stop in the middle of a word. So what you are writing only counts when it's right, or when there is no right or wrong.
   async function leave() {
     finishAll(filled().filter(q => q !== writing || isSpoken || forms.get(q).isRight()));
     await settle();

@@ -17,8 +17,8 @@ document.addEventListener('click', e => {
   if (e.timeStamp === last.at) return;  // the same tap: on a label, it goes on to the box that belongs to it
   const tap = { at: e.timeStamp, x: e.clientX, y: e.clientY, group: e.target.closest('.choices:not(.lines), .player') };
   const isNear = Math.hypot(tap.x - last.x, tap.y - last.y) < NEAR, within = pause => tap.at - last.at < pause;
-  // Many quick taps in one place are one tap.
-  const isAgain = isNear && (within(e.target.closest(SKIPS) ? BEFORE_SKIP : SOON) || tap.at - last.again < SOON);
+  // Many taps in one place, one soon after the other, are one tap.
+  const pause = e.target.closest(SKIPS) ? BEFORE_SKIP : SOON, isAgain = isNear && (within(pause) || tap.at - last.again < pause);
   // The same choice can go in two gaps, and a recording can go back twice. So within a list of choices or the player of a
   // recording, a quick second tap counts.
   const counts = !isAgain || (tap.group && tap.group === last.group);
