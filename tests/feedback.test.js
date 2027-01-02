@@ -13,7 +13,7 @@ test('a miss shows the lines of the grammar that explain it, and the whole box a
   const items = [why(question('1', 'Vidím {}.', 'školu'), 'F:'), why(question('2', 'Vidíš {}?', 'školu'), ['Ma:', 'vidět:']), question('3', 'Jdu do {}.', 'školu')];
   const it = await device(t, { github: githubWith([section('S', [exercise('e', more({ options: ['škola', 'školu'], items })), exercise('f', { note: 'One.\n\nTwo.', items: [question('1', 'Co?', 'ano')] })])]) });
   await it.connect(); await it.press(/^Start/);
-  await it.unfold('Grammar from the book'); assert.deepEqual(await it.texts('gender'), ['Ma: ', 'F: ']);
+  await it.press('Grammar'); assert.deepEqual(await it.part('sheet').locator('.row b').allTextContents(), ['Ma: ', 'F: ']); await it.press('Close');
   await it.press('škola'); await it.sees('verdict', /Not yet.*Vidím školu\..*You chose: škola/);
   assert.deepEqual([await it.texts('wrong'), await it.texts('right')], [['škola', 'škola'], ['školu']], 'in the gap and on the choices');
   const lines = part => it.part(part).locator('.row').allTextContents(), marked = () => it.texts('marked');

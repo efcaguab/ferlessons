@@ -5,11 +5,12 @@ import { answerTo, asRight, choicesFor } from '../rules.js';
 import { Session } from '../session.js';
 import * as store from '../store.js';
 import { soon } from '../sync.js';
-import { el, fill, icon, plural, withFile } from './dom.js';
+import { el, fill, icon, plural, sheet, withFile } from './dom.js';
 import { showPanel, VERDICTS, yours } from './feedback.js';
 import { celebrate, countAnswers, goalLine } from './goal.js';
 import { hintFor, kinds } from './kinds.js';
 import * as recordings from './recordings.js';
+import { fit, showMore } from './room.js';
 import { bookText, solution } from './text.js';
 import { askTogether } from './together.js';
 
@@ -28,10 +29,12 @@ export function startPractice(screen, state, go, questions, { back = [], rest = 
   let shown = null;  // the exercise that is on the screen
   const goal = goalLine(state), stop = el('button', { class: 'round', 'aria-label': 'Stop', onclick: leave }, icon('close'));
   const notice = el('p', { class: 'soft', role: 'status', hidden: true }, 'Your last answers aren’t saved yet. They are kept aside, and the app tries again with the next one.');
-  // Where the question is from, what belongs to the whole exercise, the question itself, and at the bottom the verdict and the
-  // button to go on.
-  const place = el('small', { class: 'place' }), context = el('div', { id: 'context' }), body = el('div', { id: 'question' }), foot = el('footer');
+  // Where the question is from, what belongs to the whole exercise, with what to do in English, the question itself, and at the
+  // bottom the verdict and the button to go on.
+  const place = el('small', { class: 'place' }), what = el('p', { class: 'hint' });
+  const context = el('div', { id: 'context' }), body = el('div', { id: 'question' }), foot = el('footer');
   fill(screen, el('header', {}, stop, goal), notice, place, context, body, foot);
+  showMore(screen, foot, [context, body]);
   next();
 
   function next() {
@@ -45,7 +48,8 @@ export function startPractice(screen, state, go, questions, { back = [], rest = 
     const questions = session.take(), [question] = questions;
     if (!question) return finish();
     showPlace(question);
-    if (question.exercise !== shown) showContext(question); else foldContext(question);
+    if (question.exercise !== shown) showContext(question); else context.classList.add('later');
+    what.textContent = hintFor(question);
     if (session.sharesScreen(question)) showSet(questions); else showQuestion(question);
     screen.scrollTop = 0;
   }
@@ -81,36 +85,25 @@ export function startPractice(screen, state, go, questions, { back = [], rest = 
     place.textContent = parts.filter(Boolean).join(' · ');
   }
 
-  // After the first question this folds (foldContext), but the sound stays and plays on.
+  // The words of the book, and below them in English what to do. All else is behind a button, so that the question has room.
+  // After the first question this gets smaller, and the example is behind a button too. The sound plays on.
   function showContext(question) {
     const { exercise, lesson } = question, { task, example, note, tip, text, textTitle, audio } = exercise, { language: lang } = lesson;
-    const box = (title, inside) => inside && el('details', { class: 'fold' }, el('summary', {}, title), el('p', {}, inside));
+    const chip = (name, title, inside, props) => el('button', { class: 'chip', 'aria-haspopup': 'dialog', onclick: () => sheet(title, inside), ...props }, name);
+    const chips = [
+      text && chip(textTitle ?? 'Read the text', textTitle ?? 'The text', el('p', { lang }, text), textTitle && { lang }),
+      note && chip('Grammar', 'Grammar from the book', el('p', {}, bookText(note))),
+      tip && chip('Teacher’s tip', 'From the teacher’s guide', el('p', {}, tip)),
+      example && chip('Example', 'Example', el('p', { lang }, example), { class: 'chip only-later' }),
+    ].filter(Boolean);
     shown = exercise;
     recordings.stop();
+    context.className = '';
     fill(context,
-      el('h2', { lang }, task),
-      session.inTest(question) && el('p', { class: 'hint' }, 'This is a test. You see the results at the end.'),
-      example && el('p', { class: 'example' }, example),
-      box('Grammar from the book', note && bookText(note)),
-      box('From the teacher’s guide', tip),
-      text && el('details', { class: 'fold text' }, el('summary', textTitle ? { lang } : {}, textTitle ?? 'Read the text'), el('p', {}, text)),
+      el('div', { class: 'task' }, el('h2', { lang }, task), what, session.inTest(question) && el('p', { class: 'hint' }, 'This is a test. You see the results at the end.')),
+      example && el('p', { class: 'example', lang }, example),
+      chips.length > 0 && el('div', { class: chips.length === 1 && example ? 'chips only-later' : 'chips' }, chips),
       audio && el('div', { class: 'player' }, recordings.playerFor(question)));
-  }
-
-  // After the first question, the instructions are one line that opens with a tap. A text to read and the sound stay.
-  function foldContext({ lesson }) {
-    if (context.querySelector('.brief')) return;
-    const parts = [...context.children].filter(e => !e.matches('h2, .text, .player'));
-    context.querySelector('h2').remove();
-    context.prepend(el('details', { class: 'fold brief' },
-      el('summary', {}, el('span', { lang: lesson.language }, shown.task)),
-      el('div', { class: 'inside' }, parts, el('p', { class: 'hint what' }))));
-  }
-
-  // What to do: with the question, or in the folded instructions.
-  function hint(question) {
-    const text = hintFor(question), folded = context.querySelector('.what');
-    if (folded) folded.textContent = text; else return el('p', { class: 'hint' }, text);
   }
 
   // ---- One question
@@ -121,7 +114,8 @@ export function startPractice(screen, state, go, questions, { back = [], rest = 
     const picture = image && el('div', { class: 'picture' }, withFile(el('img', { alt: 'The picture for this question' }), lesson.folder + image, 'picture'));
     const voice = session.inTest(question) ? {} : recordings.voiceOf(question);  // silent in a test
     const { parts, check, mark } = kinds[kind](question, answered, { options, before: before?.given, hear: () => hear(voice) });
-    fill(body, hint(question), picture, parts, check);
+    fill(body, picture, parts, check);
+    fit(screen, body);
 
     // `given` is what was typed or chosen, one text for each gap.
     function answered(result, given) {
@@ -181,7 +175,8 @@ export function startPractice(screen, state, go, questions, { back = [], rest = 
     });
     settle = set.settle;
     context.classList.add('set');
-    fill(body, hint(questions[0]), set.page);
+    body.className = '';
+    fill(body, set.page);
     fill(foot, set.footer);
   }
 

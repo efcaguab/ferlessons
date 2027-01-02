@@ -96,7 +96,7 @@ function type(question, answered, { before }) {
 // Tap the lines in the right order. A tap on a placed line takes it back. Here `given` has the numbers of the lines.
 function order({ q, a, lesson }, answered, { before = [] }) {
   const placed = before.map(n => a[n - 1]), rest = before.length ? [] : shuffled(a), { language: lang } = lesson;
-  const top = el('ol', { class: 'placed', lang }), below = el('div', { class: 'choices', lang });
+  const top = el('ol', { class: 'placed', lang }), below = el('div', { class: 'choices lines', lang });
   const check = el('button', { class: 'main', onclick: () => {
     for (const b of top.querySelectorAll('button')) b.disabled = true;
     check.remove();

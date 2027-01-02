@@ -8,7 +8,7 @@ test('a double tap never counts a miss as right, and never answers the next ques
   // Long choices that go down to the end of the screen, where the verdict and “Next” come.
   const options = ['A', 'B', 'C', 'D', 'E', 'F'].map(name => `This is choice ${name}`), under = [];
   const items = [4, 5].map(lines => question(`${lines}`, `Question${'\n'.repeat(lines)}{}`, options[0]));
-  const it = await device(t, { github: githubWith([section('S', [exercise('e', { options, items })])]) });
+  const it = await device(t, { github: githubWith([section('S', [exercise('e', { options, items })])]), viewport: { width: 390, height: 735 } });
   await it.connect();
   for (const wrong of options.slice(1)) {
     await it.press(/Task e/); await it.sees('question', 'Question');

@@ -16,8 +16,8 @@ test('short questions share a screen: the misses come back together, and what yo
   const hub = withSets(), it = await device(t, { github: hub });
   await it.connect();
   await it.press(/^Start/); await it.sees('example', 'Like this'); await it.press('ne'); await it.press('Next');
-  await it.sees('brief', 'One by one'); assert(!await it.page.getByText('Like this').isVisible());
-  await it.unfold('One by one'); await it.sees('example', 'Like this');
+  await it.sees('question', 'Jedna 2'); assert(!await it.page.getByText('Like this').isVisible());
+  await it.press('Example'); await it.sees('sheet', 'Like this'); await it.press('Close');
   await it.press('ano'); await it.press('Next');
   // The miss waits until after the four that belong together.
   await it.sees('task', 'Choose'); assert.equal(await it.count('row'), 4); assert.deepEqual(await it.texts('place'), ['p. 2']); await it.sees('footer', /0 of 4 answered.*Skip these/);

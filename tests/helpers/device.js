@@ -74,8 +74,8 @@ const PARTS = {
   // The first screen. `start` has the large buttons at the top, and `notice` says that the sync doesn’t work.
   start: '.start', notice: '.notice', goal: '.goal', weekday: '.week li',
   lesson: '.lesson', lessonName: '.lesson h3', exercise: '.exercise', exerciseBelow: '.exercise.with',
-  // What belongs to the exercise. Later it is folded into one line: `brief`. `place` says where a question is from, and whether you have seen it before.
-  context: '#context', task: '#context h2', place: '.place', brief: '.brief summary', example: '.example', textTitle: '.text summary', sound: '#practice audio',
+  // What belongs to the exercise. A `chip` opens more of it over the page. `place` says where a question is from, and whether you have seen it before.
+  context: '#context', task: '#context h2', place: '.place', example: '.example', chip: '.chip', sound: '#practice audio',
   goalLine: '.goal-line small',
   // A question and its answer. `model` is the example answer. After an answer, what you gave is green (`right`) or red
   // (`wrong`), with a small `sign`, and `heard` says it to VoiceOver on a screen with several questions. After a miss, `rule`
