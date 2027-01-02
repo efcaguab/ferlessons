@@ -147,6 +147,18 @@ class Device {
     const browser = await this.context.newCDPSession(this.page), { origin } = new URL(this.page.url());
     await browser.send('Storage.overrideQuotaForOrigin', { origin, ...(bytes && { quotaSize: bytes }) });
   }
+  // Keeps the database busy, as on a slow phone, until you call what this returns.
+  async busy() {
+    await this.page.evaluate(() => new Promise(done => {
+      indexedDB.open('ferlessons').onsuccess = e => {
+        const db = e.target.result, answers = db.transaction('answers', 'readwrite').objectStore('answers');
+        window.busy = true;
+        const goOn = () => { if (window.busy) answers.count().onsuccess = goOn; else db.close(); };
+        goOn(); done();
+      };
+    }));
+    return () => this.page.evaluate(() => { window.busy = false; });
+  }
   reopen = () => this.page.reload();
   // Opens the app once more on this phone. `before` runs in the new page before the app does.
   newTab = before => openTab(this.context, before);

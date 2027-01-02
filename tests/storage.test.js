@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { device, eventually } from './helpers/device.js';
-import { githubWith, ONE } from './helpers/lessons.js';
+import { exercise, githubWith, ONE, question, section } from './helpers/lessons.js';
 
 test('an answer that the database doesn’t take is kept, also when you close the app', async t => {
   const hub = githubWith(), it = await device(t, { github: hub });
@@ -16,6 +16,15 @@ test('an answer that the database doesn’t take is kept, also when you close th
   await eventually(() => it.page.evaluate(() => localStorage.getItem('ferlessons-unsaved')), '[]');
   await it.reopen(); await it.sees('lessonName', /1\/2/);
   await it.sync(); assert.equal(hub.answers().length, 1);
+});
+
+test('on a slow phone, a second tap doesn’t answer the next question', async t => {
+  const items = ['Jedna', 'Dva', 'Tři'].map((q, i) => question(`${i + 1}`, q));
+  const it = await device(t, { github: githubWith([section('S', [exercise('s', { kind: 'self', options: undefined, items })])]) });
+  await it.connect(); await it.press(/^Start/); await it.sees('question', 'Jedna');
+  const done = await it.busy();
+  await it.press('Got it'); await it.page.waitForTimeout(450); await it.press('Got it'); await it.sees('question', 'Jedna');
+  await done(); await it.sees('question', 'Dva'); await it.press('Got it'); await it.sees('question', 'Tři');
 });
 
 test('two tabs on one device lose nothing', async t => {

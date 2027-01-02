@@ -98,7 +98,8 @@ function self({ q, a, exercise, lesson }, answered, { hear }) {
   const { language: lang } = lesson;
   const boxes = (exercise.write ?? ['']).map(name => ({ name, box: el('textarea', { ...AS_TYPED, rows: 2, 'aria-label': name || 'Your answer', lang }) }));
   const written = () => boxes.filter(b => b.box.value.trim()).map(b => `${b.name && `${b.name}: `}${b.box.value.trim()}`);
-  const rate = result => () => answered(result, written().length ? written() : undefined);
+  let rated = false;
+  const rate = result => () => { if (!rated) answered(result, written().length ? written() : undefined); rated = true; };
   const buttons = el('div', { class: 'two' }, el('button', { onclick: rate('wrong') }, 'Ask me again'), el('button', { class: 'main', onclick: rate('right') }, 'Got it'));
   const show = el('button', { class: 'main', onclick: () => {
     document.activeElement?.blur();  // puts the keyboard away

@@ -70,7 +70,7 @@ test('a test with all kinds: answers can be changed, and speaking can be last', 
   await it.connect(); await it.press(/^Start/);
   await it.sees('question', 'Jedna');
   const shown = await it.texts('choice'); await it.press('slovo 3'); await it.press('Change my answer');
-  assert.deepEqual(await it.texts('choice'), shown, 'the same choices');
+  assert.deepEqual(await it.texts('choice'), shown, 'the same choices'); assert.equal(await it.button('Next').count(), 0);
   await it.press('slovo 3'); await it.press('Next');
   await it.press('ne'); await it.press('ano'); await it.press('Check'); await it.press('Change my answer');
   await it.press('Gap 1: ne'); await it.press('Gap 2: ano'); await it.press('ano'); await it.press('ne'); await it.press('Check'); await it.press('Next');
