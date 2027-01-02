@@ -8,6 +8,7 @@ import { AS_TYPED, el, icon } from './dom.js';
 //   parts    the elements of the question
 //   check    the button to tap when you are done. With one gap to choose for there is none, because the tap is the answer
 //   mark     shows a result where you gave the answer, and after “Count as right” once more. Only for `pick` and `type`
+//   isFull   whether every gap has something in it, and `finish` does what the button does. Also only for these two
 // It gets
 //   options  the choices to show
 //   before   what was given, when you change an answer in a test
@@ -70,7 +71,7 @@ function pick(question, answered, { options, before }) {
   return {
     parts: [...sentence(question, q.includes('{}') ? gaps : []), el('div', { class: short ? 'choices short' : 'choices', lang: lesson.language }, choices)],
     check: a.length > 1 && check,
-    mark,
+    mark, finish, isFull: () => !given.includes(null),
   };
 }
 
@@ -90,7 +91,7 @@ function type(question, answered, { before }) {
     answered(grade(given, a), given);
   }
   const mark = result => inputs.forEach((input, i) => show(input, result === 'right' ? result : gradeGap(input.value, a[i]), false));
-  return { parts: sentence(question, inputs), check, mark };
+  return { parts: sentence(question, inputs), check, mark, finish, isFull: () => inputs.every(i => i.value.trim()) };
 }
 
 // Tap the lines in the right order. A tap on a placed line takes it back. Here `given` has the numbers of the lines.

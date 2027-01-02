@@ -34,12 +34,15 @@ test('a double tap or a double Enter on a shared screen answers and skips nothin
     exercise('c', { items: four('Volba', 'ano') }), exercise('t', { kind: 'type', options: undefined, items: four('Slovo', 'čaj') })])]) });
   await it.connect(); await it.press(/^Start/);
   for (const n of [1, 2, 3, 4]) { await it.row(n).press('ano'); await it.row(n).sees('right', 'ano'); }
-  assert.equal(await it.twice(it.button('Next')), 'Skip these');
+  assert.equal(await it.twice(it.button('Next'), -60), 'Skip this exercise');
   await it.sees('task', 'Task t');
   await it.row(1).write('káva');
-  assert.equal(await it.twice(it.row(1).button('Check'), -30), 'More'); await it.row(1).sees('result', 'Not yet'); assert.equal(await it.count('sheet'), 0);
+  await it.twice(it.row(1).button('Check')); await it.row(1).sees('result', 'Not yet'); assert.equal(await it.count('sheet'), 0);
   await it.row(2).write('čaj'); await it.key('Enter'); await it.key('Enter');
   await it.row(2).sees('result', 'Right'); assert.equal(await it.count('result'), 2);
+  await it.row(3).write('čaj');
+  assert.equal(await it.twice(it.part('footer').getByRole('button'), -60), 'Skip the rest');
+  await it.row(3).sees('result', 'Right'); assert.equal(await it.count('row'), 4, 'nothing was skipped');
 });
 
 test('the same choice goes in two gaps with two quick taps', async t => {

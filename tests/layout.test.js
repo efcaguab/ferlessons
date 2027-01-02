@@ -92,6 +92,7 @@ test('what matters stays in sight, however long the page is', async t => {
       return [r.top + 2, r.bottom - 2].every(y => document.elementFromPoint(x, y)?.closest(selector));
     }, selector), selector);
   };
+  await it.sees('task', 'Task e'); await scrollTo(it, 'bottom'); await inSight('#practice > header button', '.goal-line');
   await it.tap(it.part('choice').first()); await it.sees('verdict', /You chose: A line/);
   await inSight('#verdict', '#verdict > .link', '.rule .link', '#practice footer > button', '.solution', '.rule .this');
   await scrollTo(it, 'top'); await inSight('#verdict');
@@ -137,6 +138,16 @@ test('nothing moves when a picture comes in, or when you choose, take back or ch
   await tap('ne'); assert.equal(await it.verdict(), 'Not yet'); assert.equal(await now(), low, 'the verdict');
 });
 
+test('with several questions on a screen, choices come closer together when that puts them on one line', async t => {
+  const rows = [];
+  for (const options of [['jablečný', 'hruškový', 'švestkový', 'meruňkový'], ['jablečný', 'hruškový', 'švestkový', 'meruňkový', 'jahodový']]) {
+    const it = await device(t, { github: githubWith([section('S', [exercise('e', { options, items: ['1', '2', '3', '4', '5', '6'].map(id => question(id, 'Jaký je?', options[0])) })])]) });
+    await it.connect(); await it.press(/^Start/); await it.sees('choice', options[3]);
+    rows.push(await it.row(1).part('choice').evaluateAll(all => [new Set(all.map(e => e.offsetTop)).size, getComputedStyle(all[0]).paddingLeft]));
+  }
+  assert.deepEqual(rows, [[1, '8px'], [2, '12px']]);
+});
+
 test('nothing moves on a screen with several questions, and its sound stays in sight', async t => {
   const items = ['1', '2', '3', '4'].map(id => question(id, `Volba ${id} {}`, 'ano'));
   const it = await device(t, { github: githubWith([section('S', [exercise('e', { audio: 'a.mp3', items })])]) });
@@ -146,5 +157,6 @@ test('nothing moves on a screen with several questions, and its sound stays in s
   await it.row(2).press('ne'); await it.sees('verdict', 'Not yet'); assert.equal(await now(), start, 'a miss');
   await it.press('Count as right'); await it.row(2).sees('right', 'ne'); assert.equal(await now(), start, 'counted as right');
   await it.page.setViewportSize({ width: 390, height: 400 }); await scrollTo(it, 'bottom');
-  assert((await it.part('sound').boundingBox()).y < 40);
+  const [stop, sound] = await Promise.all([it.button('Stop'), it.part('sound')].map(part => part.boundingBox()));
+  assert(stop.y < 20 && sound.y >= stop.y + stop.height && sound.y < 80, 'the sound is right below the first line');
 });
