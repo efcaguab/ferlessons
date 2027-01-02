@@ -120,6 +120,13 @@ test('a speaking exercise: write, compare, and see it again later instead of ove
   await eventually(() => hub.answersTo('c/l1/e/1').some(({ a }) => a === 'jídlo: guláš'), true);
 });
 
+test('a list of words to use in your own answer changes nothing in the exercise', async t => {
+  const words = Array.from({ length: 12 }, (_, i) => `a long expression to use, number ${i}`), talk = { kind: 'self', options: words, items: [question('1', 'Mluvte')] };
+  const it = await device(t, { github: githubWith([section('S', [exercise('s', talk)])]) });
+  await it.connect(); await it.press(/^Start/); await it.sees('question', 'Mluvte'); assert.equal(await it.count('choice'), 0); await it.press('Got it');
+  await it.sees('title', 'All done');
+});
+
 test('an exercise has what the lesson gives with it, folded when it is long, and nothing empty', async t => {
   // The last two are notes for whoever edits the lesson, so they don’t show.
   const more = { example: 'Já jsem doma.', note: 'být: jsem, jsi, je', tip: 'Say it out loud too.', unkeyed: true, from: 'Who wrote it.' };

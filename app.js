@@ -6,7 +6,7 @@ import { celebrate } from './screens/goal.js';
 import { showHome } from './screens/home.js';
 import { leavePractice, startPractice } from './screens/practice.js';
 import { showSettings } from './screens/settings.js';
-import './screens/taps.js';
+import { newOnScreen } from './screens/taps.js';
 
 // What the screens show. refresh() makes it from the lessons and the answers on the device, so call that after they change.
 const state = {
@@ -39,6 +39,7 @@ async function go(name, ...details) {
   if (mine !== turn) return;  // another screen was opened in the meantime
   for (const [id, element] of Object.entries(screens)) element.hidden = id !== name;
   draw(...details);
+  newOnScreen();
   screens[name].scrollTop = 0;
   if (name === 'home') celebrate(state, { closed: update });  // met with the last answer before you stopped
   update();

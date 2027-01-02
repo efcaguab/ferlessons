@@ -13,7 +13,7 @@ const after = (...answers) => { const s = stateOf(answers.map(([day, r, hour]) =
 
 test('capitals, punctuation and spaces make no difference, accents do', () => {
   assert.equal(grade(['petr  pije limonádu'], ['Petr pije limonádu.']), 'right');
-  for (const mark of '.,!?…„“”"’\'–-') assert.equal(grade(['ano díky'], [`Ano${mark} díky${mark}`]), 'right', mark);
+  for (const mark of '.,:;!?…„“”"‚‘’\'()–—-') assert.equal(grade(['ano díky'], [`Ano${mark} díky${mark}`]), 'right', mark);
   assert.equal(grade(['cernou kavu'], ['černou kávu']), 'accents');
   assert.equal(grade(['černá káva'], ['černou kávu']), 'wrong');
   assert.equal(grade(['piji'], [['piju', 'piji']]), 'right');

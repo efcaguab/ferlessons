@@ -15,23 +15,23 @@ const verdictOn = result => result === 'right' ? VERDICTS.right : `${VERDICTS[re
 export function askTogether(questions, { session, save, next }) {
   const { exercise, lesson } = questions[0], cs = { lang: lesson.language };
   const done = new Set(), again = new Set(), open = new Map();  // open: question → its answer that isn't settled yet
-  const count = el('small', { role: 'status' }), on = el('button', { onclick: async () => {
-    on.disabled = list.inert = true;
+  const count = el('small', { role: 'status' }), goOn = el('button', { onclick: async () => {
+    goOn.disabled = list.inert = true;
     await settle();
     next(questions.filter(q => again.has(q)), questions.filter(q => !done.has(q)));
   } });
   const rows = questions.map(q => el('li', {}, exercise.kind === 'self' ? spoken(q) : checked(q))), list = el('ol', { class: 'rows' }, rows);
   draw();
-  return { page: list, footer: [count, on], settle };
+  return { page: list, footer: [count, goOn], settle };
 
   function draw() {
     const left = questions.length - done.size;
     count.textContent = `${done.size} of ${questions.length} answered`;
-    if (!left) on.textContent = again.size ? `Ask me ${again.size} again` : 'Next';
-    else if (questions.length === 1) on.textContent = 'Skip this one';
-    else if (!done.size) on.textContent = 'Skip these';
-    else on.textContent = left === 1 ? 'Skip the last one' : `Skip the other ${left}`;
-    on.classList.toggle('main', !left);
+    if (!left) goOn.textContent = again.size ? `Ask me ${again.size} again` : 'Next';
+    else if (questions.length === 1) goOn.textContent = 'Skip this one';
+    else if (!done.size) goOn.textContent = 'Skip these';
+    else goOn.textContent = left === 1 ? 'Skip the last one' : `Skip the other ${left}`;
+    goOn.classList.toggle('main', !left);
   }
 
   // The button has its room from the start too. It stays unseen when the voice isn't on the device yet.
@@ -113,8 +113,8 @@ export function askTogether(questions, { session, save, next }) {
 
   // What you don't want to be asked again counts as done.
   async function settle() {
-    const fine = [...open].filter(([q]) => !again.has(q));
-    for (const [q] of fine) open.delete(q);
-    if (fine.length) await save(...fine.map(([, answer]) => ({ ...answer, r: 'right' })));
+    const known = [...open].filter(([q]) => !again.has(q));
+    for (const [q] of known) open.delete(q);
+    if (known.length) await save(...known.map(([, answer]) => ({ ...answer, r: 'right' })));
   }
 }

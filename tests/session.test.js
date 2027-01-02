@@ -149,6 +149,11 @@ test('the answers of a test that you take again are saved at the end', () => {
   }
 });
 
+test('a test is a new one when its questions aren’t in your lessons any more, so each answer is saved at once', () => {
+  const [q] = all(section('Test', [many('t', 1)], { test: true })), session = new Session([q], { all: [] });
+  session.take(); assert.equal(session.note(q, { q: q.key, t: 1, r: 'right' }), true); assert.deepEqual(session.endTest().unsaved, []);
+});
+
 test('in a review, a question from a test is like all others', () => {
   const session = new Session(all(section('Test', [many('t', 6)], { test: true })), { review: true });
   assert.equal(play(session, { misses: 't1' }), 't1 t2 t3 t4 t5 t1 t6');
