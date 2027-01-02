@@ -10,12 +10,12 @@ export async function shaOf(bytes) {
 }
 
 // Which packs to get for these files, and which files to take from each: [{ name, list, files }]. A pack with only a few
-// of them isn't worth it. `index` has what is in each pack, in order: { '1.pack': [[sha, size], …] }.
+// of them isn't worth it, unless they are at least half of what is in it. `index` has what is in each pack, in order: { '1.pack': [[sha, size], …] }.
 export function packsFor(wanted, index) {
   const chosen = [], left = new Set(wanted);
   for (const [name, list] of Object.entries(index)) {
     const shas = new Set(list.map(([sha]) => sha)), files = [...left].filter(f => shas.has(f.sha));
-    if (files.length <= FEW) continue;
+    if (files.length < 2 || (files.length <= FEW && files.length < list.length / 2)) continue;
     chosen.push({ name, list, files });
     for (const f of files) left.delete(f);
   }

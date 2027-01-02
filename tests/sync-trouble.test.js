@@ -50,7 +50,7 @@ async function behind(t, sound, { more, room } = {}) {
   if (room) await it.room(room);
   await it.connect();
   hub.online = false; await it.press(/^Start/); await it.press('ano'); await it.press('Next'); await it.press('Stop'); await it.sees('lessonName', /1\/2/);
-  hub.files.set('courses/c/l1/new.mp3', sound); more?.(hub);
+  hub.files.set('courses/c/l1/new.mp3', sound); await more?.(hub, it);
   hub.log.length = 0; hub.online = true;
   await it.comeBack();
   return { hub, it };
@@ -128,4 +128,91 @@ test('the Settings screen counts down the files that are still to come', async t
   const go = hub.hold('another sound');
   await it.tryToConnect(); await it.page.getByText('Getting 1 files…').waitFor();
   go(); await it.button('Settings').waitFor();
+});
+
+test('when the phone stops the app while the sound comes in, the rest comes when you open it again', async t => {
+  const hub = githubWith(), first = await device(t, { github: hub }), go = hub.hold('the sound'), sound = `git/blobs/${shaOf('the sound')}`;
+  await first.tryToConnect(); await eventually(() => hub.asked(sound), 1);
+  const it = await first.stopAndOpen(); go();
+  await it.sees('lessonName', 'First'); await eventually(() => hub.asked(sound), 2);
+  await it.press(/^Start/); await it.playSound(); assert.deepEqual(await it.playing(), ['the sound']);
+});
+
+test('the same when the phone had cleared the database before', async t => {
+  const hub = githubWith(), first = await device(t, { github: hub }), sound = `git/blobs/${shaOf('the sound')}`;
+  await first.connect();
+  await first.page.evaluate(() => new Promise(done => { indexedDB.open('ferlessons').onsuccess = e => { const t = e.target.result.transaction(['files', 'shas'], 'readwrite'); t.objectStore('files').clear(); t.objectStore('shas').clear(); t.oncomplete = done; }; }));
+  const go = hub.hold('the sound'), asked = hub.asked(sound);
+  await first.reopen(); await eventually(() => hub.asked(sound), asked + 1);
+  const it = await first.stopAndOpen(); go();
+  await eventually(() => hub.asked(sound), asked + 2);
+  await it.press(/^Start/); await it.playSound(); assert.deepEqual(await it.playing(), ['the sound']);
+});
+
+test('a wait of more than an hour is not believed, because then the clock was changed', async t => {
+  const { hub } = await behind(t, 'a new sound', { more: (hub, it) => it.page.evaluate(() => localStorage.setItem('ferlessons-sync-until', Date.now() + 2 * 3600000)) });
+  await eventually(() => hub.answers().length, 1);
+});
+
+test('after a repair on GitHub, the next answers still go there', async t => {
+  const hub = githubWith(), it = await device(t, { github: hub });
+  await it.connect(); await it.press(/^Start/); await it.press('ano'); await it.press('Next'); await it.press('Stop'); await eventually(() => hub.answers().length, 1);
+  const path = [...hub.files.keys()].find(path => path.startsWith('progress/'));
+  hub.files.set(path, JSON.stringify({ format: 1, device: 'mine', answers: [...hub.answers(), { q: 'c/l1/other/1', t: 5, r: 'right' }] }));
+  await it.sync(); await it.press(/^Continue/); await it.press('ne'); await it.press('Next'); await it.press('Done');
+  await eventually(() => hub.answers().length, 3);
+});
+
+test('opening the app again doesn’t end the wait for GitHub', async t => {
+  const hub = githubWith(), it = await device(t, { github: hub });
+  await it.connect();
+  hub.fail = () => limited({ 'retry-after': '600' });
+  await it.press('Settings'); await it.press('Sync now'); await it.page.getByText(/Too many requests/).waitFor();
+  hub.fail = () => 0; hub.log.length = 0;
+  await it.reopen(); await it.sees('lessonName', 'First'); await it.press('Settings'); await it.press('Sync now');
+  await it.page.getByText(/Too many requests/).waitFor(); assert.equal(hub.log.length, 0);
+});
+
+test('when GitHub takes no more answers for a while, the app asks for no sound either', async t => {
+  const { hub, it } = await behind(t, 'a new sound', { more: hub => { hub.fail = (path, method) => method === 'PUT' ? limited({ 'retry-after': '600' }) : 0; } });
+  await it.press('Settings'); await it.page.getByText(/Too many requests/).waitFor();
+  assert.equal(hub.asked(`git/blobs/${shaOf('a new sound')}`), 0);
+});
+
+test('a token that can’t write is named, also when the connection is lost after that', async t => {
+  const { it } = await behind(t, 'a new sound', { more: hub => { hub.fail = (path, method) => { if (method !== 'PUT') return 0; hub.online = false; return 403; }; } });
+  await it.sees('notice', /can’t write/);
+});
+
+test('answers go to GitHub also when the list of packs or a new lesson doesn’t come', async t => {
+  const voices = Object.fromEntries(Array.from({ length: 20 }, (_, i) => [`courses/c/l1/v${i}.mp3`, `voice ${i}`]));
+  for (const path of ['packs/c/l1/index.json', 'courses/c/l1/lesson.json']) {
+    const { hub, it } = await behind(t, 'a new sound', { more: hub => {
+      for (const [path, text] of Object.entries(voices)) hub.files.set(path, text);
+      hub.files.set('courses/c/l1/lesson.json', hub.files.get('courses/c/l1/lesson.json') + ' '); hub.pack();
+      const broken = `git/blobs/${shaOf(hub.files.get(path))}`;
+      hub.fail = path => path === broken ? 500 : 0;
+    } });
+    await it.sees('notice', /GitHub error 500/); assert.equal(hub.answers().length, 1);
+  }
+});
+
+test('a phone without any room still sends each new answer, and loses none that are on GitHub', async t => {
+  const hub = githubWith(), it = await device(t, { github: hub }), mine = () => hub.answers().map(({ q }) => q);
+  await it.connect(); await it.press(/^Start/);
+  await it.page.evaluate(() => { IDBObjectStore.prototype.put = () => { throw new DOMException('full', 'QuotaExceededError'); }; });
+  await it.press('ano'); await it.press('Next'); await it.sees('question', 'Dva'); await it.leave(); await eventually(() => mine().length, 1); await it.comeBack();
+  for (let i = 0; i < 9; i++) for (const [path, text] of Object.entries(answersOf(`${i}`, []))) hub.files.set(path, text);
+  await it.press('ne'); await it.press('Next'); await it.press('Done');
+  await eventually(() => mine().sort(), ['c/l1/e/1', 'c/l1/e/2']);
+});
+
+test('a full phone doesn’t download the same sound again and again', async t => {
+  const long = Array.from({ length: 60000 }, () => Math.random().toString(36).slice(2, 10)).join('');
+  const { hub, it } = await behind(t, long, { room: 200000 });
+  await it.sees('notice', /no room left/);
+  const asked = () => hub.asked(`git/blobs/${shaOf(long)}`), before = asked();
+  await it.press(/^Continue/); await it.press('ne'); await it.press('Next'); await it.press('Done'); await eventually(() => hub.answers().length, 2);
+  await it.sees('notice', /no room left/); assert.equal(asked(), before, 'not by itself');
+  await it.press('Settings'); await it.press('Sync now'); await eventually(asked, before + 1);
 });

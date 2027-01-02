@@ -3,7 +3,7 @@
 //
 // Change VERSION whenever any file changes. Devices then fetch the new files in the background and use them as
 // soon as the first screen is open. `node --test tests/version.test.js` says which VERSION to use.
-const VERSION = 'a6892d4679';
+const VERSION = '9d456b7b72';
 const FILES = ['./', 'style.css', 'app.js', 'rules.js', 'session.js', 'format.js', 'mistakes.js', 'store.js', 'sync.js', 'packs.js', 'sound.js', 'screens/dom.js', 'screens/goal.js', 'screens/home.js', 'screens/kinds.js', 'screens/practice.js', 'screens/recordings.js', 'screens/together.js', 'screens/settings.js', 'screens/taps.js', 'sample/course.json', 'sample/l01/lesson.json',
   'manifest.webmanifest', 'icons/favicon-32.png', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'fonts/jost-400.woff2', 'fonts/jost-500.woff2', 'fonts/jost-600.woff2'];
 const NAME = 'ferlessons-' + VERSION;

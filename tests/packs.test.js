@@ -115,6 +115,36 @@ test('a new lesson shows on the first screen before its sound has come in', asyn
   go(); await eventually(async () => 'courses/c/l2/a.mp3' in await onPhone(it), true);
 });
 
+test('files from a pack are what they say they are: a picture or a recording', async t => {
+  const hub = many({ 'courses/c/l1/images/a.jpg': 'a picture' }), it = await device(t, { github: hub });
+  hub.pack();
+  await it.connect(); await complete(it, hub);
+  const types = await it.page.evaluate(() => new Promise(done => {
+    indexedDB.open('ferlessons').onsuccess = e => {
+      const files = e.target.result.transaction('files').objectStore('files'), a = files.get('courses/c/l1/images/a.jpg'), b = files.get('courses/c/l1/v0.mp3');
+      b.onsuccess = () => done([a.result.type, b.result.type]);
+    };
+  }));
+  assert.deepEqual(types, ['image/jpeg', 'audio/mpeg']);
+});
+
+test('a pack may take long on a slow connection', async t => {
+  const hub = many({ 'courses/c/l1/large.jpg': 'x'.repeat(199000) }), it = await device(t, { github: hub, date: '2027-01-02T12:00' });
+  hub.pack();
+  const [pack] = packs(hub), go = hub.hold(hub.files.get(pack));
+  await it.tryToConnect(); await eventually(() => asked(hub, pack), 1);
+  await it.page.clock.runFor(200000); go();
+  await eventually(async () => Object.keys(lessons(await onPhone(it))).length, MANY + 5); assert.equal(asked(hub, pack), 1);
+});
+
+test('the packs of January 2027 can still be read', async () => {
+  // Made by tools/pack.js of that time, and not to be changed: the private repository has packs in this form.
+  const index = JSON.parse('{"1.pack":[\n["43dd47ea691c90a5fa7827892c70241913351963",3],\n["0d8f9d804c1b8f944b039b4d76c58c359bdb2f09",4]]}\n'), pack = new TextEncoder().encode('onedvě').buffer;
+  const wanted = Object.values(index).flat().map(([sha]) => ({ sha })), [{ name, list }] = packsFor(wanted, index);
+  assert.equal(name, '1.pack');
+  assert.deepEqual([...await unpack(pack, list)].map(([sha, bytes]) => [sha, new TextDecoder().decode(bytes)]), [[shaOf('one'), 'one'], [shaOf('dvě'), 'dvě']]);
+});
+
 // ---------- Without a browser ----------
 
 test('the app names files as git does, also when they aren’t text', async () => {
@@ -137,20 +167,26 @@ test('unpacking gives every file back, byte for byte, and leaves out what is dam
 test('a pack is only worth it for more than a few files, and no file comes from two packs', () => {
   const files = Array.from({ length: 2 * FEW + 2 }, (_, i) => ({ sha: `s${i}` })), listed = (from, to) => files.slice(from, to).map(({ sha }) => [sha, 1]);
   const chosen = index => packsFor(files, index).map(({ name, files: [first, ...others] }) => [name, first.sha, others.length + 1]);
-  assert.deepEqual(chosen({ a: listed(0, FEW) }), []);
+  assert.deepEqual(chosen({ a: listed(0, 3 * FEW).concat(Array.from({ length: FEW }, (_, i) => [`gone${i}`, 1])) }), [['a', 's0', 2 * FEW + 2]]);
+  assert.deepEqual(chosen({ a: listed(0, FEW) }), [['a', 's0', FEW]], 'a small pack, when it is all needed');
+  assert.deepEqual(chosen({ a: listed(0, 3).concat([['x', 1], ['y', 1], ['z', 1]]) }), [['a', 's0', 3]], 'or half of it');
+  assert.deepEqual(chosen({ a: listed(0, 1) }), [], 'one file is as quick by itself');
   assert.deepEqual(chosen({ a: listed(0, FEW + 1) }), [['a', 's0', FEW + 1]]);
   assert.deepEqual(chosen({ a: listed(0, FEW + 1), b: listed(0, 2 * FEW + 2) }), [['a', 's0', FEW + 1], ['b', `s${FEW + 1}`, FEW + 1]]);
-  assert.deepEqual(chosen({ a: [...listed(0, FEW), ['gone', 1], ['gone too', 1]] }), [], 'old files in a pack don’t count');
+  const old = Array.from({ length: FEW + 1 }, (_, i) => [`old${i}`, 1]);
+  assert.deepEqual(chosen({ a: [...listed(0, FEW), ...old] }), [], 'old files in a pack don’t count');
   const twins = files.map(() => ({ sha: 'same' }));
   assert.deepEqual(packsFor(twins, { a: [['same', 1]] })[0].files, twins, 'equal files all come from the one in the pack');
 });
 
 test('the tool leaves packs as they are, and makes a new one only for many new files', () => {
-  const hub = many({ 'courses/c/l1/long.mp3': 'x'.repeat(200001), 'courses/c/l1/.DS_Store': 'rubbish' });
+  const hub = many({ 'courses/c/l1/long.mp3': 'x'.repeat(200001), 'courses/c/l1/medium.mp3': 'x'.repeat(200000), 'courses/c/l1/images/a.jpg': 'a picture', 'courses/c/l1/.DS_Store': 'rubbish' });
   hub.pack();
   const packed = () => Object.fromEntries([...hub.files].filter(([path]) => path.startsWith('packs/'))), before = packed(), index = () => JSON.parse(hub.files.get('packs/c/l1/index.json'));
   assert.deepEqual(Object.keys(before).sort(), ['packs/c/l1/1.pack', 'packs/c/l1/index.json']);
   const shas = Object.values(index()).flat().map(([sha]) => sha);
+  assert(shas.includes(shaOf(hub.files.get('courses/c/l1/images/a.jpg'))), 'also from a folder in the lesson');
+  assert(shas.includes(shaOf(hub.files.get('courses/c/l1/medium.mp3'))));
   for (const path of ['courses/c/l1/long.mp3', 'courses/c/l1/lesson.json', 'courses/c/l1/.DS_Store']) assert(!shas.includes(shaOf(hub.files.get(path))), `${path} isn’t in a pack`);
   assert(shas.includes(shaOf(says(0))));
   hub.pack(); assert.deepEqual(packed(), before, 'a second time changes nothing');

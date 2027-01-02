@@ -50,7 +50,7 @@ A question can have a recording that says the answer (`voice` in [FORMAT.md](FOR
 
 Each device writes only its own file, `progress/<device>.json`, and reads those of the others. So two devices can't overwrite each other. The app syncs when it opens, when you come back to it, when you stop or leave the app, 15 seconds after an answer, and at least every 2 minutes while you go on. When a sync fails for a reason that doesn't pass by itself, such as a token that has expired, the first screen says so, with the number of answers that are only on this device.
 
-A sync goes in this order: the texts of the lessons and the answers of other devices, then your own answers, and last the pictures and the sound, because those take longest and may not fit. What has come in stays, so after a failure the next sync goes on with the rest.
+A sync goes in this order: the texts of the lessons and the answers of other devices, then your own answers, and last the pictures and the sound, because those take longest and may not fit. What has come in stays, so after a failure the next sync goes on with the rest. A full device still sends its answers.
 
 GitHub allows 5,000 requests an hour, together with everything else that you do there. The small files of a lesson come in packs, so a lesson needs about 30. At the limit GitHub says when it takes requests again, and the app asks nothing before that, for an hour at most. Your answers wait on the device.
 

@@ -1,4 +1,4 @@
-// Puts the pictures and short recordings of each lesson together in packs, so that a phone gets a lesson in about 25
+// Puts the pictures and short recordings of each lesson together in packs, so that a phone gets a lesson in about 30
 // requests instead of hundreds: node tools/pack.js ../your-lessons
 // Run it after adding or changing a lesson. Packs that are there stay as they are, and only what is in none of them goes
 // into a new one. To make them all again, delete the folder `packs` first.
@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 
 import { join } from 'node:path';
 import { FEW, shaOf } from '../packs.js';
 
-const LARGE = 200_000;    // bytes: a longer recording comes by itself
+const LARGE = 200_000;    // bytes: a larger file comes by itself
 const FULL = 1_000_000;   // bytes in a pack. On a poor connection a larger one might never come through as a whole
 
 const root = process.argv[2] ?? '.', folders = path => readdirSync(path, { withFileTypes: true }).filter(entry => entry.isDirectory()).map(entry => entry.name);

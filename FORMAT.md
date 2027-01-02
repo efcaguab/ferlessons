@@ -100,12 +100,12 @@ Correcting a lesson keeps its answers, as long as the ids stay. New questions in
 
 GitHub allows 5,000 requests an hour for everything that you do there, and a lesson can have hundreds of pictures and recordings. So `tools/pack.js` also puts them together in packs of at most 1 MB, and a new phone gets a lesson in about 30 requests. You never edit these files:
 
-- `1.pack`, `2.pack` and so on are the files of the lesson, right after each other, and nothing else. Recordings of more than 200 KB are not in it.
+- `1.pack`, `2.pack` and so on are the files of the lesson, right after each other, and nothing else. Files of more than 200 KB are not in it.
 - `index.json` has what is in each pack, in order: `{ "1.pack": [["<sha>", <size in bytes>], …] }`. The sha is git's own name for what is in a file, the same as in the list of files that the app gets from GitHub.
 
-The app uses a pack when it needs more than ten files from it, and gets all others one by one. It compares each file with its sha. So packs that are old, damaged or not there can't bring in anything wrong: the lesson only takes more requests.
+The app uses a pack when it needs more than ten files from it, or at least half of them, and gets all others one by one. It compares each file with its sha. So packs that are old, damaged or not there can't bring in anything wrong: the lesson only takes more requests.
 
-Run the tool after each change. It leaves the packs that are there as they are, so phones don't get them again, and makes a new one when more than ten files are in none. To start again, for example after many changes, delete the folder of the lesson in `packs/` and run it.
+Run the tool after each change. It leaves the packs that are there as they are, so the repository doesn't grow with each change, and makes a new one when more than ten files are in none. To start again, for example after many changes, delete the folder of the lesson in `packs/` and run it.
 
 ## Your own questions
 

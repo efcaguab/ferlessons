@@ -160,6 +160,13 @@ class Device {
     return () => this.page.evaluate(() => { window.busy = false; });
   }
   reopen = () => this.page.reload();
+  // Stops the app at once, as a phone does when it needs the memory: nothing in it goes on. Opens it again, as another page.
+  async stopAndOpen() {
+    const browser = await this.context.newCDPSession(this.page), stopped = this.page.waitForEvent('crash');
+    browser.send('Page.crash').catch(() => {});
+    await stopped;
+    return this.newTab();
+  }
   // Opens the app once more on this phone. `before` runs in the new page before the app does.
   newTab = before => openTab(this.context, before);
 

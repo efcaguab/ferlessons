@@ -55,9 +55,9 @@ export async function saveAnswers(list) {
     aside = unsaved.size > 0 && aside;
   }
 }
-// Adds only the answers that aren't here yet, and leaves the others as they are.
+// Adds only the answers that aren't here yet, and leaves the others as they are. The unsaved ones are here too.
 export const addAnswers = list => run('answers', 'readwrite', s => {
-  for (const a of list) s.getKey([a.t, a.q]).onsuccess = e => { if (e.target.result === undefined) s.put(a); };
+  for (const a of list) if (!unsaved.has(idOf(a))) s.getKey([a.t, a.q]).onsuccess = e => { if (e.target.result === undefined) s.put(a); };
 });
 
 // Answers from all devices. A file that can't be read, for example from a newer app, is left out and named in `problems`.
