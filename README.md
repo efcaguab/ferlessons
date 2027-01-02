@@ -15,7 +15,7 @@ Plain JavaScript, no framework, no build step.
 | `sound.js` | Makes the short sound for a right answer, and the one for the goal of the day. |
 | `voice.js` | Says the answer after you have answered, when the question has a recording of it. |
 | `app.js` | Starts the app, and switches between the screens. |
-| `screens/` | One file for each screen, and `dom.js` with what they share. `goal.js` shows the goal for the day. `practice.js` has the four kinds of questions, and `together.js` shows several on one screen. |
+| `screens/` | One file for each screen, and `dom.js` with what they share. `goal.js` shows the goal for the day, and `taps.js` ignores the second half of a double tap. `practice.js` has the four kinds of questions, and `together.js` shows several on one screen. |
 | `sw.js` | Keeps a copy of the app's files on the device, so it opens offline. |
 | `tools/check.js` | Checks lessons for mistakes before they go to the private repository. |
 
@@ -33,6 +33,7 @@ Plain JavaScript, no framework, no build step.
 - Only the first answer of a day counts for the waits.
 - With typing, capitals and punctuation make no difference. An answer that is right apart from its accents shows “Check the accents”, and comes back the next day.
 - “Count as right” is for an answer that is fine but not in the key, or a tap on the wrong choice.
+- The second half of a double tap doesn’t count, because something else may have come in the same place by then, such as “Count as right” or the next question.
 
 The app stores your answers, and works out everything else from them when it opens. So after changing a rule, such as `WAITS`, all questions follow it at once.
 
